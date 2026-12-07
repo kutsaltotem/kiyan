@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -683,6 +684,35 @@ internal static class SelfTest
             Require(window.MediaPane.IsVisible && window.MediaTab.Content is "Medya" && double.IsNaN(window.MediaTab.Width),
                 "Metinli biçim geri geldi");
             results.Add("Sekme biçimleri: Metin, simge ve nokta; seçili sekme, erişilebilir ad, tekerlek, tercih ve iki PNG geçti.");
+            var options = window.BuildOptionsMenu(window.Options, IntPtr.Zero);
+            var search = ((StackPanel)((MenuItem)options.Items[0]).Header).Children.OfType<TextBox>().Single();
+            Require(AutomationProperties.GetName(search) == "Ayar ara", "Ayar aramasının erişilebilir adı");
+            var appearanceMenu = FindOption(options.Items, "Görünüm");
+            var accentMenu = FindOption(appearanceMenu.Items, "Vurgu rengi");
+            var blueOption = FindOption(accentMenu.Items, "Mavi");
+            var amberOption = FindOption(accentMenu.Items, "Kehribar");
+            var dockMenu = FindOption(options.Items, "Konum");
+            search.Text = "gorunum vurgu mavi";
+            Require(appearanceMenu.Visibility == Visibility.Visible && accentMenu.Visibility == Visibility.Visible &&
+                blueOption.Visibility == Visibility.Visible && amberOption.Visibility == Visibility.Collapsed &&
+                dockMenu.Visibility == Visibility.Collapsed, "Alt menü yolu ve Türkçe harfler aramada eşleşir");
+            blueOption.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(((SolidColorBrush)window.Resources["Accent"]).Color ==
+                OverlayPalette.Create(ColorMode.Dark, AccentChoice.Blue, SystemParameters.HighContrast).Accent,
+                "Arama özgün ayar eylemine ulaşır");
+            search.Text = "yatay konum";
+            var offsetResult = FindOption(dockMenu.Items, "Yatay konum");
+            Require(dockMenu.Visibility == Visibility.Visible && offsetResult.Visibility == Visibility.Visible &&
+                ((MenuItem)offsetResult.Items[0]).Visibility == Visibility.Visible, "Arama yatay konum kaydırıcısını korur");
+            var noResults = FindOption(options.Items, "Eşleşen ayar yok");
+            search.Text = "böyle bir seçenek yok";
+            Require(noResults.Visibility == Visibility.Visible && dockMenu.Visibility == Visibility.Collapsed,
+                "Sonuç yok durumu");
+            search.Clear();
+            Require(noResults.Visibility == Visibility.Collapsed && appearanceMenu.Visibility == Visibility.Visible &&
+                amberOption.Visibility == Visibility.Visible && dockMenu.Visibility == Visibility.Visible,
+                "Arama temizlenince tüm ayarlar geri gelir");
+            results.Add("Ayar araması: Türkçe ve harf farkları, iç içe seçenekler, özgün eylem ve kaydırıcı, sonuç yok ve temizleme geçti.");
             results.Add("Fare hareketi: Yatay vuruşlar, hassasiyet, bekleme, çapraz ve yavaş hareket, kalıcı tercih ve odaksız gizle/göster geçti.");
             results.Add("Tema: Açık/koyu vurgu kontrastları, Windows renklerine salt okunur erişim, sistem görünümünü izleme, tercih yaz/oku ve iki PNG geçti.");
             results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");
@@ -714,6 +744,8 @@ internal static class SelfTest
     }
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static MenuItem FindOption(ItemCollection items, string header) =>
+        items.OfType<MenuItem>().Single(item => Equals(item.Header, header));
     private static void Wheel(UIElement target, int delta) =>
         target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = Mouse.MouseWheelEvent });
     private static bool HorizontalWheel(IntPtr handle, int delta, int time, Point point)

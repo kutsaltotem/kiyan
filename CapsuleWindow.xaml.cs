@@ -539,8 +539,13 @@ public partial class CapsuleWindow : Window
     private void OpenOptions(object sender, RoutedEventArgs e)
     {
         edgeHover.Reset(waitForExit: true);
-        IntPtr foregroundBeforeMenu = Native.Foreground;
-        var menu = new ContextMenu { PlacementTarget = (Button)sender };
+        var menu = BuildOptionsMenu((Button)sender, Native.Foreground);
+        menu.IsOpen = true;
+    }
+
+    internal ContextMenu BuildOptionsMenu(Button target, IntPtr foregroundBeforeMenu)
+    {
+        var menu = new ContextMenu { PlacementTarget = target };
         foreach (var screen in Screen.AllScreens)
         {
             var item = new MenuItem
@@ -659,7 +664,8 @@ public partial class CapsuleWindow : Window
         var quit = new MenuItem { Header = "Kiyan’ı kapat" };
         quit.Click += (_, _) => Close();
         menu.Items.Add(quit);
-        menu.IsOpen = true;
+        SettingsMenuSearch.Attach(menu);
+        return menu;
 
         MenuItem ShakeChoice(string label, ShakeSensitivity sensitivity) =>
             Choice(label, preferences.Shake == sensitivity, () => SetPreferences(preferences with { Shake = sensitivity }));

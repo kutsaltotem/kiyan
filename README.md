@@ -4,6 +4,7 @@ Windows 11 için bağımsız, taşınabilir medya kapsülü.
 
 - `paket\Kiyan.exe` dosyasını aç. Üstteki kapsüle tıklayarak medya panelini genişlet.
 - Üç nokta menüsünden ekranı, üst/alt/sol/sağ konumu ve açık/koyu görünümü seçebilirsin. **Konum → Yatay konum** kaydırıcısı üst ve alt konum için ayrı ayrı ayarlanır. Tercihler yalnızca yerel uygulama verilerine yazılır.
+- Üç nokta menüsündeki **Ayar ara** alanı menüyü filtreler. “vurgu mavi” veya “yatay konum” gibi birden fazla sözcük kullanabilirsin.
 - **Görünüm** menüsünde Windows temasını izleyebilir ve beş vurgu renginden birini ya da Windows vurgu rengini seçebilirsin.
 - **Görünüm → Üst kenar biçimi** menüsünde yüzen **Kapsül** veya çalışma alanına bitişik **Çentik** seçilebilir. Paneli sol ya da sağ konuma alırsan kapalı hâlde dar bir dikey tutamak görünür.
 - **Görünüm → Kapalıyken ince şerit** üst ve alt konumda kullanılabilir. **Boş alana çift tıklayınca biçimi değiştir** açıksa kapsülde okun hemen solundaki boş alanı veya şeridin yan boşluğunu çift tıklayarak önceki biçime dönebilirsin. Şeridin çizgisi paneli açar ve tek/çift tıklama tercihini izler.
