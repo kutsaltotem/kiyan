@@ -41,7 +41,13 @@
           <TextBlock Grid.Column="2" Text="⌄" FontSize="18" Foreground="#95E1C8" VerticalAlignment="Center"/>
         </Grid>
       </Button>
-      <Grid x:Name="Panel" Grid.Row="1" Margin="16,4,16,14" Opacity="0" Visibility="Collapsed">
+      <Grid x:Name="Panel" Grid.Row="1" Margin="16,3,16,14" Opacity="0" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="37"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal">
+          <Button x:Name="MediaTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Medya" Click="ShowMedia"/>
+          <Button x:Name="TimerTab" Style="{StaticResource Control}" Height="29" Content="Zaman" Click="ShowTimer"/>
+        </StackPanel>
+        <Grid x:Name="MediaPane" Grid.Row="1">
         <Grid.RowDefinitions><RowDefinition Height="68"/><RowDefinition Height="42"/><RowDefinition Height="43"/></Grid.RowDefinitions>
         <Grid.ColumnDefinitions><ColumnDefinition Width="62"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Border Width="58" Height="58" VerticalAlignment="Top" CornerRadius="12">
@@ -74,6 +80,24 @@
                   AutomationProperties.Name="Sonraki medya kaynağı" ToolTip="Sonraki Windows medya kaynağı"/>
           <Button x:Name="Options" Style="{StaticResource Control}" Content="⋯" FontSize="21" ToolTip="Ekran ve çıkış" AutomationProperties.Name="Ekran ve çıkış" Click="OpenOptions"/>
         </StackPanel>
+        </Grid>
+        <Grid x:Name="TimerPane" Grid.Row="1" Visibility="Collapsed">
+          <Grid.RowDefinitions><RowDefinition Height="37"/><RowDefinition Height="48"/><RowDefinition Height="45"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource Control}" Height="29" Margin="0,0,5,0" Content="1 dk" Tag="1" Click="Preset"/>
+            <Button Style="{StaticResource Control}" Height="29" Margin="0,0,5,0" Content="5 dk" Tag="5" Click="Preset"/>
+            <Button Style="{StaticResource Control}" Height="29" Margin="0,0,5,0" Content="15 dk" Tag="15" Click="Preset"/>
+            <Button x:Name="FocusPreset" Style="{StaticResource Control}" Height="29" Margin="0,0,5,0" Content="25 dk" Tag="25" Click="Preset"/>
+            <Button x:Name="StopwatchMode" Style="{StaticResource Control}" Height="29" Content="Kronometre" Click="StartStopwatchMode"/>
+          </StackPanel>
+          <TextBlock x:Name="TimerTime" Grid.Row="1" FontSize="33" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#95E1C8" Text="00:00.00"/>
+          <StackPanel Grid.Row="2" Orientation="Horizontal">
+            <Button x:Name="TimerToggle" Style="{StaticResource Control}" Content="Başlat" Background="#95E1C8" Foreground="#132821" Margin="0,0,7,0" Click="ToggleTimer"/>
+            <Button x:Name="LapButton" Style="{StaticResource Control}" Content="Tur" Margin="0,0,7,0" Click="AddLap"/>
+            <Button Style="{StaticResource Control}" Content="Sıfırla" Click="ResetTimer"/>
+          </StackPanel>
+          <TextBlock x:Name="LastLap" Grid.Row="3" Foreground="#A1B9B9" VerticalAlignment="Center"/>
+        </Grid>
       </Grid>
     </Grid>
   </Border>

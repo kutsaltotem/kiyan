@@ -18,7 +18,7 @@ Store kaydı bu ürün kimliğini doğrular. Yerelde kurulu referans 3.0.24.0, y
 | İki ekran ve DPI | Kiyan gereksinimi | İki ekran listelendi. Farklı ölçekle canlı geçiş bekliyor. | Ekran seçimi ve Per-Monitor V2 var. |
 | Tam ekranda gizlenme | Kiyan gereksinimi | Üç geometri senaryosu. Canlı oyun testi yok. | Ön plan pencere sınırları kullanılıyor. |
 | Tekerlek ve dokunmatik yüzey ile sekme | Yayıncı vitrini | Sekme ve giriş testleri bekliyor | Açık. |
-| Geri sayım ve kronometre turu | Yayıncı vitrini | Zaman ve duraklatma testleri bekliyor | Açık. |
+| Geri sayım ve kronometre turu | Yayıncı vitrini | Enjekte edilen saatle 25 dk bitişi ve 7 sn tur testi | 1/5/15/25 dk, duraklatma ve oturum içi tur uygulandı. Sistem bildirimi yok. |
 | Pano rafı ve kategoriler | Yayıncı vitrini | Gizlilik, saklama, sürükle-bırak testleri bekliyor | Otomatik veya kalıcı pano kaydı etkin değil. |
 | Üç uygulama veya klasör kısayolu | Store, yayıncı vitrini | Yerel dosya seçimi ve başlatma testi bekliyor | Açık. |
 | Sessiz kısa video akışı | Store | Bildirim etkisi ve kapsam testi bekliyor | Açık. Site veya tarayıcı izlemesi eklenmedi. |

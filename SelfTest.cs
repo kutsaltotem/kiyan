@@ -37,7 +37,8 @@ internal static class SelfTest
             catch (Exception error) { results.Add("Windows SMTC doğrulanamadı: " + error.GetType().Name); }
 
             var clock = Stopwatch.StartNew();
-            window = new CapsuleWindow(new DemoMedia(), test: true);
+            TimeSpan elapsed = TimeSpan.Zero;
+            window = new CapsuleWindow(new DemoMedia(), test: true, new TimerState(() => elapsed));
             window.Show();
             await window.RefreshAsync();
             await Task.Delay(80);
@@ -67,10 +68,30 @@ internal static class SelfTest
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(artwork));
             using (var file = File.Create(Path.Combine(folder, "kiyan-demo.png"))) encoder.Save(file);
+            Click(window.TimerTab);
+            Click(window.FocusPreset);
+            Require(window.TimerTime.Text == "25:00", "25 dakika önayarı");
+            Click(window.TimerToggle);
+            elapsed += TimeSpan.FromMinutes(25);
+            window.RefreshTimer();
+            Require(window.LastLap.Text == "Süre doldu", "Geri sayım bitti");
+            Click(window.StopwatchMode);
+            Click(window.TimerToggle);
+            elapsed += TimeSpan.FromSeconds(7);
+            Click(window.LapButton);
+            Require(window.LastLap.Text.Contains("00:07.00"), "Kronometre turu");
+            Click(window.TimerToggle);
+            var timerArtwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
+                (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            await Task.Delay(80);
+            timerArtwork.Render(window.Shell);
+            var timerEncoder = new PngBitmapEncoder();
+            timerEncoder.Frames.Add(BitmapFrame.Create(timerArtwork));
+            using (var file = File.Create(Path.Combine(folder, "kiyan-zaman.png"))) timerEncoder.Save(file);
             Click(window.Header);
             await Task.Delay(320);
             Require(window.ActualWidth < 245 && !window.Panel.IsVisible, "Kapsül animasyonla kapandı");
-            results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
+            results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
         }
         catch (Exception error) { exit = 1; results.Add("BAŞARISIZ: " + error); }
         finally { window?.Close(); File.WriteAllLines(Path.Combine(folder, "test-sonucu.txt"), results); }

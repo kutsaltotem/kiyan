@@ -7,6 +7,7 @@ Windows 11 için bağımsız, taşınabilir medya kapsülü.
 - Windows medya denetimlerini paylaşan oynatıcıların parça adı ve kapak görseli gösterilir. Oynatıcı hangi komutları destekliyorsa ilgili düğmeler etkinleşir.
 - Seçilen ekranda ön plandaki pencere ekran sınırını kapladığında kapsül gizlenir. Bazı özel tam ekran modları farklı davranabilir.
 - Zaman çubuğu, oynatıcı destekliyorsa konumu değiştirir. Birden fazla paylaşılmış Windows oturumu varsa **Kaynak** düğmesi bunlar arasında dolaşır.
+- **Zaman** sekmesinde hazır geri sayımlar ve kronometre bulunur. Kronometre tur kaydı oturumla sınırlıdır.
 - Sentetik deneme için `paket\Kiyan.exe --demo` kullan. Demo bilgisayardaki oturuma komut göndermez.
 - Derleme için `dotnet publish -c Release -r win-x64 --self-contained -o paket` çalıştır. Paket kendi .NET çalışma zamanını içerir ve klasör hâlinde taşınır.
 - Odak almayan doğrulama için `paket\Kiyan.exe --self-test "C:\Temp\KiyanTest"` çalıştır. Sonuç ve sentetik ekran görüntüsü verdiğin klasöre yazılır.

@@ -16,6 +16,8 @@ namespace Kiyan;
 public partial class CapsuleWindow : Window
 {
     private readonly IMedia media;
+    private readonly TimerState timer;
+    private readonly DispatcherTimer timerRefresh = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly bool test;
     private readonly DispatcherTimer placementTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly DispatcherTimer mediaTimer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -27,9 +29,10 @@ public partial class CapsuleWindow : Window
     private bool reading;
     private bool sending;
 
-    internal CapsuleWindow(IMedia media, bool test = false)
+    internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null)
     {
         this.media = media;
+        this.timer = timer ?? new TimerState();
         this.test = test;
         InitializeComponent();
         if (test) { Left = -20000; Top = -20000; }
@@ -46,7 +49,8 @@ public partial class CapsuleWindow : Window
             await RefreshAsync();
         };
         SizeChanged += (_, _) => PlaceAndCheck();
-        Closed += (_, _) => { placementTimer.Stop(); mediaTimer.Stop(); };
+        Closed += (_, _) => { placementTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); };
+        timerRefresh.Tick += (_, _) => RefreshTimer();
         placementTimer.Tick += (_, _) => PlaceAndCheck();
         mediaTimer.Tick += async (_, _) => await RefreshAsync();
     }
@@ -130,6 +134,42 @@ public partial class CapsuleWindow : Window
         return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(@"m\:ss");
     }
 
+    private void ShowMedia(object sender, RoutedEventArgs e) => SelectPane(false);
+    private void ShowTimer(object sender, RoutedEventArgs e) => SelectPane(true);
+
+    private void SelectPane(bool showTimer)
+    {
+        MediaPane.Visibility = showTimer ? Visibility.Collapsed : Visibility.Visible;
+        TimerPane.Visibility = showTimer ? Visibility.Visible : Visibility.Collapsed;
+        if (showTimer) RefreshTimer();
+    }
+
+    private void Preset(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string minutes } && int.TryParse(minutes, out var length))
+            timer.SetMode(TimeSpan.FromMinutes(length));
+        RefreshTimer();
+    }
+
+    private void StartStopwatchMode(object sender, RoutedEventArgs e) { timer.SetMode(null); RefreshTimer(); }
+    private void ResetTimer(object sender, RoutedEventArgs e) { timer.Reset(); RefreshTimer(); }
+    private void ToggleTimer(object sender, RoutedEventArgs e) { timer.Toggle(); RefreshTimer(); }
+    private void AddLap(object sender, RoutedEventArgs e) { timer.Lap(); RefreshTimer(); }
+
+    internal void RefreshTimer()
+    {
+        timer.Tick();
+        var value = timer.Display;
+        TimerTime.Text = timer.Target is null ? value.ToString(@"mm\:ss\.ff") : FormatTime(Math.Ceiling(value.TotalSeconds));
+        TimerToggle.Content = timer.Running ? "Duraklat" : "Başlat";
+        TimerToggle.IsEnabled = timer.Target is null || value > TimeSpan.Zero || timer.Running;
+        LapButton.IsEnabled = timer.Target is null && timer.Running;
+        LastLap.Text = timer.Laps.Count > 0
+            ? $"Tur {timer.Laps.Count}  ·  " + timer.Laps[^1].ToString(@"mm\:ss\.ff")
+            : timer.Target is not null && value == TimeSpan.Zero ? "Süre doldu" : "";
+        timerRefresh.IsEnabled = timer.Running;
+    }
+
     private void TogglePanel(object sender, RoutedEventArgs e) => Expand(!expanded);
 
     private void Expand(bool open)
@@ -137,7 +177,7 @@ public partial class CapsuleWindow : Window
         expanded = open;
         if (open) Panel.Visibility = Visibility.Visible;
         Animate(WidthProperty, open ? 404 : 236, 230);
-        Animate(HeightProperty, open ? 218 : 46, 230, () =>
+        Animate(HeightProperty, open ? 255 : 46, 230, () =>
         {
             if (!expanded) Panel.Visibility = Visibility.Collapsed;
         });
