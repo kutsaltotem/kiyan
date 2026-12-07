@@ -3,6 +3,8 @@ using System.Drawing;
 
 namespace Kiyan;
 
+internal enum EdgeResponse { Balanced, Fast, Deliberate }
+
 internal sealed class EdgeHover
 {
     private long? entered;
@@ -20,12 +22,18 @@ internal sealed class EdgeHover
         needsExit = waitForExit;
     }
 
-    internal bool? Update(long now, bool atEdge, bool overPanel)
+    internal bool? Update(long now, bool atEdge, bool overPanel, EdgeResponse response = EdgeResponse.Balanced)
     {
+        var (openDelay, closeDelay) = response switch
+        {
+            EdgeResponse.Fast => (120, 260),
+            EdgeResponse.Deliberate => (400, 800),
+            _ => (200, 450)
+        };
         if (opened)
         {
             if (atEdge || overPanel) left = null;
-            else if (now - (left ??= now) >= 450)
+            else if (now - (left ??= now) >= closeDelay)
             {
                 Reset();
                 return false;
@@ -36,7 +44,7 @@ internal sealed class EdgeHover
             entered = null;
             needsExit = false;
         }
-        else if (!needsExit && now - (entered ??= now) >= 200)
+        else if (!needsExit && now - (entered ??= now) >= openDelay)
         {
             opened = true;
             return true;

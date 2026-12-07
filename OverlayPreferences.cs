@@ -10,7 +10,8 @@ internal enum ColorMode { Dark, Light, Windows }
 internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge.Top, ColorMode Colors = ColorMode.Dark,
     string?[]? ShortcutPaths = null, bool EdgeTrigger = false, bool CaptureClipboard = false,
     ShakeSensitivity Shake = ShakeSensitivity.Off, AccentChoice Accent = AccentChoice.Mint,
-    TopShape Shape = TopShape.Capsule, bool VisibilityHotkey = false)
+    TopShape Shape = TopShape.Capsule, bool VisibilityHotkey = false,
+    bool DoubleClickToExpand = false, EdgeResponse HoverResponse = EdgeResponse.Balanced)
 {
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan");
     private static string SettingsFile => Path.Combine(Root, "overlay.json");
@@ -30,7 +31,8 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
                         Colors = Enum.IsDefined(value.Colors) ? value.Colors : ColorMode.Dark,
                         Shake = Enum.IsDefined(value.Shake) ? value.Shake : ShakeSensitivity.Off,
                         Accent = Enum.IsDefined(value.Accent) ? value.Accent : AccentChoice.Mint,
-                        Shape = Enum.IsDefined(value.Shape) ? value.Shape : TopShape.Capsule
+                        Shape = Enum.IsDefined(value.Shape) ? value.Shape : TopShape.Capsule,
+                        HoverResponse = Enum.IsDefined(value.HoverResponse) ? value.HoverResponse : EdgeResponse.Balanced
                     };
             }
             var old = Path.Combine(Root, "monitor.txt");

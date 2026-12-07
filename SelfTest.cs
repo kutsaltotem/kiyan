@@ -69,6 +69,19 @@ internal static class SelfTest
             Require(!EdgeHover.InZone(bounds, work, new(0, 416), DockEdge.Right, 1), "Komşu ekran tetiklemez");
             Require(!EdgeHover.InZone(bounds, new(-1880, -100, 1880, 1032), new(-1920, 416), DockEdge.Left, 1),
                 "Görev çubuğuna ayrılmış kenar tetiklemez");
+            var hoverTiming = new EdgeHover();
+            Require(hoverTiming.Update(0, true, false, EdgeResponse.Fast) is null &&
+                hoverTiming.Update(119, true, false, EdgeResponse.Fast) is null &&
+                hoverTiming.Update(120, true, false, EdgeResponse.Fast) == true &&
+                hoverTiming.Update(130, false, false, EdgeResponse.Fast) is null &&
+                hoverTiming.Update(389, false, false, EdgeResponse.Fast) is null &&
+                hoverTiming.Update(390, false, false, EdgeResponse.Fast) == false, "Hızlı kenar açma ve kapama süreleri");
+            Require(hoverTiming.Update(500, true, false, EdgeResponse.Deliberate) is null &&
+                hoverTiming.Update(899, true, false, EdgeResponse.Deliberate) is null &&
+                hoverTiming.Update(900, true, false, EdgeResponse.Deliberate) == true &&
+                hoverTiming.Update(910, false, false, EdgeResponse.Deliberate) is null &&
+                hoverTiming.Update(1709, false, false, EdgeResponse.Deliberate) is null &&
+                hoverTiming.Update(1710, false, false, EdgeResponse.Deliberate) == false, "Yavaş kenar açma ve kapama süreleri");
             var shake = new MouseShake();
             Require(!shake.Sample(new(0, 0), 0, ShakeSensitivity.Normal)
                 && !shake.Sample(new(80, 1), 70, ShakeSensitivity.Normal)
@@ -336,7 +349,8 @@ internal static class SelfTest
             Require(launched == sampleApp, "Uygulama başlatma yolu ve seçim iptali");
             var settings = Path.Combine(fixtures, "kısayol-tercihleri.json");
             new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High,
-                Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch, VisibilityHotkey: true).Save(settings);
+                Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch, VisibilityHotkey: true,
+                DoubleClickToExpand: true, HoverResponse: EdgeResponse.Deliberate).Save(settings);
             Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
                 && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
             Require(OverlayPreferences.Load(settings).Shake == ShakeSensitivity.High
@@ -347,6 +361,9 @@ internal static class SelfTest
                 && new OverlayPreferences().Shape == TopShape.Capsule, "Üst kenar biçimi tercihi ve varsayılan");
             Require(OverlayPreferences.Load(settings).VisibilityHotkey && !new OverlayPreferences().VisibilityHotkey,
                 "Klavye kısayolu tercihi ve varsayılan kapalı");
+            Require(OverlayPreferences.Load(settings) is { DoubleClickToExpand: true, HoverResponse: EdgeResponse.Deliberate }
+                && new OverlayPreferences() is { DoubleClickToExpand: false, HoverResponse: EdgeResponse.Balanced },
+                "Çift tıklama ve kenar sürelerinin kalıcı tercihleri");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -523,6 +540,16 @@ internal static class SelfTest
                 window.Shell.CornerRadius.TopRight < window.Shell.CornerRadius.TopLeft, "Sağda dikey tutamak");
             CaptureTheme("kiyan-sag-tutamak.png");
             results.Add("Yerleşim: Üst çentik, iki yanda dikey tutamak, çalışma alanı, aç/kapat, tercih yaz/oku ve üç PNG geçti.");
+            window.SetPreferences(new(DoubleClickToExpand: true));
+            Require(!window.Header.AcceptPointerDown(1) && window.Header.AcceptPointerDown(2)
+                && !window.Header.AcceptPointerDown(3), "Kapalı kapsülde çift tıklama kuralı");
+            ((IInvokeProvider)headerPeer.GetPattern(PatternInterface.Invoke)).Invoke();
+            await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Require(window.Panel.IsVisible && window.Header.AcceptPointerDown(1),
+                "Çift tıklama ayarında erişilebilir açma ve tek tıklama ile kapanma");
+            Click(window.Header);
+            Require(!window.Panel.IsVisible, "Geniş panel tek tıklamayla kapanır");
+            results.Add("Panel tetikleme: Çift tıklama kuralı, erişilebilir tek komut ve kenarda hızlı/dengeli/yavaş bekleme doğrulandı.");
             results.Add("Fare hareketi: Yatay vuruşlar, hassasiyet, bekleme, çapraz ve yavaş hareket, kalıcı tercih ve odaksız gizle/göster geçti.");
             results.Add("Tema: Açık/koyu vurgu kontrastları, Windows renklerine salt okunur erişim, sistem görünümünü izleme, tercih yaz/oku ve iki PNG geçti.");
             results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");

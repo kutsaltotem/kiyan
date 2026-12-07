@@ -401,6 +401,7 @@ public partial class CapsuleWindow : Window
     private void Expand(bool open)
     {
         expanded = open;
+        Header.Expanded = open;
         horizontalScroll.Reset();
         if (open) Panel.Visibility = Visibility.Visible;
         else if (pinned) SetPinned(false);
@@ -525,7 +526,7 @@ public partial class CapsuleWindow : Window
     internal void UpdateHover(long now, bool atEdge, bool overPanel)
     {
         if (expanded && (pinned || !edgeHover.IsOpen)) return;
-        if (edgeHover.Update(now, atEdge, overPanel) is { } open) Expand(open);
+        if (edgeHover.Update(now, atEdge, overPanel, preferences.HoverResponse) is { } open) Expand(open);
     }
 
     private void OpenOptions(object sender, RoutedEventArgs e)
@@ -555,6 +556,16 @@ public partial class CapsuleWindow : Window
         menu.Items.Add(dock);
         menu.Items.Add(Choice("Kenarda bekleyince aç", preferences.EdgeTrigger,
             () => SetPreferences(preferences with { EdgeTrigger = !preferences.EdgeTrigger })));
+        var timing = new MenuItem { Header = "Kenar bekleme süresi" };
+        timing.Items.Add(Choice("Hızlı", preferences.HoverResponse == EdgeResponse.Fast,
+            () => SetPreferences(preferences with { HoverResponse = EdgeResponse.Fast })));
+        timing.Items.Add(Choice("Dengeli", preferences.HoverResponse == EdgeResponse.Balanced,
+            () => SetPreferences(preferences with { HoverResponse = EdgeResponse.Balanced })));
+        timing.Items.Add(Choice("Yavaş", preferences.HoverResponse == EdgeResponse.Deliberate,
+            () => SetPreferences(preferences with { HoverResponse = EdgeResponse.Deliberate })));
+        menu.Items.Add(timing);
+        menu.Items.Add(Choice("Çift tıklamayla genişlet", preferences.DoubleClickToExpand,
+            () => SetPreferences(preferences with { DoubleClickToExpand = !preferences.DoubleClickToExpand })));
         var shake = new MenuItem { Header = "Fareyi sallayarak göster veya gizle" };
         shake.Items.Add(ShakeChoice("Kapalı", ShakeSensitivity.Off));
         shake.Items.Add(ShakeChoice("Düşük hassasiyet", ShakeSensitivity.Low));
@@ -627,6 +638,8 @@ public partial class CapsuleWindow : Window
     private DockLayout ApplyLayout()
     {
         var layout = DockLayout.For(preferences.Edge, preferences.Shape, expanded);
+        Header.DoubleClickToExpand = preferences.DoubleClickToExpand;
+        Header.ToolTip = preferences.DoubleClickToExpand && !expanded ? "Çift tıklayarak aç" : null;
         WideHeader.Visibility = layout.HasGrip ? Visibility.Collapsed : Visibility.Visible;
         SideGrip.Visibility = layout.HasGrip ? Visibility.Visible : Visibility.Collapsed;
         NotchAccent.Visibility = layout.HasNotch ? Visibility.Visible : Visibility.Collapsed;
@@ -645,7 +658,8 @@ public partial class CapsuleWindow : Window
     internal void SetPreferences(OverlayPreferences value)
     {
         bool edgeChanged = preferences.EdgeTrigger != value.EdgeTrigger ||
-            preferences.Edge != value.Edge || preferences.Monitor != value.Monitor;
+            preferences.Edge != value.Edge || preferences.Monitor != value.Monitor ||
+            preferences.HoverResponse != value.HoverResponse;
         bool captureChanged = preferences.CaptureClipboard != value.CaptureClipboard;
         bool shakeChanged = preferences.Shake != value.Shake;
         preferences = value;

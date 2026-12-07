@@ -15,6 +15,7 @@ Windows 11 için bağımsız, taşınabilir medya kapsülü.
 - **Ses** sekmesinde varsayılan Windows çıkışının sesini ayarla veya sessize al. **Ses** düğmesi ya da ses çubuğu üzerindeyken tekerlek iki puanlık adımlarla çalışır.
 - **Kısayollar** sekmesine üç yerel uygulama (`.exe` veya `.lnk`) ya da klasör ekleyebilirsin. Hedefi açmak için adına tıkla. **Düzenle** menüsünden hedefi değiştirebilir veya kaldırabilirsin.
 - Üç nokta menüsünden **Kenarda bekleyince aç** seçeneğini etkinleştirebilirsin. İmleci seçili ekranın üst, sol veya sağ kenarının ortasında kısa süre beklet. Panelden ayrılınca kapanır.
+- **Kenar bekleme süresi** hızlı, dengeli veya yavaş olabilir. **Çift tıklamayla genişlet** açıldığında kapalı kapsül fareyle çift tıklamayla açılır. Açık panel tek tıklamayla kapanır.
 - **Fareyi sallayarak göster veya gizle** menüsünde hassasiyet seçebilirsin. Aynı ekranda fareyi hızlıca yatay olarak ileri geri hareket ettir. Özellik başlangıçta kapalıdır ve ön planda tam ekran pencere varken çalışmaz.
 - Üç nokta menüsünde **Alt+H ile göster veya gizle** seçeneği başlangıçta kapalıdır. Açarsan Kiyan, Windows'ta kısayolu geçici olarak kaydeder. Kısayol başka bir uygulamada kayıtlıysa Kiyan bunu menüde belirtir. Ön planda tam ekran pencere algılandığında kayıt bırakılır.
 - Sekme satırında fare tekerleğiyle sekmeler arasında geçebilirsin. **Ses** düğmesi ve kaydırıcısı üzerindeki tekerlek sistem sesini ayarlar.
