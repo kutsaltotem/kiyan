@@ -56,7 +56,8 @@
           <Button x:Name="TimerTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Zaman" Click="ShowTimer"/>
           <Button x:Name="AudioTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Ses" Click="ShowAudio"
                   PreviewMouseWheel="AudioWheel" ToolTip="Ses paneli · tekerlekle ses ayarla"/>
-          <Button x:Name="ShortcutsTab" Style="{StaticResource Control}" Height="29" Content="Kısayollar" Click="ShowShortcuts"/>
+          <Button x:Name="ShortcutsTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Kısayollar" Click="ShowShortcuts"/>
+          <Button x:Name="ClipboardTab" Style="{StaticResource Control}" Height="29" Content="Pano" Click="ShowClipboard"/>
         </StackPanel>
         <Grid x:Name="MediaPane" Grid.Row="1">
         <Grid.RowDefinitions><RowDefinition Height="68"/><RowDefinition Height="42"/><RowDefinition Height="43"/></Grid.RowDefinitions>
@@ -142,6 +143,68 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock x:Name="ShortcutStatus" Grid.Row="1" VerticalAlignment="Center"
+                     Foreground="{DynamicResource MutedInk}" AutomationProperties.LiveSetting="Polite"/>
+        </Grid>
+        <Grid x:Name="ClipboardPane" Grid.Row="1" Visibility="Collapsed">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="28"/><RowDefinition Height="67"/><RowDefinition Height="34"/><RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="128"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <ComboBox x:Name="ClipFilter" SelectedIndex="0" Margin="0,0,7,4" SelectionChanged="FilterClips"
+                      AutomationProperties.Name="Pano kategorisi">
+              <ComboBoxItem Content="Tümü"/><ComboBoxItem Content="Metin"/><ComboBoxItem Content="Bağlantı"/>
+              <ComboBoxItem Content="Kod"/><ComboBoxItem Content="Renk"/><ComboBoxItem Content="Görsel"/>
+            </ComboBox>
+            <TextBlock x:Name="ClipMode" Grid.Column="1" Text="Otomatik kayıt kapalı" HorizontalAlignment="Right"
+                       Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center"/>
+          </Grid>
+          <ListBox x:Name="ClipList" Grid.Row="1" Margin="0,0,0,4" Background="{DynamicResource Surface}"
+                   Foreground="{DynamicResource Ink}" BorderBrush="{DynamicResource Outline}"
+                   AutomationProperties.Name="Pano kayıtları" SelectionChanged="ClipSelectionChanged"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   PreviewMouseLeftButtonDown="StartClipDrag" PreviewMouseMove="MoveClip">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter Property="Template">
+                  <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                      <Border x:Name="ClipRow" Background="Transparent" CornerRadius="4" Padding="4,0">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                          <Setter TargetName="ClipRow" Property="Background" Value="{DynamicResource ControlFill}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                          <Setter TargetName="ClipRow" Property="Background" Value="{DynamicResource Accent}"/>
+                          <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+                        </Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid Height="23" ToolTip="{Binding Preview}">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Image Source="{Binding Thumbnail}" Width="20" Height="20" VerticalAlignment="Center" Stretch="Uniform"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <StackPanel Grid.Row="2" Orientation="Horizontal">
+            <Button x:Name="ClipAdd" Style="{StaticResource Control}" Height="29" Margin="0,0,5,0" Content="Panodan ekle" Click="AddClip"/>
+            <Button x:Name="ClipCopy" Style="{StaticResource Control}" Height="29" Margin="0,0,5,0" Content="Kopyala" Click="CopyClip"/>
+            <Button x:Name="ClipRemove" Style="{StaticResource Control}" Height="29" Margin="0,0,5,0" Content="Sil" Click="RemoveClip"/>
+            <Button x:Name="ClipClear" Style="{StaticResource Control}" Height="29" Content="Rafı temizle" Click="ClearClips"/>
+          </StackPanel>
+          <TextBlock x:Name="ClipStatus" Grid.Row="3" VerticalAlignment="Center"
                      Foreground="{DynamicResource MutedInk}" AutomationProperties.LiveSetting="Polite"/>
         </Grid>
       </Grid>

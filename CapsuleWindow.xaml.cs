@@ -37,17 +37,21 @@ public partial class CapsuleWindow : Window
     private bool sending;
 
     internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null, IAudioOutput? audio = null,
-        Func<ShortcutKind, string?>? pickShortcut = null, Action<string>? startShortcut = null)
+        Func<ShortcutKind, string?>? pickShortcut = null, Action<string>? startShortcut = null,
+        IClipboard? clipboard = null, ClipboardShelf? shelf = null)
     {
         this.media = media;
         bool simulated = test || media is DemoMedia;
+        this.clipboard = clipboard ?? (simulated ? new DemoClipboard() : new WindowsClipboard());
+        this.shelf = shelf ?? new ClipboardShelf(simulated ? null : ClipboardShelf.LocalPath);
         this.pickShortcut = pickShortcut ?? (simulated ? _ => null : Shortcuts.Pick);
         this.startShortcut = startShortcut ?? (simulated ? _ => { } : Shortcuts.Start);
         this.audio = audio ?? (test || media is DemoMedia ? new DemoAudio() : new WindowsAudio());
         this.timer = timer ?? new TimerState();
         this.test = test;
         InitializeComponent();
-        workspace = [(MediaTab, MediaPane), (TimerTab, TimerPane), (AudioTab, AudioPane), (ShortcutsTab, ShortcutsPane)];
+        workspace = [(MediaTab, MediaPane), (TimerTab, TimerPane), (AudioTab, AudioPane),
+            (ShortcutsTab, ShortcutsPane), (ClipboardTab, ClipboardPane)];
         SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
         else preferences = OverlayPreferences.Load();
@@ -66,14 +70,19 @@ public partial class CapsuleWindow : Window
         Loaded += async (_, _) =>
         {
             if (!test) { placementTimer.Start(); mediaTimer.Start(); edgeTimer.IsEnabled = preferences.EdgeTrigger; }
+            UpdateCapture();
             await RefreshAsync();
         };
         SizeChanged += (_, _) => PlaceAndCheck();
-        Closed += (_, _) => { placementTimer.Stop(); edgeTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); };
+        Closed += (_, _) =>
+        {
+            placementTimer.Stop(); edgeTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); clipTimer.Stop();
+        };
         audioTimer.Tick += (_, _) => RefreshAudio();
         timerRefresh.Tick += (_, _) => RefreshTimer();
         placementTimer.Tick += (_, _) => PlaceAndCheck();
         edgeTimer.Tick += (_, _) => CheckPointer();
+        clipTimer.Tick += (_, _) => PollClipboard();
         mediaTimer.Tick += async (_, _) => await RefreshAsync();
     }
 
@@ -175,6 +184,7 @@ public partial class CapsuleWindow : Window
         if (pane == TimerPane) RefreshTimer();
         if (pane == AudioPane) RefreshAudio();
         if (pane == ShortcutsPane) RefreshShortcuts();
+        if (pane == ClipboardPane) LoadClips();
     }
 
     private void BrowseTabs(object sender, MouseWheelEventArgs e)
@@ -427,6 +437,9 @@ public partial class CapsuleWindow : Window
         menu.Items.Add(dock);
         menu.Items.Add(Choice("Kenarda bekleyince aç", preferences.EdgeTrigger,
             () => SetPreferences(preferences with { EdgeTrigger = !preferences.EdgeTrigger })));
+        if (clipboard is WindowsClipboard)
+            menu.Items.Add(Choice("Panoyu otomatik kaydet", preferences.CaptureClipboard,
+                () => SetPreferences(preferences with { CaptureClipboard = !preferences.CaptureClipboard })));
         var appearance = new MenuItem { Header = "Görünüm" };
         appearance.Items.Add(Choice("Koyu", preferences.Colors == ColorMode.Dark, () => SetPreferences(preferences with { Colors = ColorMode.Dark })));
         appearance.Items.Add(Choice("Açık", preferences.Colors == ColorMode.Light, () => SetPreferences(preferences with { Colors = ColorMode.Light })));
@@ -457,7 +470,9 @@ public partial class CapsuleWindow : Window
     {
         bool edgeChanged = preferences.EdgeTrigger != value.EdgeTrigger ||
             preferences.Edge != value.Edge || preferences.Monitor != value.Monitor;
+        bool captureChanged = preferences.CaptureClipboard != value.CaptureClipboard;
         preferences = value;
+        if (captureChanged) UpdateCapture();
         if (edgeChanged)
         {
             ResetHover();

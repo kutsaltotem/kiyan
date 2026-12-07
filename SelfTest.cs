@@ -59,14 +59,17 @@ internal static class SelfTest
             var clock = Stopwatch.StartNew();
             TimeSpan elapsed = TimeSpan.Zero;
             var demoAudio = new DemoAudio();
+            var demoClipboard = new DemoClipboard();
             string fixtures = Directory.CreateDirectory(Path.Combine(folder, "test-verisi-" + Guid.NewGuid().ToString("N"))).FullName;
+            var shelfFile = Path.Combine(fixtures, "pano.dat");
+            var demoShelf = new ClipboardShelf(shelfFile);
             string sampleFolder = Directory.CreateDirectory(Path.Combine(fixtures, "Örnek klasör")).FullName;
             string sampleApp = Path.Combine(fixtures, "Örnek uygulama.exe");
             File.WriteAllBytes(sampleApp, []);
             string? selection = null;
             string? launched = null;
             window = new CapsuleWindow(new DemoMedia(), test: true, new TimerState(() => elapsed), demoAudio,
-                _ => selection, path => launched = path);
+                _ => selection, path => launched = path, demoClipboard, demoShelf);
             window.Show();
             await window.RefreshAsync();
             await Task.Delay(80);
@@ -79,7 +82,7 @@ internal static class SelfTest
             Wheel(window.TabStrip, 120);
             Require(window.MediaPane.IsVisible, "Tekerlek önceki sekmeye geçti");
             Wheel(window.TabStrip, 120);
-            Require(window.ShortcutsPane.IsVisible, "Tekerlek sekme başında sarıyor");
+            Require(window.ClipboardPane.IsVisible, "Tekerlek sekme başında sarıyor");
             Wheel(window.TabStrip, -120);
             Require(window.MediaPane.IsVisible, "Tekerlek sekme sonunda sarıyor");
             Click(window.Next);
@@ -186,6 +189,61 @@ internal static class SelfTest
             shortcutsEncoder.Frames.Add(BitmapFrame.Create(shortcutsImage));
             using (var file = File.Create(Path.Combine(folder, "kiyan-kisayollar.png"))) shortcutsEncoder.Save(file);
             results.Add("Kısayollar: Üç yer, uygulama ve klasör yolu, iptal, bulunamayan hedef, kaldırma ve dosyaya yazıp okuma geçti. Windows Shell çağrısı taklit edildi.");
+            Click(window.ClipboardTab);
+            Require(window.ClipboardPane.IsVisible && window.ClipMode.Text == "Otomatik kayıt kapalı", "Pano varsayılan kapalı");
+            (string Sample, ClipKind Kind)[] samples =
+            [
+                ("Örnek toplantı notu", ClipKind.Text), ("https://example.org/kiyan", ClipKind.Link),
+                ("const deneme = 42;", ClipKind.Code), ("#95E1C8", ClipKind.Color)
+            ];
+            foreach (var (sample, kind) in samples)
+            {
+                demoClipboard.Content = ClipEntry.FromText(sample);
+                Require(demoClipboard.Content?.Kind == kind, $"Pano kategorisi {kind}");
+                Click(window.ClipAdd);
+            }
+            var colorPixel = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null,
+                new byte[] { 0xC8, 0xE1, 0x95, 0xFF }, 4);
+            var picture = ClipEntry.FromImage(colorPixel) ?? throw new InvalidOperationException("Pano görseli kodlanamadı.");
+            demoClipboard.Content = picture;
+            Click(window.ClipAdd);
+            Click(window.ClipAdd);
+            Require(window.ClipList.Items.Count == 5 && demoShelf.Entries[0].Matches(picture),
+                $"Yinelenen pano kaydı ve PNG ({window.ClipStatus.Text})");
+            var savedShelf = new ClipboardShelf(shelfFile);
+            savedShelf.Reload();
+            Require(savedShelf.Entries.Count == 5 && savedShelf.Entries[0].ReadImage()?.PixelWidth == 1,
+                "Görsel yeniden yükleme ve DPAPI");
+            Require(!System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(shelfFile)).Contains("example.org"),
+                "Pano dosyasında açık içerik yok");
+            var imageData = WindowsClipboard.ToDataObject(picture);
+            Require(imageData.GetImage()?.PixelWidth == 1, "Görsel taşıma nesnesi");
+            imageData.SetData("CanIncludeInClipboardHistory", new MemoryStream(new byte[4]));
+            Require(WindowsClipboard.IsExcluded(imageData), "Pano geçmişine kapalı işaret");
+            demoClipboard.Write(ClipEntry.FromText("Otomatik kayıt denemesi")!);
+            window.PollClipboard();
+            window.PollClipboard();
+            Require(demoShelf.Entries.Count == 6 && demoShelf.Entries[0].Text == "Otomatik kayıt denemesi",
+                "Yalnızca değişen pano sırası kaydedilir");
+            window.ClipFilter.SelectedIndex = (int)ClipKind.Link + 1;
+            Require(window.ClipList.Items.Count == 1, "Pano kategori filtresi");
+            window.ClipList.SelectedIndex = 0;
+            Click(window.ClipCopy);
+            Require(demoClipboard.Content?.Text == "https://example.org/kiyan", "Bağlantı panoya geri yazıldı");
+            Click(window.ClipRemove);
+            Require(window.ClipList.Items.Count == 0 && demoShelf.Entries.Count == 5, "Seçili pano kaydı silindi");
+            window.ClipFilter.SelectedIndex = 0;
+            window.ClipList.SelectedIndex = 1;
+            await Task.Delay(80);
+            var shelfImage = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
+                (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            shelfImage.Render(window.Shell);
+            var shelfEncoder = new PngBitmapEncoder();
+            shelfEncoder.Frames.Add(BitmapFrame.Create(shelfImage));
+            using (var file = File.Create(Path.Combine(folder, "kiyan-pano.png"))) shelfEncoder.Save(file);
+            Click(window.ClipClear);
+            Require(demoShelf.Entries.Count == 0 && !File.Exists(shelfFile), "Raf temizleme, şifreli dosya kaldırıldı");
+            results.Add("Pano: Beş kategori, tekrar kaydının önlenmesi, filtre, kopyalama, görsel taşıma nesnesi, sentetik değişiklik algılama, geçmiş dışı işareti, DPAPI yaz/oku ve temizleme geçti. Sistem panosuna erişilmedi.");
             Click(window.Header);
             await Task.Delay(320);
             Require(window.ActualWidth < 245 && !window.Panel.IsVisible, "Kapsül animasyonla kapandı");
