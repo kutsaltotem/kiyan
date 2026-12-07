@@ -32,13 +32,15 @@ public partial class CapsuleWindow : Window
     private readonly DispatcherTimer pointerTimer = new(DispatcherPriority.Background);
     private readonly EdgeHover edgeHover = new();
     private readonly MouseShake mouseShake = new();
+    private readonly OverlayHotkey visibilityHotkey;
     private readonly (Button Tab, FrameworkElement Pane)[] workspace;
     private readonly DispatcherTimer mediaTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private OverlayPreferences preferences = new();
     private IntPtr handle;
     private bool expanded;
     private bool pinned;
-    private bool hiddenByShake;
+    private bool hiddenByGesture;
+    private bool closing;
     private string? shakeDisplay;
     private bool reading;
     private bool sending;
@@ -49,6 +51,7 @@ public partial class CapsuleWindow : Window
         IAudioPeak? audioPeak = null)
     {
         this.media = media;
+        visibilityHotkey = new(CanUseVisibilityHotkey, ToggleOverlayVisibility);
         this.animationsEnabled = animationsEnabled ?? (() => SystemParameters.ClientAreaAnimation);
         bool simulated = test || media is DemoMedia;
         this.audioPeak = audioPeak ?? (simulated ? new DemoAudioPeak() : new WindowsAudioPeak());
@@ -84,6 +87,7 @@ public partial class CapsuleWindow : Window
         Loaded += async (_, _) =>
         {
             if (!test) { placementTimer.Start(); mediaTimer.Start(); UpdatePointerTimer(); }
+            UpdateVisibilityHotkey();
             UpdateCapture();
             await RefreshAsync();
         };
@@ -91,6 +95,7 @@ public partial class CapsuleWindow : Window
         IsVisibleChanged += (_, _) => { UpdatePeakMeter(); RefreshTimer(); };
         SystemParameters.StaticPropertyChanged += AccessibilitySettingsChanged;
         Deactivated += (_, _) => EndKeyboardMode();
+        Closing += (_, _) => { closing = true; visibilityHotkey.Dispose(); };
         Closed += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= AccessibilitySettingsChanged;
@@ -102,7 +107,7 @@ public partial class CapsuleWindow : Window
         audioTimer.Tick += (_, _) => RefreshAudio();
         peakTimer.Tick += (_, _) => RefreshPeak();
         timerRefresh.Tick += (_, _) => RefreshTimer();
-        placementTimer.Tick += (_, _) => PlaceAndCheck();
+        placementTimer.Tick += (_, _) => { UpdateVisibilityHotkey(); PlaceAndCheck(); };
         pointerTimer.Tick += (_, _) => CheckPointer();
         clipTimer.Tick += (_, _) => PollClipboard();
         mediaTimer.Tick += async (_, _) => await RefreshAsync();
@@ -446,7 +451,7 @@ public partial class CapsuleWindow : Window
 
     private void PlaceAndCheck()
     {
-        if (handle == IntPtr.Zero || hiddenByShake) return;
+        if (handle == IntPtr.Zero || hiddenByGesture) return;
         var screen = Display();
         if (!test && Native.HasFullscreen(handle, screen))
         {
@@ -488,7 +493,7 @@ public partial class CapsuleWindow : Window
             string display = Screen.FromPoint(point).DeviceName;
             if (display != shakeDisplay) mouseShake.Reset();
             shakeDisplay = display;
-            if (mouseShake.Sample(point, now, preferences.Shake)) { ToggleShakeVisibility(); return; }
+            if (mouseShake.Sample(point, now, preferences.Shake)) { ToggleOverlayVisibility(); return; }
         }
         else mouseShake.Reset();
 
@@ -504,12 +509,23 @@ public partial class CapsuleWindow : Window
         pointerTimer.IsEnabled = !test && (shake || preferences.EdgeTrigger);
     }
 
-    internal void ToggleShakeVisibility()
+    internal void ToggleOverlayVisibility()
     {
-        hiddenByShake = !hiddenByShake;
+        hiddenByGesture = !hiddenByGesture;
         ResetHover();
-        if (hiddenByShake) Hide();
+        if (hiddenByGesture) Hide();
         else PlaceAndCheck();
+    }
+
+    private bool CanUseVisibilityHotkey() => preferences.VisibilityHotkey && !test && media is not DemoMedia
+        && !closing && !keyboardMode && handle != IntPtr.Zero
+        && !Screen.AllScreens.Any(screen => Native.HasFullscreen(handle, screen));
+
+    private void UpdateVisibilityHotkey()
+    {
+        visibilityHotkey.Update(handle, CanUseVisibilityHotkey());
+        if (visibilityHotkey.RegistrationFailed && hiddenByGesture && preferences.Shake == ShakeSensitivity.Off)
+            ToggleOverlayVisibility();
     }
 
     internal void UpdateHover(long now, bool atEdge, bool overPanel)
@@ -551,6 +567,17 @@ public partial class CapsuleWindow : Window
         shake.Items.Add(ShakeChoice("Orta hassasiyet", ShakeSensitivity.Normal));
         shake.Items.Add(ShakeChoice("Yüksek hassasiyet", ShakeSensitivity.High));
         menu.Items.Add(shake);
+        if (media is not DemoMedia)
+        {
+            var hotkey = Choice(visibilityHotkey.RegistrationFailed ? "Alt+H kullanılamıyor" : "Alt+H ile göster veya gizle",
+                preferences.VisibilityHotkey, () =>
+                {
+                    SetPreferences(preferences with { VisibilityHotkey = !preferences.VisibilityHotkey });
+                    UpdateVisibilityHotkey();
+                    if (visibilityHotkey.RegistrationFailed) TrackDetail.Text = "Windows Alt+H kısayolunu kaydedemedi";
+                });
+            menu.Items.Add(hotkey);
+        }
         if (clipboard is WindowsClipboard)
             menu.Items.Add(Choice("Panoyu otomatik kaydet", preferences.CaptureClipboard,
                 () => SetPreferences(preferences with { CaptureClipboard = !preferences.CaptureClipboard })));

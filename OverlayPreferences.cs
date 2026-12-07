@@ -10,7 +10,7 @@ internal enum ColorMode { Dark, Light, Windows }
 internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge.Top, ColorMode Colors = ColorMode.Dark,
     string?[]? ShortcutPaths = null, bool EdgeTrigger = false, bool CaptureClipboard = false,
     ShakeSensitivity Shake = ShakeSensitivity.Off, AccentChoice Accent = AccentChoice.Mint,
-    TopShape Shape = TopShape.Capsule)
+    TopShape Shape = TopShape.Capsule, bool VisibilityHotkey = false)
 {
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan");
     private static string SettingsFile => Path.Combine(Root, "overlay.json");

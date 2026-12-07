@@ -21,6 +21,7 @@ public partial class CapsuleWindow
         if (!expanded) Expand(true);
         previousForeground = previous;
         keyboardMode = true;
+        UpdateVisibilityHotkey();
         Native.AllowActivation(handle, true);
         if (!Activate()) { EndKeyboardMode(); return; }
         Keyboard.Focus(Header);
@@ -30,6 +31,7 @@ public partial class CapsuleWindow
     {
         if (!keyboardMode) return;
         keyboardMode = false;
+        UpdateVisibilityHotkey();
         Native.AllowActivation(handle, false);
         IntPtr prior = previousForeground;
         previousForeground = IntPtr.Zero;

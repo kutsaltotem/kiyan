@@ -232,9 +232,9 @@ internal static class SelfTest
             Click(window.Header);
             await window.RefreshAsync();
             Require(window.HeaderText.Text == "Zaman · 12:30", "Kapsülde kalan süre medyadan bağımsız görünür");
-            window.ToggleShakeVisibility();
+            window.ToggleOverlayVisibility();
             elapsed += TimeSpan.FromMinutes(13);
-            window.ToggleShakeVisibility();
+            window.ToggleOverlayVisibility();
             Require(window.HeaderText.Text == "Zaman · Süre doldu", "Gizliyken süre tamamlanır");
             Click(window.Header);
             window.RefreshTimer();
@@ -316,7 +316,7 @@ internal static class SelfTest
             Require(launched == sampleApp, "Uygulama başlatma yolu ve seçim iptali");
             var settings = Path.Combine(fixtures, "kısayol-tercihleri.json");
             new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High,
-                Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch).Save(settings);
+                Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch, VisibilityHotkey: true).Save(settings);
             Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
                 && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
             Require(OverlayPreferences.Load(settings).Shake == ShakeSensitivity.High
@@ -325,6 +325,8 @@ internal static class SelfTest
                 && new OverlayPreferences() is { Accent: AccentChoice.Mint, Colors: ColorMode.Dark }, "Tema tercihleri ve varsayılanlar");
             Require(OverlayPreferences.Load(settings).Shape == TopShape.Notch
                 && new OverlayPreferences().Shape == TopShape.Capsule, "Üst kenar biçimi tercihi ve varsayılan");
+            Require(OverlayPreferences.Load(settings).VisibilityHotkey && !new OverlayPreferences().VisibilityHotkey,
+                "Klavye kısayolu tercihi ve varsayılan kapalı");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -435,10 +437,45 @@ internal static class SelfTest
             Require(window.Width == 404 && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
             Click(window.Header);
             Require(window.Width == 236 && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
-            window.ToggleShakeVisibility();
+            window.ToggleOverlayVisibility();
             Require(!window.IsVisible, "Sallamayla gizlenir");
-            window.ToggleShakeVisibility();
+            window.ToggleOverlayVisibility();
             Require(window.IsVisible && Native.IsPassive(handle) && Native.Foreground != handle, "Sallamayla odaksız geri gelir");
+            int registrations = 0, unregistrations = 0;
+            bool foregroundAllows = true, available = false;
+            using (var hotkey = new OverlayHotkey(() => foregroundAllows, window.ToggleOverlayVisibility,
+                _ => { registrations++; return available; }, _ => unregistrations++))
+            {
+                hotkey.Update(handle, eligible: false);
+                Require(registrations == 0, "Kapalı kısayol kaydedilmez");
+                hotkey.Update(handle, eligible: true);
+                hotkey.Update(handle, eligible: true);
+                Require(hotkey.RegistrationFailed && registrations == 1, "Çakışan kısayol tekrar tekrar denenmez");
+                hotkey.Update(handle, eligible: false);
+                available = true;
+                hotkey.Update(handle, eligible: true);
+                Require(hotkey.Registered && registrations == 2, "Uygun duruma dönünce kayıt yenilenir");
+                var message = new MSG
+                {
+                    hwnd = IntPtr.Zero, message = OverlayHotkey.Message, wParam = new IntPtr(OverlayHotkey.Id),
+                    lParam = new IntPtr((OverlayHotkey.KeyH << 16) | OverlayHotkey.Alt)
+                };
+                ComponentDispatcher.RaiseThreadMessage(ref message);
+                Require(window.IsVisible, "Farklı pencerenin kısayol iletisi yoksayıldı");
+                message.hwnd = handle;
+                Require(ComponentDispatcher.RaiseThreadMessage(ref message) && !window.IsVisible,
+                    "Klavye kısayolu paneli gizledi");
+                Require(ComponentDispatcher.RaiseThreadMessage(ref message) && window.IsVisible && Native.Foreground != handle,
+                    "Klavye kısayolu paneli odak almadan gösterdi");
+                foregroundAllows = false;
+                ComponentDispatcher.RaiseThreadMessage(ref message);
+                Require(window.IsVisible && !hotkey.Registered && unregistrations == 1,
+                    "Korunan ön plan durumunda kısayol serbest bırakılır");
+                foregroundAllows = true;
+                hotkey.Update(handle, eligible: true);
+            }
+            Require(unregistrations == 2, "Kapanışta kısayol kaydı kaldırılır");
+            results.Add("Alt+H: Uygulama içi WM_HOTKEY yönlendirme, çakışma, odaksız görünürlük ve kayıt bırakma geçti. Windows'ta fiziksel kısayol kaydedilmedi.");
             window.SetPreferences(new(Shape: TopShape.Notch));
             window.UpdateLayout();
             Require(window.Width == 236 && window.Height == 42 && window.NotchAccent.IsVisible &&
