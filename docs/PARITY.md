@@ -6,13 +6,13 @@ Store kaydı bu ürün kimliğini doğrular. Yerelde kurulu referans 3.0.24.0, y
 
 | İşlev veya görünüm | Dayanak | Doğrulama | Durum |
 |---|---|---|---|
-| Küçük kapsül ve açılır medya paneli | Store, yayıncı medya ekranı | Sentetik açma ve kapama, ekran dışı PNG | Kiyan’da 236×46 ve 404×218 DIP, özgün iki satırlı yerleşim. |
+| Küçük kapsül ve açılır medya paneli | Store, yayıncı medya ekranı | Sentetik açma ve kapama, ekran dışı PNG | Kiyan’da 236×46 ve 404×255 DIP, özgün sekmeli yerleşim. |
 | Parça, sanatçı ve albüm resmi | Store, medya ekranı | SMTC okuma, sentetik parça, gerçek kapak testi bekliyor | Yerel SMTC uygulandı. Kaynak sanatçı veya kapak sağlamazsa yer tutucu gösterilir. |
 | Oynat, duraklat, önceki ve sonraki | Store, medya ekranı | Sentetik düğme testleri | Uygulandı. Gerçek oynatıcı komutları ayrıca sınanacak. |
 | Zaman çizgisi, süre ve sarma | Store, medya ekranı, Windows SMTC | Sentetik 42 sn → 95 sn testi | Uygulandı. Oynatıcı desteği ve gerçek sarma doğrulaması bekliyor. |
 | Birden fazla medya oturumu | Store | Sentetik iki kaynak arasında tur | Uygulandı. Windows’ta aynı anda iki oynatıcıyla canlı test bekliyor. |
-| Kapak tıklayınca oynatıcıya gitme | Store | Oynatıcı açma/odak testi bekliyor | Açık. |
-| Durdur ve sabitle simgeleri | Yayıncı medya ekranı | 3.0.24.0 davranış testi yok | Simgeler görünüyor, ayrıntılı davranış ve kapsam doğrulanmadı. |
+| Kapak tıklayınca oynatıcıya gitme | Store, [Windows uygulama kimliği](https://learn.microsoft.com/windows/configuration/store/find-aumid) | Sentetik seçili kaynak ve Windows uygulama listesinde salt okunur eşleme | Kiyan kayıtlı oynatıcıyı varsayılan Windows eylemiyle açar. Canlı uygulama odağı ve tarayıcı sekmesine geçiş doğrulanmadı. |
+| Durdur ve sabitle | Yayıncı medya ekranı | Sentetik durdurma ve kenar çıkışında sabitleme testi | Kiyan durdurmayı yalnız oynatıcı bildiriyorsa etkinleştirir. Sabitleme açık paneli korur ve tam ekran kuralını değiştirmez. Referans 3.0.24.0 davranışının ayrıntıları doğrulanmadı. |
 | Ses yüzdesi, sessize alma ve tekerlek | Store, [Windows Core Audio](https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nn-endpointvolume-iaudioendpointvolume) | Varsayılan çıkış salt okunur, sentetik kaydırıcı/sınır/sessize alma ve tekerlek adımı | Ses sekmesi ve iki puanlık tekerlek adımı uygulandı. Gerçek ses değeri yazılmadı. |
 | Üst kapsül, çentik ve sağ/sol kenar | Store, yayıncı vitrini | İki ekran geometrisi, komşu ekran, %150 DPI, ayrılmış çalışma alanı, sentetik giriş ve çıkış süreleri | Üst, sol ve sağ sabitleme ile isteğe bağlı kenardan açılma uygulandı. Fiziksel kenarda canlı geçiş ve çentik görünümü açık. |
 | İki ekran ve DPI | Kiyan gereksinimi | İki ekran listelendi. Farklı ölçekle canlı geçiş bekliyor. | Ekran seçimi ve Per-Monitor V2 var. |

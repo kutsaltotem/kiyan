@@ -76,18 +76,26 @@
         <Grid x:Name="MediaPane" Grid.Row="1">
         <Grid.RowDefinitions><RowDefinition Height="68"/><RowDefinition Height="42"/><RowDefinition Height="43"/></Grid.RowDefinitions>
         <Grid.ColumnDefinitions><ColumnDefinition Width="62"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Border Width="58" Height="58" VerticalAlignment="Top" CornerRadius="12">
-          <Border.Background><LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+        <Button x:Name="OpenPlayer" Style="{StaticResource Control}" Width="58" Height="58" Padding="0"
+                VerticalAlignment="Top" Click="OpenPlayerSource" ToolTip="Medya kaynağını aç"
+                AutomationProperties.Name="Medya kaynağını aç" IsEnabled="False">
+          <Button.Background><LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
             <GradientStop Color="#215650" Offset="0"/><GradientStop Color="#386E62" Offset=".55"/><GradientStop Color="#90D7B7" Offset="1"/>
-          </LinearGradientBrush></Border.Background>
-          <Grid>
+          </LinearGradientBrush></Button.Background>
+          <Grid Width="58" Height="58">
             <Ellipse Width="28" Height="28" Stroke="#CCADF9E0" StrokeThickness="1.5"/>
             <Ellipse Width="10" Height="10" Fill="#D6FFF1"/>
             <Rectangle x:Name="Cover" RadiusX="12" RadiusY="12" Visibility="Collapsed"/>
           </Grid>
-        </Border>
+        </Button>
         <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-          <TextBlock x:Name="TrackTitle" Text="Etkin medya yok" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock x:Name="TrackTitle" Text="Etkin medya yok" FontSize="17" FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <Button x:Name="PinPanel" Grid.Column="1" Style="{StaticResource Control}" Height="24" Padding="8,0"
+                    Content="Sabitle" Click="TogglePin" AutomationProperties.Name="Medya panelini sabitle"/>
+          </Grid>
           <TextBlock x:Name="TrackDetail" Margin="0,4,0,0" Text="Windows medya oturumu bekleniyor" Foreground="{DynamicResource MutedInk}" TextTrimming="CharacterEllipsis"/>
           <Grid Margin="0,5,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -119,6 +127,8 @@
           <Button x:Name="Previous" Style="{StaticResource Control}" Content="Önceki" Click="PreviousTrack" Margin="0,0,6,0"/>
           <Button x:Name="Play" Style="{StaticResource Control}" Content="Oynat" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentInk}" Click="TogglePlayback" Margin="0,0,6,0"/>
           <Button x:Name="Next" Style="{StaticResource Control}" Content="Sonraki" Click="NextTrack" Margin="0,0,6,0"/>
+          <Button x:Name="Stop" Style="{StaticResource Control}" Content="■" Width="28" Padding="0" Click="StopTrack"
+                  Margin="0,0,6,0" ToolTip="Durdur" AutomationProperties.Name="Oynatmayı durdur"/>
           <Button x:Name="Source" Style="{StaticResource Control}" Content="Kaynak" Click="NextSource" Margin="0,0,6,0"
                   AutomationProperties.Name="Sonraki medya kaynağı" ToolTip="Sonraki Windows medya kaynağı"/>
           <Button x:Name="Options" Style="{StaticResource Control}" Content="⋯" FontSize="21" ToolTip="Ekran ve çıkış" AutomationProperties.Name="Ekran ve çıkış" Click="OpenOptions"/>

@@ -60,6 +60,10 @@ internal static class SelfTest
                 results.Add("Windows Core Audio varsayılan çıkışı salt okunur doğrulandı.");
             }
             catch (Exception error) { results.Add("Windows Core Audio doğrulanamadı: " + error.GetType().Name); }
+            if (MediaSourceApp.UseInstalledSource("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", open: false))
+                results.Add("Windows uygulama listesinde AUMID eşleştirmesi salt okunur doğrulandı.");
+            else results.Add("Windows uygulama listesinde test için seçilen Hesap Makinesi kaydı bulunamadı.");
+            Require(!MediaSourceApp.UseInstalledSource("Kiyan.TestFixture.DoesNotExist", open: false), "Kayıtsız medya kaynağı eşleşmedi");
             using (var realPeak = new WindowsAudioPeak())
             {
                 bool connected = false, signal = false;
@@ -83,6 +87,7 @@ internal static class SelfTest
             var clock = Stopwatch.StartNew();
             TimeSpan elapsed = TimeSpan.Zero;
             var demoAudio = new DemoAudio();
+            var demoMedia = new DemoMedia();
             var demoPeak = new DemoAudioPeak();
             var demoClipboard = new DemoClipboard();
             string fixtures = Directory.CreateDirectory(Path.Combine(folder, "test-verisi-" + Guid.NewGuid().ToString("N"))).FullName;
@@ -94,7 +99,7 @@ internal static class SelfTest
             string? selection = null;
             string? launched = null;
             bool motion = true;
-            window = new CapsuleWindow(new DemoMedia(), test: true, new TimerState(() => elapsed), demoAudio,
+            window = new CapsuleWindow(demoMedia, test: true, new TimerState(() => elapsed), demoAudio,
                 _ => selection, path => launched = path, demoClipboard, demoShelf, () => motion, demoPeak);
             window.Show();
             await window.RefreshAsync();
@@ -145,6 +150,12 @@ internal static class SelfTest
             Require(window.TimeCurrent.Text == "1:35", "Sarma komutu");
             Click(window.Source);
             Require(window.TrackTitle.Text == "Akşam Sinyali", "Kaynak değişimi");
+            Click(window.OpenPlayer);
+            Require(demoMedia.LastOpenedSource == "Akşam Sinyali", "Kapak seçili oynatıcıya gider");
+            ((IRangeValueProvider)seekPeer.GetPattern(PatternInterface.RangeValue)).SetValue(45);
+            Click(window.Stop);
+            Require(Equals(window.Play.Content, "Oynat") && window.TimeCurrent.Text == "0:00", "Durdur düğmesi");
+            Click(window.Play);
             Click(window.Source);
             Require(window.TrackTitle.Text == "Kıyı Işıkları", "Kaynak sırası");
             var artwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth), (int)Math.Ceiling(window.ActualHeight),
@@ -307,14 +318,21 @@ internal static class SelfTest
             Require(!window.Panel.IsVisible, "Kısa kenar teması açmaz");
             window.UpdateHover(500, atEdge: true, overPanel: false);
             Require(window.Panel.IsVisible, "Kenar bekleme süresi dolunca açılır");
-            window.UpdateHover(530, atEdge: false, overPanel: false);
-            window.UpdateHover(900, atEdge: false, overPanel: true);
-            window.UpdateHover(1000, atEdge: false, overPanel: true);
-            Require(window.Panel.IsVisible, "İmleç paneldeyken açık kalır");
+            Click(window.MediaTab);
+            Click(window.PinPanel);
+            window.UpdateHover(505, atEdge: false, overPanel: false);
+            window.UpdateHover(1000, atEdge: false, overPanel: false);
+            Require(window.Panel.IsVisible && Equals(window.PinPanel.Content, "Sabit"), "Sabitleme kenardan kapanmayı durdurur");
+            Click(window.PinPanel);
+            results.Add("Medya eylemleri: Seçili oynatıcıyı açma (taklit), durdurma ve sabitleme geçti. Harici oynatıcı açılmadı.");
             window.UpdateHover(1030, atEdge: false, overPanel: false);
-            window.UpdateHover(1479, atEdge: false, overPanel: false);
+            window.UpdateHover(1400, atEdge: false, overPanel: true);
+            window.UpdateHover(1500, atEdge: false, overPanel: true);
+            Require(window.Panel.IsVisible, "İmleç paneldeyken açık kalır");
+            window.UpdateHover(1530, atEdge: false, overPanel: false);
+            window.UpdateHover(1979, atEdge: false, overPanel: false);
             Require(window.Panel.IsVisible, "Çıkış beklemesi sırasında açık kalır");
-            window.UpdateHover(1480, atEdge: false, overPanel: false);
+            window.UpdateHover(1980, atEdge: false, overPanel: false);
             await Task.Delay(320);
             Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanır");
             motion = false;

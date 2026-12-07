@@ -36,6 +36,7 @@ public partial class CapsuleWindow : Window
     private OverlayPreferences preferences = new();
     private IntPtr handle;
     private bool expanded;
+    private bool pinned;
     private bool reading;
     private bool sending;
 
@@ -117,6 +118,8 @@ public partial class CapsuleWindow : Window
             Previous.IsEnabled = track.CanPrevious;
             Play.IsEnabled = track.CanToggle;
             Next.IsEnabled = track.CanNext;
+            Stop.IsEnabled = track.CanStop;
+            OpenPlayer.IsEnabled = track.CanOpenSource;
             Play.Content = track.Playing ? "Duraklat" : "Oynat";
             Source.IsEnabled = track.Sources > 1;
             if (!Timeline.IsMouseCaptureWithin)
@@ -133,7 +136,8 @@ public partial class CapsuleWindow : Window
             TrackTitle.Text = "Oturum bekleniyor";
             TrackDetail.Text = "Windows medya oturumu tekrar denenecek";
             Cover.Visibility = Visibility.Collapsed;
-            Previous.IsEnabled = Play.IsEnabled = Next.IsEnabled = Timeline.IsEnabled = Source.IsEnabled = false;
+            Previous.IsEnabled = Play.IsEnabled = Next.IsEnabled = Stop.IsEnabled =
+                Timeline.IsEnabled = Source.IsEnabled = OpenPlayer.IsEnabled = false;
         }
         finally { reading = false; }
     }
@@ -158,7 +162,27 @@ public partial class CapsuleWindow : Window
     private async void PreviousTrack(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Previous));
     private async void TogglePlayback(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Toggle));
     private async void NextTrack(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Next));
+    private async void StopTrack(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Stop));
     private async void NextSource(object sender, RoutedEventArgs e) => await ChangeAsync(media.NextSourceAsync);
+
+    private void OpenPlayerSource(object sender, RoutedEventArgs e)
+    {
+        if (!OpenPlayer.IsEnabled || reading || sending) return;
+        if (!test && media is not DemoMedia && Screen.AllScreens.Any(screen => Native.HasFullscreen(handle, screen)))
+        {
+            TrackDetail.Text = "Tam ekran kapanınca oynatıcıyı açabilirsin";
+            return;
+        }
+        try
+        {
+            if (!media.OpenSource()) TrackDetail.Text = "Bu oynatıcı Windows uygulama listesinde bulunamadı";
+        }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException
+            or InvalidOperationException or UnauthorizedAccessException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+        {
+            TrackDetail.Text = "Windows bu oynatıcıyı açamadı";
+        }
+    }
     private async void SeekByMouse(object sender, MouseButtonEventArgs e) => await CommitSeekAsync();
     private async void SeekByKey(object sender, KeyEventArgs e)
     {
@@ -383,10 +407,23 @@ public partial class CapsuleWindow : Window
         Expand(!expanded);
     }
 
+    private void TogglePin(object sender, RoutedEventArgs e) => SetPinned(!pinned);
+
+    private void SetPinned(bool value)
+    {
+        pinned = value;
+        PinPanel.Content = value ? "Sabit" : "Sabitle";
+        PinPanel.SetResourceReference(BackgroundProperty, value ? "Accent" : "ControlFill");
+        PinPanel.SetResourceReference(ForegroundProperty, value ? "AccentInk" : "Ink");
+        AutomationProperties.SetName(PinPanel, value ? "Medya panelinin sabitlemesini kaldır" : "Medya panelini sabitle");
+        AutomationProperties.SetItemStatus(PinPanel, value ? "Sabit" : "");
+    }
+
     private void Expand(bool open)
     {
         expanded = open;
         if (open) Panel.Visibility = Visibility.Visible;
+        else if (pinned) SetPinned(false);
         UpdatePeakMeter();
         audioTimer.IsEnabled = open && AudioPane.Visibility == Visibility.Visible;
         if (audioTimer.IsEnabled) RefreshAudio();
@@ -445,7 +482,7 @@ public partial class CapsuleWindow : Window
     {
         bool wasOpened = edgeHover.IsOpen;
         edgeHover.Reset(waitForExit: true);
-        if (wasOpened) Expand(false);
+        if (wasOpened && !pinned) Expand(false);
     }
 
     private void CheckPointer()
@@ -460,7 +497,7 @@ public partial class CapsuleWindow : Window
 
     internal void UpdateHover(long now, bool atEdge, bool overPanel)
     {
-        if (expanded && !edgeHover.IsOpen) return;
+        if (expanded && (pinned || !edgeHover.IsOpen)) return;
         if (edgeHover.Update(now, atEdge, overPanel) is { } open) Expand(open);
     }
 

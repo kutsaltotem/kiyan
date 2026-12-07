@@ -8,10 +8,11 @@ using Windows.Media.Control;
 
 namespace Kiyan;
 
-internal enum MediaAction { Previous, Toggle, Next }
+internal enum MediaAction { Previous, Toggle, Next, Stop }
 
 internal record Track(string Title, string Detail, bool Playing = false, bool CanPrevious = false,
-    bool CanToggle = false, bool CanNext = false, ImageSource? Artwork = null, double Position = 0, double Duration = 0, bool CanSeek = false, int Sources = 0);
+    bool CanToggle = false, bool CanNext = false, ImageSource? Artwork = null, double Position = 0, double Duration = 0,
+    bool CanSeek = false, int Sources = 0, bool CanStop = false, bool CanOpenSource = false);
 
 internal interface IMedia
 {
@@ -19,6 +20,7 @@ internal interface IMedia
     Task<bool> SendAsync(MediaAction action);
     Task<bool> SeekAsync(double seconds);
     Task<bool> NextSourceAsync();
+    bool OpenSource();
 }
 
 internal sealed class WindowsMedia : IMedia
@@ -94,8 +96,11 @@ internal sealed class WindowsMedia : IMedia
             controls?.IsPlayPauseToggleEnabled == true || (playback?.PlaybackStatus ==
                 GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ? controls?.IsPauseEnabled == true : controls?.IsPlayEnabled == true),
             controls?.IsNextEnabled == true, artwork, Math.Clamp(offset, 0, duration), duration,
-            controls?.IsPlaybackPositionEnabled == true && duration > 0, sessions.Count);
+            controls?.IsPlaybackPositionEnabled == true && duration > 0, sessions.Count,
+            controls?.IsStopEnabled == true, !string.IsNullOrWhiteSpace(session.SourceAppUserModelId));
     }
+
+    public bool OpenSource() => MediaSourceApp.UseInstalledSource(displayedSession?.SourceAppUserModelId, open: true);
 
     public async Task<bool> NextSourceAsync()
     {
@@ -127,6 +132,7 @@ internal sealed class WindowsMedia : IMedia
         {
             MediaAction.Previous => await session.TrySkipPreviousAsync(),
             MediaAction.Next => await session.TrySkipNextAsync(),
+            MediaAction.Stop => playback?.Controls.IsStopEnabled == true && await session.TryStopAsync(),
             _ when playback?.Controls.IsPlayPauseToggleEnabled == true => await session.TryTogglePlayPauseAsync(),
             _ when playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing => await session.TryPauseAsync(),
             _ => await session.TryPlayAsync()
@@ -141,9 +147,17 @@ internal sealed class DemoMedia : IMedia
     private bool playing = true;
     private bool alternate;
     private double position = 42;
+    internal string? LastOpenedSource { get; private set; }
 
     public Task<Track> ReadAsync() => Task.FromResult(new Track(alternate ? "Akşam Sinyali" : Titles[index],
-        "Sentetik demo · Kiyan", playing, true, true, true, Position: position, Duration: 185, CanSeek: true, Sources: 2));
+        "Sentetik demo · Kiyan", playing, true, true, true, Position: position, Duration: 185, CanSeek: true, Sources: 2,
+        CanStop: true, CanOpenSource: true));
+
+    public bool OpenSource()
+    {
+        LastOpenedSource = alternate ? "Akşam Sinyali" : Titles[index];
+        return true;
+    }
 
     public Task<bool> SeekAsync(double seconds)
     {
@@ -164,6 +178,7 @@ internal sealed class DemoMedia : IMedia
             case MediaAction.Previous: index = (index + Titles.Length - 1) % Titles.Length; break;
             case MediaAction.Next: index = (index + 1) % Titles.Length; break;
             case MediaAction.Toggle: playing = !playing; break;
+            case MediaAction.Stop: playing = false; position = 0; break;
         }
         return Task.FromResult(true);
     }

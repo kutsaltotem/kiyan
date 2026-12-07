@@ -5,6 +5,7 @@ Windows 11 için bağımsız, taşınabilir medya kapsülü.
 - `paket\Kiyan.exe` dosyasını aç. Üstteki kapsüle tıklayarak medya panelini genişlet.
 - Üç nokta menüsünden ekranı, üst/sol/sağ konumu ve açık/koyu görünümü seçebilirsin. Tercihler yalnızca yerel uygulama verilerine yazılır.
 - Windows medya denetimlerini paylaşan oynatıcıların parça adı ve kapak görseli gösterilir. Oynatıcı hangi komutları destekliyorsa ilgili düğmeler etkinleşir.
+- Kapağa tıklamak, Windows uygulama listesinde eşleşen oynatıcıyı açar. **■**, oynatıcı destekliyorsa oynatmayı durdurur. **Sabitle**, kenardan açılan panelin imleç uzaklaşınca kapanmasını engeller.
 - **Medya** panelindeki **Çıkış sinyali** çubuğu varsayılan ses aygıtının karışık çıkışını, Windows ses seviyesi uygulanmadan önce ölçer. Panel kapalıyken örnekleme durur.
 - Seçilen ekranda ön plandaki pencere ekran sınırını kapladığında kapsül gizlenir. Bazı özel tam ekran modları farklı davranabilir.
 - Zaman çubuğu, oynatıcı destekliyorsa konumu değiştirir. Birden fazla paylaşılmış Windows oturumu varsa **Kaynak** düğmesi bunlar arasında dolaşır.
