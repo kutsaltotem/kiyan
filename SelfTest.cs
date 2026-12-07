@@ -175,6 +175,26 @@ internal static class SelfTest
             Require(window.ClipboardPane.IsVisible, "Tekerlek sekme başında sarıyor");
             Wheel(window.TabStrip, -120);
             Require(window.MediaPane.IsVisible, "Tekerlek sekme sonunda sarıyor");
+            Point inPanel = window.Panel.PointToScreen(new Point(70, 25));
+            Point outsidePanel = window.Panel.PointToScreen(new Point(-10, -10));
+            Require(!HorizontalWheel(handle, 120, 1, outsidePanel) && window.MediaPane.IsVisible,
+                "Panel dışındaki yatay kaydırma işlenmez");
+            Require(!HorizontalWheel(IntPtr.Zero, 120, 2, inPanel) && window.MediaPane.IsVisible,
+                "Başka pencereye ait yatay kaydırma işlenmez");
+            Require(HorizontalWheel(handle, 40, 10, inPanel) && window.MediaPane.IsVisible,
+                "Küçük yatay kaydırma henüz sekme değiştirmez");
+            Require(HorizontalWheel(handle, 80, 50, inPanel) && window.TimerPane.IsVisible,
+                "Yatay kaydırmanın toplamı sağdaki sekmeye geçirir");
+            Require(HorizontalWheel(handle, 120, 60, inPanel) && window.TimerPane.IsVisible,
+                "Yatay kaydırmanın ataleti sekmeyi yeniden değiştirmez");
+            Require(HorizontalWheel(handle, 120, 300, inPanel) && window.AudioPane.IsVisible,
+                "Yeni yatay hareket sonraki sekmeye geçirir");
+            Require(HorizontalWheel(handle, -120, 550, inPanel) && window.TimerPane.IsVisible,
+                "Negatif yatay kaydırma sola geçirir");
+            Require(HorizontalWheel(handle, -120, 800, inPanel) && window.MediaPane.IsVisible,
+                "Yatay kaydırma önceki sekmeye döner");
+            Require(Native.Foreground != handle, "Yatay kaydırma odak almadı");
+            results.Add("Yatay kaydırma: Pencere iletisi, negatif ekran koordinatları, iki yön, kısmi delta, atalet ve odak geçti. Fiziksel dokunmatik yüzey kullanılmadı.");
             Click(window.Next);
             Require(window.TrackTitle.Text == "Cam Dalga", "İleri düğmesi");
             Click(window.Previous);
@@ -536,6 +556,16 @@ internal static class SelfTest
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     private static void Wheel(UIElement target, int delta) =>
         target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = Mouse.MouseWheelEvent });
+    private static bool HorizontalWheel(IntPtr handle, int delta, int time, Point point)
+    {
+        var message = new MSG
+        {
+            hwnd = handle, message = HorizontalTabScroll.Message, time = time,
+            wParam = new IntPtr((long)delta << 16),
+            lParam = new IntPtr((long)(ushort)Math.Round(point.X) | ((long)(ushort)Math.Round(point.Y) << 16))
+        };
+        return ComponentDispatcher.RaiseThreadMessage(ref message);
+    }
     private static bool Gesture(ShakeSensitivity sensitivity, int distance, int rise, int milliseconds)
     {
         var detector = new MouseShake();

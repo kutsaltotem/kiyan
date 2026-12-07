@@ -82,6 +82,7 @@ public partial class CapsuleWindow : Window
         {
             handle = new WindowInteropHelper(this).Handle;
             Native.AllowActivation(handle, false);
+            ComponentDispatcher.ThreadPreprocessMessage += ReadHorizontalWheel;
             PlaceAndCheck();
         };
         Loaded += async (_, _) =>
@@ -92,12 +93,13 @@ public partial class CapsuleWindow : Window
             await RefreshAsync();
         };
         SizeChanged += (_, _) => PlaceAndCheck();
-        IsVisibleChanged += (_, _) => { UpdatePeakMeter(); RefreshTimer(); };
+        IsVisibleChanged += (_, _) => { horizontalScroll.Reset(); UpdatePeakMeter(); RefreshTimer(); };
         SystemParameters.StaticPropertyChanged += AccessibilitySettingsChanged;
         Deactivated += (_, _) => EndKeyboardMode();
         Closing += (_, _) => { closing = true; visibilityHotkey.Dispose(); };
         Closed += (_, _) =>
         {
+            ComponentDispatcher.ThreadPreprocessMessage -= ReadHorizontalWheel;
             SystemParameters.StaticPropertyChanged -= AccessibilitySettingsChanged;
             StopWatchingWindowsColors();
             placementTimer.Stop(); pointerTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); clipTimer.Stop();
@@ -238,15 +240,6 @@ public partial class CapsuleWindow : Window
         if (pane == AudioPane) RefreshAudio();
         if (pane == ShortcutsPane) RefreshShortcuts();
         if (pane == ClipboardPane) LoadClips();
-    }
-
-    private void BrowseTabs(object sender, MouseWheelEventArgs e)
-    {
-        if (!expanded || e.Delta == 0) return;
-        var current = Array.FindIndex(workspace, tab => tab.Pane.Visibility == Visibility.Visible);
-        var next = (current - Math.Sign(e.Delta) + workspace.Length) % workspace.Length;
-        SelectPane(workspace[next].Pane);
-        e.Handled = true;
     }
 
     private void RefreshShortcuts() => ShortcutList.ItemsSource = shortcutPaths.Select((path, index) =>
@@ -408,6 +401,7 @@ public partial class CapsuleWindow : Window
     private void Expand(bool open)
     {
         expanded = open;
+        horizontalScroll.Reset();
         if (open) Panel.Visibility = Visibility.Visible;
         else if (pinned) SetPinned(false);
         RefreshTimer();

@@ -48,12 +48,9 @@ public partial class CapsuleWindow
             EndKeyboardMode(returnFocus: true);
             e.Handled = true;
         }
-        else if (e.Key is Key.Left or Key.Right
-            && Array.FindIndex(workspace, item => item.Tab.IsKeyboardFocused) is int index && index >= 0)
+        else if (e.Key is Key.Left or Key.Right && workspace.Any(item => item.Tab.IsKeyboardFocused))
         {
-            int next = (index + (e.Key == Key.Right ? 1 : -1) + workspace.Length) % workspace.Length;
-            SelectPane(workspace[next].Pane);
-            Keyboard.Focus(workspace[next].Tab);
+            CycleWorkspace(e.Key == Key.Right ? 1 : -1, focus: true);
             e.Handled = true;
         }
     }
