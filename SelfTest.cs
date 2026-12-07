@@ -4,8 +4,12 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Screen = System.Windows.Forms.Screen;
@@ -68,15 +72,23 @@ internal static class SelfTest
             File.WriteAllBytes(sampleApp, []);
             string? selection = null;
             string? launched = null;
+            bool motion = true;
             window = new CapsuleWindow(new DemoMedia(), test: true, new TimerState(() => elapsed), demoAudio,
-                _ => selection, path => launched = path, demoClipboard, demoShelf);
+                _ => selection, path => launched = path, demoClipboard, demoShelf, () => motion);
             window.Show();
             await window.RefreshAsync();
             await Task.Delay(80);
             Require(window.TrackTitle.Text == "Kıyı Işıkları", "Sentetik ilk parça");
-            Click(window.Header);
+            IntPtr handle = new WindowInteropHelper(window).Handle;
+            window.RequestKeyboardMode(Native.Foreground);
+            Require(Native.IsPassive(handle) && Native.Foreground != handle, "Test penceresi odağı almadı");
+            var headerPeer = new ButtonAutomationPeer(window.Header);
+            Require(headerPeer.GetName() == "Kiyan panelini aç veya kapat" && headerPeer.IsKeyboardFocusable(),
+                "Kapsülün erişilebilir adı ve klavye denetimi");
+            ((IInvokeProvider)headerPeer.GetPattern(PatternInterface.Invoke)).Invoke();
             await Task.Delay(320);
             Require(window.ActualWidth > 345 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
+            Require(AutomationProperties.GetItemStatus(window.Header) == "Genişletildi", "Kapsülün açık durumu");
             Wheel(window.TabStrip, -120);
             Require(window.TimerPane.IsVisible, "Tekerlek sonraki sekmeye geçti");
             Wheel(window.TabStrip, 120);
@@ -94,8 +106,9 @@ internal static class SelfTest
             Click(window.Play);
             Require(Equals(window.Play.Content, "Duraklat"), "Oynat düğmesi");
             Require(window.Timeline.IsEnabled && window.Timeline.Maximum == 185, "Zaman çizgisi");
-            window.Timeline.Value = 95;
-            await window.CommitSeekAsync();
+            var seekPeer = UIElementAutomationPeer.CreatePeerForElement(window.Timeline);
+            Require(seekPeer.GetName() == "Parça konumu", "Zaman çizgisinin erişilebilir adı");
+            ((IRangeValueProvider)seekPeer.GetPattern(PatternInterface.RangeValue)).SetValue(95);
             Require(window.TimeCurrent.Text == "1:35", "Sarma komutu");
             Click(window.Source);
             Require(window.TrackTitle.Text == "Akşam Sinyali", "Kaynak değişimi");
@@ -120,7 +133,10 @@ internal static class SelfTest
             Click(window.LapButton);
             Require(window.LastLap.Text.Contains("00:07.00"), "Kronometre turu");
             Click(window.TimerToggle);
-            window.ApplyPalette(ColorMode.Light);
+            window.ApplyPalette(ColorMode.Light, highContrast: true);
+            Require(((SolidColorBrush)window.Shell.Background).Color == SystemColors.WindowColor &&
+                ((SolidColorBrush)window.Foreground).Color == SystemColors.WindowTextColor, "Sistem yüksek kontrast renkleri");
+            window.ApplyPalette(ColorMode.Light, highContrast: false);
             Require(((SolidColorBrush)window.Shell.Background).Color.R > 220, "Açık tema renkleri");
             var timerArtwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
                 (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
@@ -131,8 +147,9 @@ internal static class SelfTest
             using (var file = File.Create(Path.Combine(folder, "kiyan-zaman.png"))) timerEncoder.Save(file);
             Click(window.AudioTab);
             Require(window.AudioLevel.Text == "%54", "Ses paneli açıldı");
-            window.AudioSlider.Value = 71;
-            window.CommitVolume();
+            var volumePeer = UIElementAutomationPeer.CreatePeerForElement(window.AudioSlider);
+            Require(volumePeer.GetName() == "Varsayılan ses aygıtı seviyesi", "Ses kaydırıcısının erişilebilir adı");
+            ((IRangeValueProvider)volumePeer.GetPattern(PatternInterface.RangeValue)).SetValue(71);
             Require(demoAudio.Read().Percent == 71, "Ses kaydırıcısı");
             window.AdjustVolume(2);
             Require(demoAudio.Read().Percent == 73, "Ses kademesi");
@@ -266,6 +283,12 @@ internal static class SelfTest
             window.UpdateHover(1480, atEdge: false, overPanel: false);
             await Task.Delay(320);
             Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanır");
+            motion = false;
+            Click(window.Header);
+            Require(window.Width == 404 && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
+            Click(window.Header);
+            Require(window.Width == 236 && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
+            results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");
             results.Add("Kenar ve sekmeler: Ekran sınırları, DPI, ayrılmış çalışma alanı, bekleme, manuel kapatma, dönüş ve tekerlek geçişleri geçti. Sistem imleci hareket ettirilmedi.");
             results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı, açık tema, kenar konumları, ses seviyesi, sessize alma ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
 

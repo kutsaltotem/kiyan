@@ -1,8 +1,9 @@
 <Window x:Class="Kiyan.CapsuleWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Kiyan"
  Title="Kiyan" Width="236" Height="46" WindowStyle="None" ResizeMode="NoResize"
  AllowsTransparency="True" Background="Transparent" Topmost="True" ShowActivated="False"
- ShowInTaskbar="False" FontFamily="Segoe UI" Foreground="{DynamicResource Ink}">
+ ShowInTaskbar="False" FontFamily="Segoe UI" Foreground="{DynamicResource Ink}"
+ PreviewKeyDown="KeyboardCommand" KeyboardNavigation.TabNavigation="Cycle">
   <Window.Resources>
     <SolidColorBrush x:Key="Ink" Color="#EAF2F3"/>
     <SolidColorBrush x:Key="Surface" Color="#12191C"/>
@@ -11,6 +12,17 @@
     <SolidColorBrush x:Key="MutedInk" Color="#A1B9B9"/>
     <SolidColorBrush x:Key="Accent" Color="#95E1C8"/>
     <SolidColorBrush x:Key="AccentInk" Color="#132821"/>
+    <Style x:Key="KiyanFocus">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate>
+            <Border Margin="2" CornerRadius="8" BorderBrush="{DynamicResource Ink}" BorderThickness="1" IsHitTestVisible="False">
+              <Border CornerRadius="7" BorderBrush="{DynamicResource Surface}" BorderThickness="1"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Control" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="Background" Value="{DynamicResource ControlFill}"/>
@@ -19,6 +31,7 @@
       <Setter Property="Height" Value="34"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource KiyanFocus}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -37,7 +50,8 @@
   <Border x:Name="Shell" CornerRadius="23" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" ClipToBounds="True">
     <Grid>
       <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <Button x:Name="Header" Height="43" Click="TogglePanel" AutomationProperties.Name="Kiyan panelini aç veya kapat" Cursor="Hand" Foreground="{DynamicResource Ink}">
+      <Button x:Name="Header" Height="43" Click="TogglePanel" AutomationProperties.Name="Kiyan panelini aç veya kapat"
+              FocusVisualStyle="{StaticResource KiyanFocus}" Cursor="Hand" Foreground="{DynamicResource Ink}">
         <Button.Template>
           <ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate>
         </Button.Template>
@@ -79,7 +93,7 @@
         <Grid Grid.Row="1" Grid.ColumnSpan="2">
           <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/></Grid.ColumnDefinitions>
           <TextBlock x:Name="TimeCurrent" Text="0:00" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center"/>
-          <Slider x:Name="Timeline" Grid.Column="1" Maximum="1" IsMoveToPointEnabled="True" IsEnabled="False"
+          <local:AccessibleSlider x:Name="Timeline" Grid.Column="1" Maximum="1" IsMoveToPointEnabled="True" IsEnabled="False"
                   VerticalAlignment="Center" AutomationProperties.Name="Parça konumu"
                   PreviewMouseLeftButtonUp="SeekByMouse" PreviewKeyUp="SeekByKey" ValueChanged="PositionChanged"/>
           <TextBlock x:Name="TimeTotal" Grid.Column="2" Text="0:00" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
@@ -113,7 +127,7 @@
         <StackPanel x:Name="AudioPane" Grid.Row="1" Visibility="Collapsed" Margin="0,9,0,0">
           <TextBlock Text="Sistem sesi" FontSize="17" FontWeight="SemiBold"/>
           <TextBlock x:Name="AudioLevel" Text="%54" FontSize="32" Margin="0,5,0,0" Foreground="{DynamicResource Accent}"/>
-          <Slider x:Name="AudioSlider" Maximum="100" IsMoveToPointEnabled="True" Margin="0,5,0,11"
+          <local:AccessibleSlider x:Name="AudioSlider" Maximum="100" IsMoveToPointEnabled="True" Margin="0,5,0,11"
                   AutomationProperties.Name="Varsayılan ses aygıtı seviyesi" ValueChanged="VolumePreview"
                   PreviewMouseLeftButtonUp="SetVolumeByMouse" PreviewKeyUp="SetVolumeByKey"
                   PreviewMouseWheel="AudioWheel"/>

@@ -9,6 +9,7 @@ internal static class Native
 {
     private const uint NoSize = 1, NoZOrder = 4, NoActivate = 16;
     private const int Caption = 0x00C00000;
+    private const int ExNoActivate = 0x08000000, ExToolWindow = 0x80;
     private static readonly IntPtr Topmost = new(-1);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -18,6 +19,7 @@ internal static class Native
     }
 
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect bounds);
@@ -30,8 +32,16 @@ internal static class Native
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after,
         int x, int y, int cx, int cy, uint flags);
 
-    internal static void KeepFocus(IntPtr window) =>
-        SetWindowLongW(window, -20, GetWindowLongW(window, -20) | 0x08000000 | 0x80);
+    internal static void AllowActivation(IntPtr window, bool allow)
+    {
+        int style = GetWindowLongW(window, -20) | ExToolWindow;
+        SetWindowLongW(window, -20, allow ? style & ~ExNoActivate : style | ExNoActivate);
+    }
+
+    internal static bool IsPassive(IntPtr window) => (GetWindowLongW(window, -20) & ExNoActivate) != 0;
+    internal static IntPtr Foreground => GetForegroundWindow();
+    internal static bool RestoreForeground(IntPtr own, IntPtr previous) =>
+        GetForegroundWindow() == own && previous != IntPtr.Zero && previous != own && SetForegroundWindow(previous);
 
     internal static double DpiScale(IntPtr window) => Math.Max(96u, GetDpiForWindow(window)) / 96.0;
 

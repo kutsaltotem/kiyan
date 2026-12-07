@@ -18,6 +18,7 @@ public partial class CapsuleWindow : Window
 {
     private readonly IMedia media;
     private readonly IAudioOutput audio;
+    private readonly Func<bool> animationsEnabled;
     private readonly Func<ShortcutKind, string?> pickShortcut;
     private readonly Action<string> startShortcut;
     private readonly string?[] shortcutPaths = new string?[Shortcuts.Count];
@@ -38,9 +39,10 @@ public partial class CapsuleWindow : Window
 
     internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null, IAudioOutput? audio = null,
         Func<ShortcutKind, string?>? pickShortcut = null, Action<string>? startShortcut = null,
-        IClipboard? clipboard = null, ClipboardShelf? shelf = null)
+        IClipboard? clipboard = null, ClipboardShelf? shelf = null, Func<bool>? animationsEnabled = null)
     {
         this.media = media;
+        this.animationsEnabled = animationsEnabled ?? (() => SystemParameters.ClientAreaAnimation);
         bool simulated = test || media is DemoMedia;
         this.clipboard = clipboard ?? (simulated ? new DemoClipboard() : new WindowsClipboard());
         this.shelf = shelf ?? new ClipboardShelf(simulated ? null : ClipboardShelf.LocalPath);
@@ -50,6 +52,8 @@ public partial class CapsuleWindow : Window
         this.timer = timer ?? new TimerState();
         this.test = test;
         InitializeComponent();
+        Timeline.CommitFromAutomation = async () => await CommitSeekAsync();
+        AudioSlider.CommitFromAutomation = CommitVolume;
         workspace = [(MediaTab, MediaPane), (TimerTab, TimerPane), (AudioTab, AudioPane),
             (ShortcutsTab, ShortcutsPane), (ClipboardTab, ClipboardPane)];
         SelectPane(MediaPane);
@@ -60,11 +64,12 @@ public partial class CapsuleWindow : Window
                 if (saved[i] is { } path && Shortcuts.IsAllowed(path)) shortcutPaths[i] = path;
         ApplyPalette(preferences.Colors);
         ApplyHeader();
+        AutomationProperties.SetItemStatus(Header, "Daraltıldı");
         Width = CompactWidth;
         SourceInitialized += (_, _) =>
         {
             handle = new WindowInteropHelper(this).Handle;
-            Native.KeepFocus(handle);
+            Native.AllowActivation(handle, false);
             PlaceAndCheck();
         };
         Loaded += async (_, _) =>
@@ -74,8 +79,11 @@ public partial class CapsuleWindow : Window
             await RefreshAsync();
         };
         SizeChanged += (_, _) => PlaceAndCheck();
+        SystemParameters.StaticPropertyChanged += AccessibilitySettingsChanged;
+        Deactivated += (_, _) => EndKeyboardMode();
         Closed += (_, _) =>
         {
+            SystemParameters.StaticPropertyChanged -= AccessibilitySettingsChanged;
             placementTimer.Stop(); edgeTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); clipTimer.Stop();
         };
         audioTimer.Tick += (_, _) => RefreshAudio();
@@ -352,17 +360,30 @@ public partial class CapsuleWindow : Window
         audioTimer.IsEnabled = open && AudioPane.Visibility == Visibility.Visible;
         if (audioTimer.IsEnabled) RefreshAudio();
         ApplyHeader();
+        AutomationProperties.SetItemStatus(Header, open ? "Genişletildi" : "Daraltıldı");
         Animate(WidthProperty, open ? 404 : CompactWidth, 230);
         Animate(HeightProperty, open ? 255 : 46, 230, () =>
         {
             if (!expanded) Panel.Visibility = Visibility.Collapsed;
         });
-        Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0,
-            TimeSpan.FromMilliseconds(open ? 180 : 95)));
+        if (animationsEnabled())
+            Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(open ? 180 : 95)));
+        else
+        {
+            Panel.BeginAnimation(OpacityProperty, null);
+            Panel.Opacity = open ? 1 : 0;
+        }
     }
 
     private void Animate(DependencyProperty property, double to, int milliseconds, Action? finished = null)
     {
+        if (!animationsEnabled())
+        {
+            SetCurrentValue(property, to);
+            BeginAnimation(property, null);
+            finished?.Invoke();
+            return;
+        }
         var start = (double)GetValue(property);
         var animation = new DoubleAnimation(start, to, TimeSpan.FromMilliseconds(milliseconds))
         { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
@@ -379,6 +400,7 @@ public partial class CapsuleWindow : Window
         var screen = Display();
         if (!test && Native.HasFullscreen(handle, screen))
         {
+            EndKeyboardMode();
             ResetHover();
             if (IsVisible) Hide();
             return;
@@ -414,6 +436,7 @@ public partial class CapsuleWindow : Window
     private void OpenOptions(object sender, RoutedEventArgs e)
     {
         edgeHover.Reset(waitForExit: true);
+        IntPtr foregroundBeforeMenu = Native.Foreground;
         var menu = new ContextMenu { PlacementTarget = (Button)sender };
         foreach (var screen in Screen.AllScreens)
         {
@@ -444,6 +467,22 @@ public partial class CapsuleWindow : Window
         appearance.Items.Add(Choice("Koyu", preferences.Colors == ColorMode.Dark, () => SetPreferences(preferences with { Colors = ColorMode.Dark })));
         appearance.Items.Add(Choice("Açık", preferences.Colors == ColorMode.Light, () => SetPreferences(preferences with { Colors = ColorMode.Light })));
         menu.Items.Add(appearance);
+        var keyboard = new MenuItem
+        {
+            Header = keyboardMode ? "Klavye odağını bırak" : "Klavye ile kullan",
+            ToolTip = "Tab ile gezin, Esc ile odağı bırak"
+        };
+        keyboard.Click += (_, _) =>
+        {
+            menu.IsOpen = false;
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
+                new Action(() =>
+                {
+                    if (keyboardMode) EndKeyboardMode(returnFocus: true);
+                    else RequestKeyboardMode(foregroundBeforeMenu);
+                }));
+        };
+        menu.Items.Add(keyboard);
         menu.Items.Add(new Separator());
         var quit = new MenuItem { Header = "Kiyan’ı kapat" };
         quit.Click += (_, _) => Close();
@@ -488,14 +527,17 @@ public partial class CapsuleWindow : Window
         catch (UnauthorizedAccessException) { TrackDetail.Text = "Tercih bu oturum için geçerli"; }
     }
 
-    internal void ApplyPalette(ColorMode mode)
+    internal void ApplyPalette(ColorMode mode, bool? highContrast = null)
     {
         var colors = mode == ColorMode.Light
             ? new[] { "#183233", "#F0F6F3", "#799A96", "#D8E8E3", "#3D6663", "#176D5B", "#FFFFFF" }
             : new[] { "#EAF2F3", "#12191C", "#33494B", "#253439", "#A1B9B9", "#95E1C8", "#132821" };
         string[] keys = ["Ink", "Surface", "Outline", "ControlFill", "MutedInk", "Accent", "AccentInk"];
+        Color[] systemColors = [SystemColors.WindowTextColor, SystemColors.WindowColor, SystemColors.WindowTextColor,
+            SystemColors.ControlColor, SystemColors.WindowTextColor, SystemColors.HighlightColor, SystemColors.HighlightTextColor];
+        bool followSystem = highContrast ?? SystemParameters.HighContrast;
         for (int i = 0; i < keys.Length; i++)
-            Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
+            Resources[keys[i]] = new SolidColorBrush(followSystem ? systemColors[i] : (Color)ColorConverter.ConvertFromString(colors[i]));
         Foreground = (Brush)Resources["Ink"];
     }
 }
