@@ -26,7 +26,7 @@ public partial class CapsuleWindow : Window
     private readonly string?[] shortcutPaths = new string?[Shortcuts.Count];
     private readonly DispatcherTimer audioTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly TimerState timer;
-    private readonly DispatcherTimer timerRefresh = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    private readonly DispatcherTimer timerRefresh = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly bool test;
     private readonly DispatcherTimer placementTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly DispatcherTimer pointerTimer = new(DispatcherPriority.Background);
@@ -88,7 +88,7 @@ public partial class CapsuleWindow : Window
             await RefreshAsync();
         };
         SizeChanged += (_, _) => PlaceAndCheck();
-        IsVisibleChanged += (_, _) => UpdatePeakMeter();
+        IsVisibleChanged += (_, _) => { UpdatePeakMeter(); RefreshTimer(); };
         SystemParameters.StaticPropertyChanged += AccessibilitySettingsChanged;
         Deactivated += (_, _) => EndKeyboardMode();
         Closed += (_, _) =>
@@ -115,7 +115,8 @@ public partial class CapsuleWindow : Window
         try
         {
             Track track = await media.ReadAsync();
-            HeaderText.Text = track.CanToggle || track.Playing ? track.Title : "Kiyan · Medya";
+            mediaHeader = track.CanToggle || track.Playing ? track.Title : "Kiyan · Medya";
+            UpdateHeaderText();
             TrackTitle.Text = track.Title;
             TrackDetail.Text = track.Detail;
             Cover.Fill = track.Artwork is null ? null : new ImageBrush(track.Artwork) { Stretch = Stretch.UniformToFill };
@@ -137,7 +138,8 @@ public partial class CapsuleWindow : Window
         }
         catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            HeaderText.Text = "Kiyan · Medya";
+            mediaHeader = "Kiyan · Medya";
+            UpdateHeaderText();
             TrackTitle.Text = "Oturum bekleniyor";
             TrackDetail.Text = "Windows medya oturumu tekrar denenecek";
             Cover.Visibility = Visibility.Collapsed;
@@ -227,7 +229,7 @@ public partial class CapsuleWindow : Window
         }
         audioTimer.IsEnabled = expanded && pane == AudioPane;
         UpdatePeakMeter();
-        if (pane == TimerPane) RefreshTimer();
+        RefreshTimer();
         if (pane == AudioPane) RefreshAudio();
         if (pane == ShortcutsPane) RefreshShortcuts();
         if (pane == ClipboardPane) LoadClips();
@@ -380,32 +382,6 @@ public partial class CapsuleWindow : Window
 
     internal void AdjustVolume(int delta) => ChangeAudio(() => audio.SetLevel(audio.Read().Percent + delta));
 
-    private void Preset(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string minutes } && int.TryParse(minutes, out var length))
-            timer.SetMode(TimeSpan.FromMinutes(length));
-        RefreshTimer();
-    }
-
-    private void StartStopwatchMode(object sender, RoutedEventArgs e) { timer.SetMode(null); RefreshTimer(); }
-    private void ResetTimer(object sender, RoutedEventArgs e) { timer.Reset(); RefreshTimer(); }
-    private void ToggleTimer(object sender, RoutedEventArgs e) { timer.Toggle(); RefreshTimer(); }
-    private void AddLap(object sender, RoutedEventArgs e) { timer.Lap(); RefreshTimer(); }
-
-    internal void RefreshTimer()
-    {
-        timer.Tick();
-        var value = timer.Display;
-        TimerTime.Text = timer.Target is null ? value.ToString(@"mm\:ss\.ff") : FormatTime(Math.Ceiling(value.TotalSeconds));
-        TimerToggle.Content = timer.Running ? "Duraklat" : "Başlat";
-        TimerToggle.IsEnabled = timer.Target is null || value > TimeSpan.Zero || timer.Running;
-        LapButton.IsEnabled = timer.Target is null && timer.Running;
-        LastLap.Text = timer.Laps.Count > 0
-            ? $"Tur {timer.Laps.Count}  ·  " + timer.Laps[^1].ToString(@"mm\:ss\.ff")
-            : timer.Target is not null && value == TimeSpan.Zero ? "Süre doldu" : "";
-        timerRefresh.IsEnabled = timer.Running;
-    }
-
     private void TogglePanel(object sender, RoutedEventArgs e)
     {
         edgeHover.Reset(waitForExit: true);
@@ -429,6 +405,7 @@ public partial class CapsuleWindow : Window
         expanded = open;
         if (open) Panel.Visibility = Visibility.Visible;
         else if (pinned) SetPinned(false);
+        RefreshTimer();
         UpdatePeakMeter();
         audioTimer.IsEnabled = open && AudioPane.Visibility == Visibility.Visible;
         if (audioTimer.IsEnabled) RefreshAudio();

@@ -11,7 +11,7 @@ Windows 11 için bağımsız, taşınabilir medya kapsülü.
 - **Medya** panelindeki **Çıkış sinyali** çubuğu varsayılan ses aygıtının karışık çıkışını, Windows ses seviyesi uygulanmadan önce ölçer. Panel kapalıyken örnekleme durur.
 - Seçilen ekranda ön plandaki pencere ekran sınırını kapladığında kapsül gizlenir. Bazı özel tam ekran modları farklı davranabilir.
 - Zaman çubuğu, oynatıcı destekliyorsa konumu değiştirir. Birden fazla paylaşılmış Windows oturumu varsa **Kaynak** düğmesi bunlar arasında dolaşır.
-- **Zaman** sekmesinde hazır geri sayımlar ve kronometre bulunur. Kronometre tur kaydı oturumla sınırlıdır.
+- **Zaman** sekmesinde hazır geri sayımlar, ilerleme çubuğu ve kronometre bulunur. Küçük kapsül kalan süreyi ve bitişi gösterir. Kronometre 50 tura kadar oturum içinde milisaniyeli kayıt tutar.
 - **Ses** sekmesinde varsayılan Windows çıkışının sesini ayarla veya sessize al. **Ses** düğmesi ya da ses çubuğu üzerindeyken tekerlek iki puanlık adımlarla çalışır.
 - **Kısayollar** sekmesine üç yerel uygulama (`.exe` veya `.lnk`) ya da klasör ekleyebilirsin. Hedefi açmak için adına tıkla. **Düzenle** menüsünden hedefi değiştirebilir veya kaldırabilirsin.
 - Üç nokta menüsünden **Kenarda bekleyince aç** seçeneğini etkinleştirebilirsin. İmleci seçili ekranın üst, sol veya sağ kenarının ortasında kısa süre beklet. Panelden ayrılınca kapanır.

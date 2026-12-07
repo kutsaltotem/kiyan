@@ -214,17 +214,46 @@ internal static class SelfTest
             results.Add("Sinyal göstergesi: Sentetik %62, sessiz çıkış, aygıt yok, çizilen çubuk ve sekme dışındayken durma geçti.");
             Click(window.TimerTab);
             Click(window.FocusPreset);
-            Require(window.TimerTime.Text == "25:00", "25 dakika önayarı");
+            Require(window.TimerTime.Text == "25:00" && window.CountdownMeter.Value == 0, "25 dakika önayarı");
             Click(window.TimerToggle);
-            elapsed += TimeSpan.FromMinutes(25);
+            elapsed += TimeSpan.FromSeconds(750);
             window.RefreshTimer();
-            Require(window.LastLap.Text == "Süre doldu", "Geri sayım bitti");
+            Require(window.TimerTime.Text == "12:30" && window.CountdownMeter.Value == 50, "Geri sayımın yarısı");
+            await Task.Delay(60);
+            Require(window.CountdownMeter.Template.FindName("PART_Indicator", window.CountdownMeter) is Border { ActualWidth: > 100 },
+                "Geri sayım çubuğu çizildi");
+            CaptureTheme("kiyan-geri-sayim.png");
+            Click(window.TimerToggle);
+            elapsed += TimeSpan.FromMinutes(2);
+            window.RefreshTimer();
+            Require(window.TimerTime.Text == "12:30" && window.CountdownMeter.Value == 50 &&
+                window.TimerStatus.Text == "Duraklatıldı", "Duraklatılınca sayaç ilerlemez");
+            Click(window.TimerToggle);
+            Click(window.Header);
+            await window.RefreshAsync();
+            Require(window.HeaderText.Text == "Zaman · 12:30", "Kapsülde kalan süre medyadan bağımsız görünür");
+            window.ToggleShakeVisibility();
+            elapsed += TimeSpan.FromMinutes(13);
+            window.ToggleShakeVisibility();
+            Require(window.HeaderText.Text == "Zaman · Süre doldu", "Gizliyken süre tamamlanır");
+            Click(window.Header);
+            window.RefreshTimer();
+            Require(window.TimerStatus.Text == "Süre doldu" && window.CountdownMeter.Value == 100
+                && !window.TimerToggle.IsEnabled, "Geri sayım bitti");
+            Click(window.TimerReset);
+            Require(window.TimerStatus.Text == "Hazır" && window.CountdownMeter.Value == 0, "Geri sayım sıfırlanır");
             Click(window.StopwatchMode);
             Click(window.TimerToggle);
-            elapsed += TimeSpan.FromSeconds(7);
+            elapsed += TimeSpan.FromMilliseconds(7250);
             Click(window.LapButton);
-            Require(window.LastLap.Text.Contains("00:07.00"), "Kronometre turu");
+            elapsed += TimeSpan.FromMilliseconds(5001);
+            Click(window.LapButton);
+            Require(window.LapHistory.Items.Count == 2 && (string)window.LapHistory.Items[0] == "Tur 1  ·  00:07.250"
+                && (string)window.LapHistory.Items[1] == "Tur 2  ·  00:12.251", "Milisaniye cinsinden iki kronometre turu");
             Click(window.TimerToggle);
+            elapsed += TimeSpan.FromSeconds(10);
+            window.RefreshTimer();
+            Require(window.TimerTime.Text == "00:12.251" && !window.LapButton.IsEnabled, "Duraklatılmış kronometre tur kaydetmez");
             window.ApplyPalette(ColorMode.Light, highContrast: true, accent: AccentChoice.Rose);
             Require(((SolidColorBrush)window.Shell.Background).Color == SystemColors.WindowColor &&
                 ((SolidColorBrush)window.Foreground).Color == SystemColors.WindowTextColor &&
@@ -238,6 +267,17 @@ internal static class SelfTest
             var timerEncoder = new PngBitmapEncoder();
             timerEncoder.Frames.Add(BitmapFrame.Create(timerArtwork));
             using (var file = File.Create(Path.Combine(folder, "kiyan-zaman.png"))) timerEncoder.Save(file);
+            Click(window.TimerReset);
+            Require(window.LapHistory.Items.Count == 0 && window.LapEmpty.IsVisible && window.TimerTime.Text == "00:00.000",
+                "Kronometre sıfırlanınca tur geçmişi silinir");
+            Click(window.TimerToggle);
+            elapsed += TimeSpan.FromHours(1);
+            window.RefreshTimer();
+            Require(window.TimerTime.Text == "1:00:00.000", "Kronometre bir saatte sıfıra dönmez");
+            for (int lap = 0; lap < 50; lap++) Click(window.LapButton);
+            Require(window.LapHistory.Items.Count == 50 && !window.LapButton.IsEnabled, "Kronometre tur listesi sınırı");
+            Click(window.TimerReset);
+            results.Add("Zaman: Canlı ilerleme, duraklatma, gizliyken tamamlanma, kapsül durumu, sıfırlama, iki milisaniyeli tur ve saat biçimi geçti.");
             Click(window.AudioTab);
             Require(window.AudioLevel.Text == "%54", "Ses paneli açıldı");
             var volumePeer = UIElementAutomationPeer.CreatePeerForElement(window.AudioSlider);

@@ -6,7 +6,9 @@ namespace Kiyan;
 
 internal sealed class TimerState
 {
+    internal const int MaxLaps = 50;
     private readonly Func<TimeSpan> clock;
+    private readonly List<TimeSpan> laps = [];
     private TimeSpan elapsed;
     private TimeSpan started;
 
@@ -18,7 +20,7 @@ internal sealed class TimerState
 
     public bool Running { get; private set; }
     public TimeSpan? Target { get; private set; }
-    public List<TimeSpan> Laps { get; } = new();
+    public IReadOnlyList<TimeSpan> Laps => laps;
     public TimeSpan Elapsed => elapsed + (Running ? clock() - started : TimeSpan.Zero);
     public TimeSpan Display => Target is { } target ? TimeSpan.FromTicks(Math.Max(0, (target - Elapsed).Ticks)) : Elapsed;
 
@@ -49,14 +51,14 @@ internal sealed class TimerState
 
     public void Lap()
     {
-        if (Target is null && Running && Laps.Count < 50) Laps.Add(Elapsed);
+        if (Target is null && Running && laps.Count < MaxLaps) laps.Add(Elapsed);
     }
 
     public void Reset()
     {
         Running = false;
         elapsed = TimeSpan.Zero;
-        Laps.Clear();
+        laps.Clear();
     }
 
     private void Pause()
