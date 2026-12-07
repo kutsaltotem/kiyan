@@ -26,6 +26,28 @@ internal static class SelfTest
         CapsuleWindow? window = null;
         try
         {
+            foreach (ColorMode mode in new[] { ColorMode.Dark, ColorMode.Light })
+                foreach (var accent in Enum.GetValues<AccentChoice>())
+                {
+                    Color[] candidates = accent == AccentChoice.Windows ? [Colors.White, Colors.Black, Colors.Red, Colors.Yellow] : [Colors.Transparent];
+                    foreach (var candidate in candidates)
+                    {
+                        var palette = OverlayPalette.Create(mode, accent, false, systemAccent: candidate);
+                        Require(OverlayPalette.Contrast(palette.Ink, palette.Surface) >= 4.5 &&
+                            OverlayPalette.Contrast(palette.MutedInk, palette.Surface) >= 4.5 &&
+                            OverlayPalette.Contrast(palette.Accent, palette.Surface) >= 4.5 &&
+                            OverlayPalette.Contrast(palette.Accent, palette.AccentInk) >= 4.5 &&
+                            OverlayPalette.Contrast(palette.Accent, palette.ControlFill) >= 3,
+                            $"Tema kontrastı ({mode}, {accent}, {candidate})");
+                    }
+                }
+            Require(OverlayPalette.Create(ColorMode.Windows, AccentChoice.Mint, false, Colors.White).Surface ==
+                OverlayPalette.Create(ColorMode.Light, AccentChoice.Mint, false).Surface &&
+                OverlayPalette.Create(ColorMode.Windows, AccentChoice.Mint, false, Colors.Black).Surface ==
+                OverlayPalette.Create(ColorMode.Dark, AccentChoice.Mint, false).Surface, "Windows temasını izleme");
+            var windowsTheme = new Windows.UI.ViewManagement.UISettings();
+            var systemAccent = windowsTheme.GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
+            Require(systemAccent.A > 0, "Windows vurgu rengi salt okunur erişilebilir");
             const int left = 2560, right = 4480, bottom = 1080;
             Require(Native.Covers(left, 0, right, bottom, left, 0, right, bottom), "İkinci ekranda tam ekran");
             Require(!Native.Covers(left, 0, right, bottom, 0, 0, 2560, 1440), "Ana ekran ikinci ekrana karışmaz");
@@ -177,6 +199,13 @@ internal static class SelfTest
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(artwork));
             using (var file = File.Create(Path.Combine(folder, "kiyan-demo.png"))) encoder.Save(file);
+            window.ApplyPalette(ColorMode.Dark, highContrast: false, accent: AccentChoice.Rose);
+            await Task.Delay(80);
+            CaptureTheme("kiyan-vurgu-koyu.png");
+            window.ApplyPalette(ColorMode.Light, highContrast: false, accent: AccentChoice.Blue);
+            await Task.Delay(80);
+            CaptureTheme("kiyan-vurgu-acik.png");
+            window.ApplyPalette(ColorMode.Dark, highContrast: false);
             results.Add("Sinyal göstergesi: Sentetik %62, sessiz çıkış, aygıt yok, çizilen çubuk ve sekme dışındayken durma geçti.");
             Click(window.TimerTab);
             Click(window.FocusPreset);
@@ -191,9 +220,10 @@ internal static class SelfTest
             Click(window.LapButton);
             Require(window.LastLap.Text.Contains("00:07.00"), "Kronometre turu");
             Click(window.TimerToggle);
-            window.ApplyPalette(ColorMode.Light, highContrast: true);
+            window.ApplyPalette(ColorMode.Light, highContrast: true, accent: AccentChoice.Rose);
             Require(((SolidColorBrush)window.Shell.Background).Color == SystemColors.WindowColor &&
-                ((SolidColorBrush)window.Foreground).Color == SystemColors.WindowTextColor, "Sistem yüksek kontrast renkleri");
+                ((SolidColorBrush)window.Foreground).Color == SystemColors.WindowTextColor &&
+                ((SolidColorBrush)window.Resources["Accent"]).Color == SystemColors.HighlightColor, "Sistem yüksek kontrast renkleri");
             window.ApplyPalette(ColorMode.Light, highContrast: false);
             Require(((SolidColorBrush)window.Shell.Background).Color.R > 220, "Açık tema renkleri");
             var timerArtwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
@@ -240,11 +270,14 @@ internal static class SelfTest
             Click(ShortcutButton(1));
             Require(launched == sampleApp, "Uygulama başlatma yolu ve seçim iptali");
             var settings = Path.Combine(fixtures, "kısayol-tercihleri.json");
-            new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High).Save(settings);
+            new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High,
+                Accent: AccentChoice.Amber, Colors: ColorMode.Windows).Save(settings);
             Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
                 && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
             Require(OverlayPreferences.Load(settings).Shake == ShakeSensitivity.High
                 && new OverlayPreferences().Shake == ShakeSensitivity.Off, "Sallama tercihi kaydedildi ve varsayılan kapalı");
+            Require(OverlayPreferences.Load(settings) is { Accent: AccentChoice.Amber, Colors: ColorMode.Windows }
+                && new OverlayPreferences() is { Accent: AccentChoice.Mint, Colors: ColorMode.Dark }, "Tema tercihleri ve varsayılanlar");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -360,6 +393,7 @@ internal static class SelfTest
             window.ToggleShakeVisibility();
             Require(window.IsVisible && Native.IsPassive(handle) && Native.Foreground != handle, "Sallamayla odaksız geri gelir");
             results.Add("Fare hareketi: Yatay vuruşlar, hassasiyet, bekleme, çapraz ve yavaş hareket, kalıcı tercih ve odaksız gizle/göster geçti.");
+            results.Add("Tema: Açık/koyu vurgu kontrastları, Windows renklerine salt okunur erişim, sistem görünümünü izleme, tercih yaz/oku ve iki PNG geçti.");
             results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");
             results.Add("Kenar ve sekmeler: Ekran sınırları, DPI, ayrılmış çalışma alanı, bekleme, manuel kapatma, dönüş ve tekerlek geçişleri geçti. Sistem imleci hareket ettirilmedi.");
             results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı, açık tema, kenar konumları, ses seviyesi, sessize alma ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
@@ -370,6 +404,17 @@ internal static class SelfTest
                     ?? throw new InvalidOperationException("Kısayol satırı oluşturulmadı.");
                 var grid = (Grid)VisualTreeHelper.GetChild(container, 0);
                 return (Button)grid.Children[0];
+            }
+
+            void CaptureTheme(string name)
+            {
+                var preview = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
+                    (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+                preview.Render(window.Shell);
+                var output = new PngBitmapEncoder();
+                output.Frames.Add(BitmapFrame.Create(preview));
+                using var file = File.Create(Path.Combine(folder, name));
+                output.Save(file);
             }
         }
         catch (Exception error) { exit = 1; results.Add("BAŞARISIZ: " + error); }

@@ -93,6 +93,7 @@ public partial class CapsuleWindow : Window
         Closed += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= AccessibilitySettingsChanged;
+            StopWatchingWindowsColors();
             placementTimer.Stop(); pointerTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); clipTimer.Stop();
             peakTimer.Stop();
             this.audioPeak.Dispose();
@@ -577,6 +578,16 @@ public partial class CapsuleWindow : Window
         var appearance = new MenuItem { Header = "Görünüm" };
         appearance.Items.Add(Choice("Koyu", preferences.Colors == ColorMode.Dark, () => SetPreferences(preferences with { Colors = ColorMode.Dark })));
         appearance.Items.Add(Choice("Açık", preferences.Colors == ColorMode.Light, () => SetPreferences(preferences with { Colors = ColorMode.Light })));
+        appearance.Items.Add(Choice("Windows temasını izle", preferences.Colors == ColorMode.Windows,
+            () => SetPreferences(preferences with { Colors = ColorMode.Windows })));
+        var accents = new MenuItem { Header = "Vurgu rengi" };
+        accents.Items.Add(AccentMenuItem("Nane", AccentChoice.Mint));
+        accents.Items.Add(AccentMenuItem("Mavi", AccentChoice.Blue));
+        accents.Items.Add(AccentMenuItem("Mor", AccentChoice.Violet));
+        accents.Items.Add(AccentMenuItem("Kehribar", AccentChoice.Amber));
+        accents.Items.Add(AccentMenuItem("Gül", AccentChoice.Rose));
+        accents.Items.Add(AccentMenuItem("Windows vurgu rengini izle", AccentChoice.Windows));
+        appearance.Items.Add(accents);
         menu.Items.Add(appearance);
         var keyboard = new MenuItem
         {
@@ -602,6 +613,9 @@ public partial class CapsuleWindow : Window
 
         MenuItem ShakeChoice(string label, ShakeSensitivity sensitivity) =>
             Choice(label, preferences.Shake == sensitivity, () => SetPreferences(preferences with { Shake = sensitivity }));
+
+        MenuItem AccentMenuItem(string label, AccentChoice accent) =>
+            Choice(label, preferences.Accent == accent, () => SetPreferences(preferences with { Accent = accent }));
     }
 
     private double CompactWidth => preferences.Edge == DockEdge.Top ? 236 : 52;
@@ -640,17 +654,4 @@ public partial class CapsuleWindow : Window
         catch (UnauthorizedAccessException) { TrackDetail.Text = "Tercih bu oturum için geçerli"; }
     }
 
-    internal void ApplyPalette(ColorMode mode, bool? highContrast = null)
-    {
-        var colors = mode == ColorMode.Light
-            ? new[] { "#183233", "#F0F6F3", "#799A96", "#D8E8E3", "#3D6663", "#176D5B", "#FFFFFF" }
-            : new[] { "#EAF2F3", "#12191C", "#33494B", "#253439", "#A1B9B9", "#95E1C8", "#132821" };
-        string[] keys = ["Ink", "Surface", "Outline", "ControlFill", "MutedInk", "Accent", "AccentInk"];
-        Color[] systemColors = [SystemColors.WindowTextColor, SystemColors.WindowColor, SystemColors.WindowTextColor,
-            SystemColors.ControlColor, SystemColors.WindowTextColor, SystemColors.HighlightColor, SystemColors.HighlightTextColor];
-        bool followSystem = highContrast ?? SystemParameters.HighContrast;
-        for (int i = 0; i < keys.Length; i++)
-            Resources[keys[i]] = new SolidColorBrush(followSystem ? systemColors[i] : (Color)ColorConverter.ConvertFromString(colors[i]));
-        Foreground = (Brush)Resources["Ink"];
-    }
 }
