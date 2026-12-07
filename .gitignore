@@ -1,0 +1,10 @@
+bin/
+obj/
+paket/
+test-sonuclari/
+.vs/
+*.user
+*.suo
+*.log
+.env
+.env.*
