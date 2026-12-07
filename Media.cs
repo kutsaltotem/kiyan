@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -10,18 +11,21 @@ namespace Kiyan;
 internal enum MediaAction { Previous, Toggle, Next }
 
 internal record Track(string Title, string Detail, bool Playing = false, bool CanPrevious = false,
-    bool CanToggle = false, bool CanNext = false, ImageSource? Artwork = null);
+    bool CanToggle = false, bool CanNext = false, ImageSource? Artwork = null, double Position = 0, double Duration = 0, bool CanSeek = false, int Sources = 0);
 
 internal interface IMedia
 {
     Task<Track> ReadAsync();
     Task<bool> SendAsync(MediaAction action);
+    Task<bool> SeekAsync(double seconds);
+    Task<bool> NextSourceAsync();
 }
 
 internal sealed class WindowsMedia : IMedia
 {
     private GlobalSystemMediaTransportControlsSessionManager? manager;
     private GlobalSystemMediaTransportControlsSession? displayedSession;
+    private GlobalSystemMediaTransportControlsSession? chosenSession;
     private string artworkKey = "";
     private ImageSource? artwork;
 
@@ -34,7 +38,9 @@ internal sealed class WindowsMedia : IMedia
     public async Task<Track> ReadAsync()
     {
         await ProbeAsync();
-        var session = manager!.GetCurrentSession();
+        var sessions = manager!.GetSessions();
+        chosenSession = sessions.FirstOrDefault(candidate => Equals(candidate, chosenSession));
+        var session = chosenSession ?? manager.GetCurrentSession() ?? sessions.FirstOrDefault();
         if (session is null)
         {
             displayedSession = null;
@@ -76,12 +82,40 @@ internal sealed class WindowsMedia : IMedia
 
         displayedSession = session;
         string detail = string.IsNullOrWhiteSpace(entry.Artist) ? "Windows medya oturumu" : entry.Artist;
+        var timeline = session.GetTimelineProperties();
+        double duration = Math.Max(0, (timeline.EndTime - timeline.StartTime).TotalSeconds);
+        double offset = (timeline.Position - timeline.StartTime).TotalSeconds;
+        if (playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
+            offset += Math.Clamp((DateTimeOffset.UtcNow - timeline.LastUpdatedTime).TotalSeconds, 0, 120)
+                * (playback.PlaybackRate ?? 1);
         return new(string.IsNullOrWhiteSpace(entry.Title) ? "Medya oynatılıyor" : entry.Title, detail,
             playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
             controls?.IsPreviousEnabled == true,
             controls?.IsPlayPauseToggleEnabled == true || (playback?.PlaybackStatus ==
                 GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ? controls?.IsPauseEnabled == true : controls?.IsPlayEnabled == true),
-            controls?.IsNextEnabled == true, artwork);
+            controls?.IsNextEnabled == true, artwork, Math.Clamp(offset, 0, duration), duration,
+            controls?.IsPlaybackPositionEnabled == true && duration > 0, sessions.Count);
+    }
+
+    public async Task<bool> NextSourceAsync()
+    {
+        await ProbeAsync();
+        var sessions = manager!.GetSessions();
+        if (sessions.Count < 2) return false;
+        int index = Array.FindIndex(sessions.ToArray(), item => Equals(item, displayedSession));
+        chosenSession = sessions[(index + 1) % sessions.Count];
+        return true;
+    }
+
+    public async Task<bool> SeekAsync(double seconds)
+    {
+        var session = displayedSession;
+        if (session is null || session.GetPlaybackInfo()?.Controls.IsPlaybackPositionEnabled != true) return false;
+        var timeline = session.GetTimelineProperties();
+        var lower = timeline.MinSeekTime > timeline.StartTime ? timeline.MinSeekTime : timeline.StartTime;
+        var upper = timeline.MaxSeekTime > lower && timeline.MaxSeekTime < timeline.EndTime ? timeline.MaxSeekTime : timeline.EndTime;
+        var position = timeline.StartTime + TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return upper > lower && await session.TryChangePlaybackPositionAsync(Math.Clamp(position.Ticks, lower.Ticks, upper.Ticks));
     }
 
     public async Task<bool> SendAsync(MediaAction action)
@@ -105,8 +139,24 @@ internal sealed class DemoMedia : IMedia
     private static readonly string[] Titles = ["Kıyı Işıkları", "Cam Dalga", "Geceye Doğru"];
     private int index;
     private bool playing = true;
+    private bool alternate;
+    private double position = 42;
 
-    public Task<Track> ReadAsync() => Task.FromResult(new Track(Titles[index], "Sentetik demo · Kiyan", playing, true, true, true));
+    public Task<Track> ReadAsync() => Task.FromResult(new Track(alternate ? "Akşam Sinyali" : Titles[index],
+        "Sentetik demo · Kiyan", playing, true, true, true, Position: position, Duration: 185, CanSeek: true, Sources: 2));
+
+    public Task<bool> SeekAsync(double seconds)
+    {
+        position = Math.Clamp(seconds, 0, 185);
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> NextSourceAsync()
+    {
+        alternate = !alternate;
+        position = 0;
+        return Task.FromResult(true);
+    }
     public Task<bool> SendAsync(MediaAction action)
     {
         switch (action)

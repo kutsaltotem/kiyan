@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -66,6 +67,14 @@ public partial class CapsuleWindow : Window
             Play.IsEnabled = track.CanToggle;
             Next.IsEnabled = track.CanNext;
             Play.Content = track.Playing ? "Duraklat" : "Oynat";
+            Source.IsEnabled = track.Sources > 1;
+            if (!Timeline.IsMouseCaptureWithin)
+            {
+                Timeline.Maximum = Math.Max(1, track.Duration);
+                Timeline.Value = track.Position;
+            }
+            Timeline.IsEnabled = track.CanSeek;
+            TimeTotal.Text = FormatTime(track.Duration);
         }
         catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
@@ -73,18 +82,18 @@ public partial class CapsuleWindow : Window
             TrackTitle.Text = "Oturum bekleniyor";
             TrackDetail.Text = "Windows medya oturumu tekrar denenecek";
             Cover.Visibility = Visibility.Collapsed;
-            Previous.IsEnabled = Play.IsEnabled = Next.IsEnabled = false;
+            Previous.IsEnabled = Play.IsEnabled = Next.IsEnabled = Timeline.IsEnabled = Source.IsEnabled = false;
         }
         finally { reading = false; }
     }
 
-    private async Task SendAsync(MediaAction action)
+    private async Task ChangeAsync(Func<Task<bool>> action)
     {
-        if (sending) return;
+        if (sending || reading) return;
         sending = true;
         try
         {
-            bool sent = await media.SendAsync(action);
+            bool sent = await action();
             await RefreshAsync();
             if (!sent) TrackDetail.Text = "Oynatıcı bu komutu kabul etmedi";
         }
@@ -95,17 +104,40 @@ public partial class CapsuleWindow : Window
         finally { sending = false; }
     }
 
-    private async void PreviousTrack(object sender, RoutedEventArgs e) => await SendAsync(MediaAction.Previous);
-    private async void TogglePlayback(object sender, RoutedEventArgs e) => await SendAsync(MediaAction.Toggle);
-    private async void NextTrack(object sender, RoutedEventArgs e) => await SendAsync(MediaAction.Next);
+    private async void PreviousTrack(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Previous));
+    private async void TogglePlayback(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Toggle));
+    private async void NextTrack(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Next));
+    private async void NextSource(object sender, RoutedEventArgs e) => await ChangeAsync(media.NextSourceAsync);
+    private async void SeekByMouse(object sender, MouseButtonEventArgs e) => await CommitSeekAsync();
+    private async void SeekByKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End)
+            await CommitSeekAsync();
+    }
+
+    internal Task CommitSeekAsync() => Timeline.IsEnabled
+        ? ChangeAsync(() => media.SeekAsync(Timeline.Value))
+        : Task.CompletedTask;
+
+    private void PositionChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (TimeCurrent is not null) TimeCurrent.Text = FormatTime(e.NewValue);
+    }
+
+    private static string FormatTime(double seconds)
+    {
+        var time = TimeSpan.FromSeconds(seconds);
+        return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(@"m\:ss");
+    }
+
     private void TogglePanel(object sender, RoutedEventArgs e) => Expand(!expanded);
 
     private void Expand(bool open)
     {
         expanded = open;
         if (open) Panel.Visibility = Visibility.Visible;
-        Animate(WidthProperty, open ? 360 : 236, 230);
-        Animate(HeightProperty, open ? 180 : 46, 230, () =>
+        Animate(WidthProperty, open ? 404 : 236, 230);
+        Animate(HeightProperty, open ? 218 : 46, 230, () =>
         {
             if (!expanded) Panel.Visibility = Visibility.Collapsed;
         });

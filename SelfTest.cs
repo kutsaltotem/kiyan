@@ -53,6 +53,14 @@ internal static class SelfTest
             Require(Equals(window.Play.Content, "Oynat"), "Duraklat düğmesi");
             Click(window.Play);
             Require(Equals(window.Play.Content, "Duraklat"), "Oynat düğmesi");
+            Require(window.Timeline.IsEnabled && window.Timeline.Maximum == 185, "Zaman çizgisi");
+            window.Timeline.Value = 95;
+            await window.CommitSeekAsync();
+            Require(window.TimeCurrent.Text == "1:35", "Sarma komutu");
+            Click(window.Source);
+            Require(window.TrackTitle.Text == "Akşam Sinyali", "Kaynak değişimi");
+            Click(window.Source);
+            Require(window.TrackTitle.Text == "Kıyı Işıkları", "Kaynak sırası");
             var artwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth), (int)Math.Ceiling(window.ActualHeight),
                 96, 96, PixelFormats.Pbgra32);
             artwork.Render(window.Shell);
@@ -62,7 +70,7 @@ internal static class SelfTest
             Click(window.Header);
             await Task.Delay(320);
             Require(window.ActualWidth < 245 && !window.Panel.IsVisible, "Kapsül animasyonla kapandı");
-            results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
+            results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
         }
         catch (Exception error) { exit = 1; results.Add("BAŞARISIZ: " + error); }
         finally { window?.Close(); File.WriteAllLines(Path.Combine(folder, "test-sonucu.txt"), results); }

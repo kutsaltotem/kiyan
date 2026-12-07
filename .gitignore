@@ -8,3 +8,4 @@ test-sonuclari/
 *.log
 .env
 .env.*
+paket-aday/
