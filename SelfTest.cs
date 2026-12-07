@@ -25,6 +25,8 @@ internal static class SelfTest
             Require(Native.Covers(left, 0, right, bottom, left, 0, right, bottom), "İkinci ekranda tam ekran");
             Require(!Native.Covers(left, 0, right, bottom, 0, 0, 2560, 1440), "Ana ekran ikinci ekrana karışmaz");
             Require(!Native.Covers(left, 0, right, bottom, left, 0, right, 1032), "Çalışma alanı tam ekran sayılmaz");
+            Require(Native.Anchor(2560, 0, 4480, 1032, 404, 255, 8, DockEdge.Right) == (4068, 388), "Sağ ekran sabitleme");
+            Require(Native.Anchor(2560, 0, 4480, 1032, 52, 46, 8, DockEdge.Left) == (2568, 493), "Sol ekran sabitleme");
             foreach (var screen in Screen.AllScreens)
                 results.Add($"Ekran: {screen.DeviceName} {screen.Bounds.Width}x{screen.Bounds.Height}, ana={screen.Primary}");
 
@@ -81,6 +83,8 @@ internal static class SelfTest
             Click(window.LapButton);
             Require(window.LastLap.Text.Contains("00:07.00"), "Kronometre turu");
             Click(window.TimerToggle);
+            window.ApplyPalette(ColorMode.Light);
+            Require(((SolidColorBrush)window.Shell.Background).Color.R > 220, "Açık tema renkleri");
             var timerArtwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
                 (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
             await Task.Delay(80);
@@ -91,7 +95,7 @@ internal static class SelfTest
             Click(window.Header);
             await Task.Delay(320);
             Require(window.ActualWidth < 245 && !window.Panel.IsVisible, "Kapsül animasyonla kapandı");
-            results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
+            results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı, açık tema, kenar konumları ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
         }
         catch (Exception error) { exit = 1; results.Add("BAŞARISIZ: " + error); }
         finally { window?.Close(); File.WriteAllLines(Path.Combine(folder, "test-sonucu.txt"), results); }

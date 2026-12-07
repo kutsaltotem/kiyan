@@ -14,7 +14,7 @@ Store kaydı bu ürün kimliğini doğrular. Yerelde kurulu referans 3.0.24.0, y
 | Kapak tıklayınca oynatıcıya gitme | Store | Oynatıcı açma/odak testi bekliyor | Açık. |
 | Durdur ve sabitle simgeleri | Yayıncı medya ekranı | 3.0.24.0 davranış testi yok | Simgeler görünüyor, ayrıntılı davranış ve kapsam doğrulanmadı. |
 | Ses yüzdesi, sessize alma ve tekerlek | Store | Varsayılan ses uç noktası ve tekerlek testi bekliyor | Açık. |
-| Üst kapsül, çentik ve sağ/sol kenar | Store, yayıncı vitrini | Üst konum hesabı var. Kenar modları bekliyor. | Üst kapsül uygulandı. Çentik ve yan modlar açık. |
+| Üst kapsül, çentik ve sağ/sol kenar | Store, yayıncı vitrini | Ana ve ikinci ekran için sınır hesabı. Fiziksel kenar geçişi bekliyor. | Üst, sol ve sağ sabitleme uygulandı. Yanlarda kompakt simge tıklamayla genişler. Kenardan imleçle tetikleme ve çentik açık. |
 | İki ekran ve DPI | Kiyan gereksinimi | İki ekran listelendi. Farklı ölçekle canlı geçiş bekliyor. | Ekran seçimi ve Per-Monitor V2 var. |
 | Tam ekranda gizlenme | Kiyan gereksinimi | Üç geometri senaryosu. Canlı oyun testi yok. | Ön plan pencere sınırları kullanılıyor. |
 | Tekerlek ve dokunmatik yüzey ile sekme | Yayıncı vitrini | Sekme ve giriş testleri bekliyor | Açık. |
@@ -23,7 +23,7 @@ Store kaydı bu ürün kimliğini doğrular. Yerelde kurulu referans 3.0.24.0, y
 | Üç uygulama veya klasör kısayolu | Store, yayıncı vitrini | Yerel dosya seçimi ve başlatma testi bekliyor | Açık. |
 | Sessiz kısa video akışı | Store | Bildirim etkisi ve kapsam testi bekliyor | Açık. Site veya tarayıcı izlemesi eklenmedi. |
 | Sallama, üst kenar ve kısayol | Yayıncı vitrini | 3.0.24.0 ve oyun davranışı doğrulanmadı | Açık. Global hook kapsam dışı. |
-| Koyu, açık ve vurgu renkleri | Store, yayıncı vitrini | Açık tema ve kontrast testi bekliyor | Kiyan’ın özgün koyu paleti #12191C, metin #EAF2F3, vurgu #95E1C8. |
+| Koyu, açık ve vurgu renkleri | Store, yayıncı vitrini | Açık tema rengi ekran dışında test edildi. Kontrast ve erişilebilirlik incelemesi bekliyor | İki tema var. Vurgu seçimi açık. Kiyan’ın özgün koyu paleti #12191C, metin #EAF2F3, vurgu #95E1C8. |
 | Köşe, boşluk ve yerleşim | Yayıncı medya ekranı | Ekran dışı Kiyan PNG görsel incelemesi | Referans yatay, koyu, yuvarlak alt köşeler ve dairesel kontroller gösteriyor. Kiyan 23 DIP köşe, 16 DIP panel boşluğu ve 11 DIP köşeli düğmeler kullanıyor. |
 | Font ve tipografi | Yayıncı medya ekranı | Kiyan görsel denetimi, erişilebilirlik testi bekliyor | Referans font adı doğrulanmadı. Kiyan Windows sistem fontu Segoe UI kullanıyor. Parça 17 DIP yarı kalın, yardımcı metin 12 DIP. |
 | Yay animasyonu, bekleme ve kapanma | Store | Aç/kapat testi 320 ms sonunda kontrol eder | Kiyan boyutta 230 ms kübik yumuşama ve 180/95 ms solma kullanıyor. Referansın süre ve eşikleri belgelenmemiş. |

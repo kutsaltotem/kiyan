@@ -31,20 +31,27 @@ internal static class Native
     internal static void KeepFocus(IntPtr window) =>
         SetWindowLongW(window, -20, GetWindowLongW(window, -20) | 0x08000000 | 0x80);
 
-    internal static void Place(IntPtr window, Screen monitor, double width, bool test)
+    internal static void Place(IntPtr window, Screen monitor, double width, double height, DockEdge edge, bool test)
     {
         if (test)
         {
             SetWindowPos(window, IntPtr.Zero, -20000, -20000, 0, 0, NoSize | NoZOrder | NoActivate);
             return;
         }
-        var bounds = monitor.Bounds;
         double scale = Math.Max(96u, GetDpiForWindow(window)) / 96.0;
-        var size = (int)Math.Round(width * scale);
-        var x = bounds.Left + (bounds.Width - size) / 2;
-        var y = Math.Max(bounds.Top, monitor.WorkingArea.Top) + (int)Math.Round(8 * scale);
+        var work = monitor.WorkingArea;
+        var (x, y) = Anchor(work.Left, work.Top, work.Right, work.Bottom,
+            (int)Math.Round(width * scale), (int)Math.Round(height * scale), (int)Math.Round(8 * scale), edge);
         SetWindowPos(window, Topmost, x, y, 0, 0, NoSize | NoActivate);
     }
+
+    internal static (int X, int Y) Anchor(int left, int top, int right, int bottom,
+        int width, int height, int inset, DockEdge edge) => edge switch
+        {
+            DockEdge.Left => (left + inset, top + (bottom - top - height) / 2),
+            DockEdge.Right => (right - width - inset, top + (bottom - top - height) / 2),
+            _ => (left + (right - left - width) / 2, top + inset)
+        };
 
     internal static bool HasFullscreen(IntPtr own, Screen monitor)
     {

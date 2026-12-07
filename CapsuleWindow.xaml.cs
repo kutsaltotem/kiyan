@@ -21,10 +21,8 @@ public partial class CapsuleWindow : Window
     private readonly bool test;
     private readonly DispatcherTimer placementTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly DispatcherTimer mediaTimer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private readonly string configFile = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan", "monitor.txt");
+    private OverlayPreferences preferences = new();
     private IntPtr handle;
-    private string selectedDisplay = "";
     private bool expanded;
     private bool reading;
     private bool sending;
@@ -36,7 +34,10 @@ public partial class CapsuleWindow : Window
         this.test = test;
         InitializeComponent();
         if (test) { Left = -20000; Top = -20000; }
-        else ReadDisplay();
+        else preferences = OverlayPreferences.Load();
+        ApplyPalette(preferences.Colors);
+        ApplyHeader();
+        Width = CompactWidth;
         SourceInitialized += (_, _) =>
         {
             handle = new WindowInteropHelper(this).Handle;
@@ -176,7 +177,8 @@ public partial class CapsuleWindow : Window
     {
         expanded = open;
         if (open) Panel.Visibility = Visibility.Visible;
-        Animate(WidthProperty, open ? 404 : 236, 230);
+        ApplyHeader();
+        Animate(WidthProperty, open ? 404 : CompactWidth, 230);
         Animate(HeightProperty, open ? 255 : 46, 230, () =>
         {
             if (!expanded) Panel.Visibility = Visibility.Collapsed;
@@ -194,7 +196,7 @@ public partial class CapsuleWindow : Window
         BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
-    private Screen Display() => Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName == selectedDisplay)
+    private Screen Display() => Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName == preferences.Monitor)
         ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
 
     private void PlaceAndCheck()
@@ -207,7 +209,8 @@ public partial class CapsuleWindow : Window
             return;
         }
         if (!test && !IsVisible && IsLoaded) Show();
-        Native.Place(handle, screen, ActualWidth > 0 ? ActualWidth : Width, test);
+        Native.Place(handle, screen, ActualWidth > 0 ? ActualWidth : Width,
+            ActualHeight > 0 ? ActualHeight : Height, preferences.Edge, test);
     }
 
     private void OpenOptions(object sender, RoutedEventArgs e)
@@ -224,12 +227,19 @@ public partial class CapsuleWindow : Window
             };
             item.Click += (_, _) =>
             {
-                selectedDisplay = screen.DeviceName;
-                SaveDisplay();
-                PlaceAndCheck();
+                SetPreferences(preferences with { Monitor = screen.DeviceName });
             };
             menu.Items.Add(item);
         }
+        var dock = new MenuItem { Header = "Konum" };
+        dock.Items.Add(Choice("Üst", preferences.Edge == DockEdge.Top, () => SetPreferences(preferences with { Edge = DockEdge.Top })));
+        dock.Items.Add(Choice("Sol", preferences.Edge == DockEdge.Left, () => SetPreferences(preferences with { Edge = DockEdge.Left })));
+        dock.Items.Add(Choice("Sağ", preferences.Edge == DockEdge.Right, () => SetPreferences(preferences with { Edge = DockEdge.Right })));
+        menu.Items.Add(dock);
+        var appearance = new MenuItem { Header = "Görünüm" };
+        appearance.Items.Add(Choice("Koyu", preferences.Colors == ColorMode.Dark, () => SetPreferences(preferences with { Colors = ColorMode.Dark })));
+        appearance.Items.Add(Choice("Açık", preferences.Colors == ColorMode.Light, () => SetPreferences(preferences with { Colors = ColorMode.Light })));
+        menu.Items.Add(appearance);
         menu.Items.Add(new Separator());
         var quit = new MenuItem { Header = "Kiyan’ı kapat" };
         quit.Click += (_, _) => Close();
@@ -237,21 +247,42 @@ public partial class CapsuleWindow : Window
         menu.IsOpen = true;
     }
 
-    private void ReadDisplay()
+    private double CompactWidth => preferences.Edge == DockEdge.Top ? 236 : 52;
+
+    private void ApplyHeader()
     {
-        try { if (File.Exists(configFile)) selectedDisplay = File.ReadAllText(configFile).Trim(); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        var visibility = expanded || preferences.Edge == DockEdge.Top ? Visibility.Visible : Visibility.Collapsed;
+        HeaderText.Visibility = HeaderChevron.Visibility = visibility;
     }
 
-    private void SaveDisplay()
+    private static MenuItem Choice(string title, bool selected, Action choose)
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(configFile)!);
-            File.WriteAllText(configFile, selectedDisplay);
-        }
-        catch (IOException) { TrackDetail.Text = "Ekran seçimi bu oturum için geçerli"; }
-        catch (UnauthorizedAccessException) { TrackDetail.Text = "Ekran seçimi bu oturum için geçerli"; }
+        var item = new MenuItem { Header = title, IsCheckable = true, IsChecked = selected };
+        item.Click += (_, _) => choose();
+        return item;
+    }
+
+    private void SetPreferences(OverlayPreferences value)
+    {
+        preferences = value;
+        ApplyPalette(preferences.Colors);
+        ApplyHeader();
+        if (!expanded) Animate(WidthProperty, CompactWidth, 190);
+        PlaceAndCheck();
+        if (test) return;
+        try { preferences.Save(); }
+        catch (IOException) { TrackDetail.Text = "Tercih bu oturum için geçerli"; }
+        catch (UnauthorizedAccessException) { TrackDetail.Text = "Tercih bu oturum için geçerli"; }
+    }
+
+    internal void ApplyPalette(ColorMode mode)
+    {
+        var colors = mode == ColorMode.Light
+            ? new[] { "#183233", "#F0F6F3", "#799A96", "#D8E8E3", "#3D6663", "#176D5B", "#FFFFFF" }
+            : new[] { "#EAF2F3", "#12191C", "#33494B", "#253439", "#A1B9B9", "#95E1C8", "#132821" };
+        string[] keys = ["Ink", "Surface", "Outline", "ControlFill", "MutedInk", "Accent", "AccentInk"];
+        for (int i = 0; i < keys.Length; i++)
+            Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
+        Foreground = (Brush)Resources["Ink"];
     }
 }
