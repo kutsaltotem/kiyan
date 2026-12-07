@@ -14,15 +14,15 @@ Store kaydı bu ürün kimliğini doğrular. Yerelde kurulu referans 3.0.24.0, y
 | Kapak tıklayınca oynatıcıya gitme | Store | Oynatıcı açma/odak testi bekliyor | Açık. |
 | Durdur ve sabitle simgeleri | Yayıncı medya ekranı | 3.0.24.0 davranış testi yok | Simgeler görünüyor, ayrıntılı davranış ve kapsam doğrulanmadı. |
 | Ses yüzdesi, sessize alma ve tekerlek | Store, [Windows Core Audio](https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nn-endpointvolume-iaudioendpointvolume) | Varsayılan çıkış salt okunur, sentetik kaydırıcı/sınır/sessize alma ve tekerlek adımı | Ses sekmesi ve iki puanlık tekerlek adımı uygulandı. Gerçek ses değeri yazılmadı. |
-| Üst kapsül, çentik ve sağ/sol kenar | Store, yayıncı vitrini | Ana ve ikinci ekran için sınır hesabı. Fiziksel kenar geçişi bekliyor. | Üst, sol ve sağ sabitleme uygulandı. Yanlarda kompakt simge tıklamayla genişler. Kenardan imleçle tetikleme ve çentik açık. |
+| Üst kapsül, çentik ve sağ/sol kenar | Store, yayıncı vitrini | İki ekran geometrisi, komşu ekran, %150 DPI, ayrılmış çalışma alanı, sentetik giriş ve çıkış süreleri | Üst, sol ve sağ sabitleme ile isteğe bağlı kenardan açılma uygulandı. Fiziksel kenarda canlı geçiş ve çentik görünümü açık. |
 | İki ekran ve DPI | Kiyan gereksinimi | İki ekran listelendi. Farklı ölçekle canlı geçiş bekliyor. | Ekran seçimi ve Per-Monitor V2 var. |
 | Tam ekranda gizlenme | Kiyan gereksinimi | Üç geometri senaryosu. Canlı oyun testi yok. | Ön plan pencere sınırları kullanılıyor. |
-| Tekerlek ve dokunmatik yüzey ile sekme | Yayıncı vitrini | Sekme ve giriş testleri bekliyor | Açık. |
+| Tekerlek ve dokunmatik yüzey ile sekme | Yayıncı vitrini | WPF tekerlek olayıyla iki yön ve döngü | Sekme satırında tekerlekle geçiş var. İki parmak yatay geçişi açık. |
 | Geri sayım ve kronometre turu | Yayıncı vitrini | Enjekte edilen saatle 25 dk bitişi ve 7 sn tur testi | 1/5/15/25 dk, duraklatma ve oturum içi tur uygulandı. Sistem bildirimi yok. |
 | Pano rafı ve kategoriler | Yayıncı vitrini | Gizlilik, saklama, sürükle-bırak testleri bekliyor | Otomatik veya kalıcı pano kaydı etkin değil. |
 | Üç uygulama veya klasör kısayolu | Store, [yayıncının uygulama ve klasör vitrini](https://www.eyuel.com.et/dynamic-edge) | Ekran dışı düğmeler, iki hedef türü, iptal, silme, kayıp hedef ve JSON yaz/oku. Sistem seçicileri ve Shell çağrısı taklit edildi. | Üç düzenlenebilir yer ve yerel saklama uygulandı. Canlı seçici ve hedef başlatma doğrulaması bekliyor. |
 | Sessiz kısa video akışı | Store | Bildirim etkisi ve kapsam testi bekliyor | Açık. Site veya tarayıcı izlemesi eklenmedi. |
-| Sallama, üst kenar ve kısayol | Yayıncı vitrini | 3.0.24.0 ve oyun davranışı doğrulanmadı | Açık. Global hook kapsam dışı. |
+| Sallama, üst kenar ve kısayol | Yayıncı vitrini | Ekran dışı kenar bekleme ve kapanma testi. 3.0.24.0 ve canlı oyun davranışı doğrulanmadı. | Kiyan'da 200 ms açma ve 450 ms kapanma eşiği var. Sallama ve global klavye kısayolu açık. |
 | Koyu, açık ve vurgu renkleri | Store, yayıncı vitrini | Açık tema rengi ekran dışında test edildi. Kontrast ve erişilebilirlik incelemesi bekliyor | İki tema var. Vurgu seçimi açık. Kiyan’ın özgün koyu paleti #12191C, metin #EAF2F3, vurgu #95E1C8. |
 | Köşe, boşluk ve yerleşim | Yayıncı medya ekranı | Ekran dışı Kiyan PNG görsel incelemesi | Referans yatay, koyu, yuvarlak alt köşeler ve dairesel kontroller gösteriyor. Kiyan 23 DIP köşe, 16 DIP panel boşluğu ve 11 DIP köşeli düğmeler kullanıyor. |
 | Font ve tipografi | Yayıncı medya ekranı | Kiyan görsel denetimi, erişilebilirlik testi bekliyor | Referans font adı doğrulanmadı. Kiyan Windows sistem fontu Segoe UI kullanıyor. Parça 17 DIP yarı kalın, yardımcı metin 12 DIP. |

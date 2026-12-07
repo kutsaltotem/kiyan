@@ -5,6 +5,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Screen = System.Windows.Forms.Screen;
@@ -27,6 +28,16 @@ internal static class SelfTest
             Require(!Native.Covers(left, 0, right, bottom, left, 0, right, 1032), "Çalışma alanı tam ekran sayılmaz");
             Require(Native.Anchor(2560, 0, 4480, 1032, 404, 255, 8, DockEdge.Right) == (4068, 388), "Sağ ekran sabitleme");
             Require(Native.Anchor(2560, 0, 4480, 1032, 52, 46, 8, DockEdge.Left) == (2568, 493), "Sol ekran sabitleme");
+            var bounds = new System.Drawing.Rectangle(-1920, -100, 1920, 1080);
+            var work = new System.Drawing.Rectangle(-1920, -100, 1920, 1032);
+            Require(EdgeHover.InZone(bounds, work, new(-960, -95), DockEdge.Top, 1.5), "150% DPI üst kenar");
+            Require(!EdgeHover.InZone(bounds, work, new(-960, -94), DockEdge.Top, 1.5), "Üst kenar derinliği sınırlı");
+            Require(!EdgeHover.InZone(bounds, work, new(-1920, -100), DockEdge.Top, 1), "Köşe tetiklemez");
+            Require(EdgeHover.InZone(bounds, work, new(-1917, 416), DockEdge.Left, 1), "Negatif koordinatlı sol kenar");
+            Require(EdgeHover.InZone(bounds, work, new(-1, 416), DockEdge.Right, 1), "Negatif koordinatlı sağ kenar");
+            Require(!EdgeHover.InZone(bounds, work, new(0, 416), DockEdge.Right, 1), "Komşu ekran tetiklemez");
+            Require(!EdgeHover.InZone(bounds, new(-1880, -100, 1880, 1032), new(-1920, 416), DockEdge.Left, 1),
+                "Görev çubuğuna ayrılmış kenar tetiklemez");
             foreach (var screen in Screen.AllScreens)
                 results.Add($"Ekran: {screen.DeviceName} {screen.Bounds.Width}x{screen.Bounds.Height}, ana={screen.Primary}");
 
@@ -63,6 +74,14 @@ internal static class SelfTest
             Click(window.Header);
             await Task.Delay(320);
             Require(window.ActualWidth > 345 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
+            Wheel(window.TabStrip, -120);
+            Require(window.TimerPane.IsVisible, "Tekerlek sonraki sekmeye geçti");
+            Wheel(window.TabStrip, 120);
+            Require(window.MediaPane.IsVisible, "Tekerlek önceki sekmeye geçti");
+            Wheel(window.TabStrip, 120);
+            Require(window.ShortcutsPane.IsVisible, "Tekerlek sekme başında sarıyor");
+            Wheel(window.TabStrip, -120);
+            Require(window.MediaPane.IsVisible, "Tekerlek sekme sonunda sarıyor");
             Click(window.Next);
             Require(window.TrackTitle.Text == "Cam Dalga", "İleri düğmesi");
             Click(window.Previous);
@@ -170,6 +189,26 @@ internal static class SelfTest
             Click(window.Header);
             await Task.Delay(320);
             Require(window.ActualWidth < 245 && !window.Panel.IsVisible, "Kapsül animasyonla kapandı");
+            window.UpdateHover(0, atEdge: true, overPanel: false);
+            window.UpdateHover(250, atEdge: true, overPanel: false);
+            Require(!window.Panel.IsVisible, "Elle kapatınca imleç ayrılana kadar yeniden açılmaz");
+            window.UpdateHover(260, atEdge: false, overPanel: false);
+            window.UpdateHover(300, atEdge: true, overPanel: false);
+            window.UpdateHover(499, atEdge: true, overPanel: false);
+            Require(!window.Panel.IsVisible, "Kısa kenar teması açmaz");
+            window.UpdateHover(500, atEdge: true, overPanel: false);
+            Require(window.Panel.IsVisible, "Kenar bekleme süresi dolunca açılır");
+            window.UpdateHover(530, atEdge: false, overPanel: false);
+            window.UpdateHover(900, atEdge: false, overPanel: true);
+            window.UpdateHover(1000, atEdge: false, overPanel: true);
+            Require(window.Panel.IsVisible, "İmleç paneldeyken açık kalır");
+            window.UpdateHover(1030, atEdge: false, overPanel: false);
+            window.UpdateHover(1479, atEdge: false, overPanel: false);
+            Require(window.Panel.IsVisible, "Çıkış beklemesi sırasında açık kalır");
+            window.UpdateHover(1480, atEdge: false, overPanel: false);
+            await Task.Delay(320);
+            Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanır");
+            results.Add("Kenar ve sekmeler: Ekran sınırları, DPI, ayrılmış çalışma alanı, bekleme, manuel kapatma, dönüş ve tekerlek geçişleri geçti. Sistem imleci hareket ettirilmedi.");
             results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı, açık tema, kenar konumları, ses seviyesi, sessize alma ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
 
             Button ShortcutButton(int index)
@@ -186,6 +225,8 @@ internal static class SelfTest
     }
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    private static void Wheel(UIElement target, int delta) =>
+        target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = Mouse.MouseWheelEvent });
     private static void Require(bool valid, string step)
     {
         if (!valid) throw new InvalidOperationException(step);

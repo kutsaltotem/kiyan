@@ -37,7 +37,7 @@
   <Border x:Name="Shell" CornerRadius="23" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" ClipToBounds="True">
     <Grid>
       <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <Button x:Name="Header" Height="43" Click="TogglePanel" AutomationProperties.Name="Medya panelini aç veya kapat" Cursor="Hand" Foreground="{DynamicResource Ink}">
+      <Button x:Name="Header" Height="43" Click="TogglePanel" AutomationProperties.Name="Kiyan panelini aç veya kapat" Cursor="Hand" Foreground="{DynamicResource Ink}">
         <Button.Template>
           <ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate>
         </Button.Template>
@@ -51,7 +51,7 @@
       </Button>
       <Grid x:Name="Panel" Grid.Row="1" Margin="16,3,16,14" Opacity="0" Visibility="Collapsed">
         <Grid.RowDefinitions><RowDefinition Height="37"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal">
+        <StackPanel x:Name="TabStrip" Orientation="Horizontal" Background="Transparent" MouseWheel="BrowseTabs">
           <Button x:Name="MediaTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Medya" Click="ShowMedia"/>
           <Button x:Name="TimerTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Zaman" Click="ShowTimer"/>
           <Button x:Name="AudioTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Ses" Click="ShowAudio"

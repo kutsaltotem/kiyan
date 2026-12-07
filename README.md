@@ -10,6 +10,8 @@ Windows 11 için bağımsız, taşınabilir medya kapsülü.
 - **Zaman** sekmesinde hazır geri sayımlar ve kronometre bulunur. Kronometre tur kaydı oturumla sınırlıdır.
 - **Ses** sekmesinde varsayılan Windows çıkışının sesini ayarla veya sessize al. **Ses** düğmesi ya da ses çubuğu üzerindeyken tekerlek iki puanlık adımlarla çalışır.
 - **Kısayollar** sekmesine üç yerel uygulama (`.exe` veya `.lnk`) ya da klasör ekleyebilirsin. Hedefi açmak için adına tıkla. **Düzenle** menüsünden hedefi değiştirebilir veya kaldırabilirsin.
+- Üç nokta menüsünden **Kenarda bekleyince aç** seçeneğini etkinleştirebilirsin. İmleci seçili ekranın üst, sol veya sağ kenarının ortasında kısa süre beklet. Panelden ayrılınca kapanır.
+- Sekme satırında fare tekerleğiyle sekmeler arasında geçebilirsin. **Ses** düğmesi ve kaydırıcısı üzerindeki tekerlek sistem sesini ayarlar.
 - Sentetik deneme için `paket\Kiyan.exe --demo` kullan. Demo bilgisayardaki oturuma komut göndermez.
 - Derleme için `dotnet publish -c Release -r win-x64 --self-contained -o paket` çalıştır. Paket kendi .NET çalışma zamanını içerir ve klasör hâlinde taşınır.
 - Odak almayan doğrulama için `paket\Kiyan.exe --self-test "C:\Temp\KiyanTest"` çalıştır. Sonuç ve sentetik ekran görüntüsü verdiğin klasöre yazılır.

@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -20,6 +21,7 @@ internal static class Native
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect bounds);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")] private static extern int GetWindowLongW(IntPtr window, int index);
@@ -31,6 +33,18 @@ internal static class Native
     internal static void KeepFocus(IntPtr window) =>
         SetWindowLongW(window, -20, GetWindowLongW(window, -20) | 0x08000000 | 0x80);
 
+    internal static double DpiScale(IntPtr window) => Math.Max(96u, GetDpiForWindow(window)) / 96.0;
+
+    internal static bool ReadPointer(IntPtr window, out Point point, out bool overWindow)
+    {
+        overWindow = false;
+        if (!GetCursorPos(out point)) return false;
+        overWindow = GetWindowRect(window, out var bounds) &&
+            point.X >= bounds.Left && point.X < bounds.Right &&
+            point.Y >= bounds.Top && point.Y < bounds.Bottom;
+        return true;
+    }
+
     internal static void Place(IntPtr window, Screen monitor, double width, double height, DockEdge edge, bool test)
     {
         if (test)
@@ -38,7 +52,7 @@ internal static class Native
             SetWindowPos(window, IntPtr.Zero, -20000, -20000, 0, 0, NoSize | NoZOrder | NoActivate);
             return;
         }
-        double scale = Math.Max(96u, GetDpiForWindow(window)) / 96.0;
+        double scale = DpiScale(window);
         var work = monitor.WorkingArea;
         var (x, y) = Anchor(work.Left, work.Top, work.Right, work.Bottom,
             (int)Math.Round(width * scale), (int)Math.Round(height * scale), (int)Math.Round(8 * scale), edge);

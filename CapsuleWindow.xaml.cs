@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -25,6 +26,9 @@ public partial class CapsuleWindow : Window
     private readonly DispatcherTimer timerRefresh = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly bool test;
     private readonly DispatcherTimer placementTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
+    private readonly DispatcherTimer edgeTimer = new() { Interval = TimeSpan.FromMilliseconds(75) };
+    private readonly EdgeHover edgeHover = new();
+    private readonly (Button Tab, FrameworkElement Pane)[] workspace;
     private readonly DispatcherTimer mediaTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private OverlayPreferences preferences = new();
     private IntPtr handle;
@@ -43,6 +47,8 @@ public partial class CapsuleWindow : Window
         this.timer = timer ?? new TimerState();
         this.test = test;
         InitializeComponent();
+        workspace = [(MediaTab, MediaPane), (TimerTab, TimerPane), (AudioTab, AudioPane), (ShortcutsTab, ShortcutsPane)];
+        SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
         else preferences = OverlayPreferences.Load();
         if (!simulated && preferences.ShortcutPaths is { } saved)
@@ -59,14 +65,15 @@ public partial class CapsuleWindow : Window
         };
         Loaded += async (_, _) =>
         {
-            if (!test) { placementTimer.Start(); mediaTimer.Start(); }
+            if (!test) { placementTimer.Start(); mediaTimer.Start(); edgeTimer.IsEnabled = preferences.EdgeTrigger; }
             await RefreshAsync();
         };
         SizeChanged += (_, _) => PlaceAndCheck();
-        Closed += (_, _) => { placementTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); };
+        Closed += (_, _) => { placementTimer.Stop(); edgeTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); };
         audioTimer.Tick += (_, _) => RefreshAudio();
         timerRefresh.Tick += (_, _) => RefreshTimer();
         placementTimer.Tick += (_, _) => PlaceAndCheck();
+        edgeTimer.Tick += (_, _) => CheckPointer();
         mediaTimer.Tick += async (_, _) => await RefreshAsync();
     }
 
@@ -152,21 +159,31 @@ public partial class CapsuleWindow : Window
     private void ShowMedia(object sender, RoutedEventArgs e) => SelectPane(MediaPane);
     private void ShowTimer(object sender, RoutedEventArgs e) => SelectPane(TimerPane);
     private void ShowAudio(object sender, RoutedEventArgs e) => SelectPane(AudioPane);
-    private void ShowShortcuts(object sender, RoutedEventArgs e)
-    {
-        RefreshShortcuts();
-        SelectPane(ShortcutsPane);
-    }
+    private void ShowShortcuts(object sender, RoutedEventArgs e) => SelectPane(ShortcutsPane);
 
     private void SelectPane(FrameworkElement pane)
     {
-        MediaPane.Visibility = pane == MediaPane ? Visibility.Visible : Visibility.Collapsed;
-        TimerPane.Visibility = pane == TimerPane ? Visibility.Visible : Visibility.Collapsed;
-        AudioPane.Visibility = pane == AudioPane ? Visibility.Visible : Visibility.Collapsed;
-        ShortcutsPane.Visibility = pane == ShortcutsPane ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (tab, content) in workspace)
+        {
+            bool selected = content == pane;
+            content.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+            tab.SetResourceReference(BackgroundProperty, selected ? "Accent" : "ControlFill");
+            tab.SetResourceReference(ForegroundProperty, selected ? "AccentInk" : "Ink");
+            AutomationProperties.SetItemStatus(tab, selected ? "Seçili" : "");
+        }
         audioTimer.IsEnabled = expanded && pane == AudioPane;
         if (pane == TimerPane) RefreshTimer();
         if (pane == AudioPane) RefreshAudio();
+        if (pane == ShortcutsPane) RefreshShortcuts();
+    }
+
+    private void BrowseTabs(object sender, MouseWheelEventArgs e)
+    {
+        if (!expanded || e.Delta == 0) return;
+        var current = Array.FindIndex(workspace, tab => tab.Pane.Visibility == Visibility.Visible);
+        var next = (current - Math.Sign(e.Delta) + workspace.Length) % workspace.Length;
+        SelectPane(workspace[next].Pane);
+        e.Handled = true;
     }
 
     private void RefreshShortcuts() => ShortcutList.ItemsSource = shortcutPaths.Select((path, index) =>
@@ -180,6 +197,7 @@ public partial class CapsuleWindow : Window
 
     private void EditShortcut(object sender, RoutedEventArgs e)
     {
+        edgeHover.Reset(waitForExit: true);
         var button = (Button)sender;
         int index = (int)button.Tag;
         var menu = new ContextMenu { PlacementTarget = button };
@@ -311,7 +329,11 @@ public partial class CapsuleWindow : Window
         timerRefresh.IsEnabled = timer.Running;
     }
 
-    private void TogglePanel(object sender, RoutedEventArgs e) => Expand(!expanded);
+    private void TogglePanel(object sender, RoutedEventArgs e)
+    {
+        edgeHover.Reset(waitForExit: true);
+        Expand(!expanded);
+    }
 
     private void Expand(bool open)
     {
@@ -347,6 +369,7 @@ public partial class CapsuleWindow : Window
         var screen = Display();
         if (!test && Native.HasFullscreen(handle, screen))
         {
+            ResetHover();
             if (IsVisible) Hide();
             return;
         }
@@ -355,8 +378,32 @@ public partial class CapsuleWindow : Window
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge, test);
     }
 
+    private void ResetHover()
+    {
+        bool wasOpened = edgeHover.IsOpen;
+        edgeHover.Reset(waitForExit: true);
+        if (wasOpened) Expand(false);
+    }
+
+    private void CheckPointer()
+    {
+        if (!IsVisible || handle == IntPtr.Zero) return;
+        var screen = Display();
+        if (Native.HasFullscreen(handle, screen)) { ResetHover(); return; }
+        if (!Native.ReadPointer(handle, out var point, out bool overPanel)) { ResetHover(); return; }
+        UpdateHover(Environment.TickCount64,
+            EdgeHover.InZone(screen.Bounds, screen.WorkingArea, point, preferences.Edge, Native.DpiScale(handle)), overPanel);
+    }
+
+    internal void UpdateHover(long now, bool atEdge, bool overPanel)
+    {
+        if (expanded && !edgeHover.IsOpen) return;
+        if (edgeHover.Update(now, atEdge, overPanel) is { } open) Expand(open);
+    }
+
     private void OpenOptions(object sender, RoutedEventArgs e)
     {
+        edgeHover.Reset(waitForExit: true);
         var menu = new ContextMenu { PlacementTarget = (Button)sender };
         foreach (var screen in Screen.AllScreens)
         {
@@ -378,6 +425,8 @@ public partial class CapsuleWindow : Window
         dock.Items.Add(Choice("Sol", preferences.Edge == DockEdge.Left, () => SetPreferences(preferences with { Edge = DockEdge.Left })));
         dock.Items.Add(Choice("Sağ", preferences.Edge == DockEdge.Right, () => SetPreferences(preferences with { Edge = DockEdge.Right })));
         menu.Items.Add(dock);
+        menu.Items.Add(Choice("Kenarda bekleyince aç", preferences.EdgeTrigger,
+            () => SetPreferences(preferences with { EdgeTrigger = !preferences.EdgeTrigger })));
         var appearance = new MenuItem { Header = "Görünüm" };
         appearance.Items.Add(Choice("Koyu", preferences.Colors == ColorMode.Dark, () => SetPreferences(preferences with { Colors = ColorMode.Dark })));
         appearance.Items.Add(Choice("Açık", preferences.Colors == ColorMode.Light, () => SetPreferences(preferences with { Colors = ColorMode.Light })));
@@ -406,7 +455,14 @@ public partial class CapsuleWindow : Window
 
     private void SetPreferences(OverlayPreferences value)
     {
+        bool edgeChanged = preferences.EdgeTrigger != value.EdgeTrigger ||
+            preferences.Edge != value.Edge || preferences.Monitor != value.Monitor;
         preferences = value;
+        if (edgeChanged)
+        {
+            ResetHover();
+            edgeTimer.IsEnabled = !test && value.EdgeTrigger;
+        }
         ApplyPalette(preferences.Colors);
         ApplyHeader();
         if (!expanded) Animate(WidthProperty, CompactWidth, 190);
