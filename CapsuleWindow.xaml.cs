@@ -18,6 +18,8 @@ public partial class CapsuleWindow : Window
 {
     private readonly IMedia media;
     private readonly IAudioOutput audio;
+    private readonly IAudioPeak audioPeak;
+    private readonly DispatcherTimer peakTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(90) };
     private readonly Func<bool> animationsEnabled;
     private readonly Func<ShortcutKind, string?> pickShortcut;
     private readonly Action<string> startShortcut;
@@ -39,11 +41,13 @@ public partial class CapsuleWindow : Window
 
     internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null, IAudioOutput? audio = null,
         Func<ShortcutKind, string?>? pickShortcut = null, Action<string>? startShortcut = null,
-        IClipboard? clipboard = null, ClipboardShelf? shelf = null, Func<bool>? animationsEnabled = null)
+        IClipboard? clipboard = null, ClipboardShelf? shelf = null, Func<bool>? animationsEnabled = null,
+        IAudioPeak? audioPeak = null)
     {
         this.media = media;
         this.animationsEnabled = animationsEnabled ?? (() => SystemParameters.ClientAreaAnimation);
         bool simulated = test || media is DemoMedia;
+        this.audioPeak = audioPeak ?? (simulated ? new DemoAudioPeak() : new WindowsAudioPeak());
         this.clipboard = clipboard ?? (simulated ? new DemoClipboard() : new WindowsClipboard());
         this.shelf = shelf ?? new ClipboardShelf(simulated ? null : ClipboardShelf.LocalPath);
         this.pickShortcut = pickShortcut ?? (simulated ? _ => null : Shortcuts.Pick);
@@ -79,14 +83,18 @@ public partial class CapsuleWindow : Window
             await RefreshAsync();
         };
         SizeChanged += (_, _) => PlaceAndCheck();
+        IsVisibleChanged += (_, _) => UpdatePeakMeter();
         SystemParameters.StaticPropertyChanged += AccessibilitySettingsChanged;
         Deactivated += (_, _) => EndKeyboardMode();
         Closed += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= AccessibilitySettingsChanged;
             placementTimer.Stop(); edgeTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); clipTimer.Stop();
+            peakTimer.Stop();
+            this.audioPeak.Dispose();
         };
         audioTimer.Tick += (_, _) => RefreshAudio();
+        peakTimer.Tick += (_, _) => RefreshPeak();
         timerRefresh.Tick += (_, _) => RefreshTimer();
         placementTimer.Tick += (_, _) => PlaceAndCheck();
         edgeTimer.Tick += (_, _) => CheckPointer();
@@ -189,6 +197,7 @@ public partial class CapsuleWindow : Window
             AutomationProperties.SetItemStatus(tab, selected ? "Seçili" : "");
         }
         audioTimer.IsEnabled = expanded && pane == AudioPane;
+        UpdatePeakMeter();
         if (pane == TimerPane) RefreshTimer();
         if (pane == AudioPane) RefreshAudio();
         if (pane == ShortcutsPane) RefreshShortcuts();
@@ -287,6 +296,27 @@ public partial class CapsuleWindow : Window
         }
     }
 
+    private void UpdatePeakMeter()
+    {
+        bool visible = IsVisible && expanded && MediaPane.Visibility == Visibility.Visible;
+        if (peakTimer.IsEnabled == visible) return;
+        peakTimer.IsEnabled = visible;
+        if (visible) RefreshPeak();
+        else
+        {
+            audioPeak.Dispose();
+            PeakMeter.Value = 0;
+        }
+    }
+
+    internal void RefreshPeak()
+    {
+        double? peak = audioPeak.Read();
+        PeakLabel.Text = peak is null ? "Çıkış algılanmadı" : "Çıkış sinyali";
+        PeakMeter.Value = peak is { } value ? Math.Round(value * 100) : 0;
+        PeakMeter.Visibility = peak is null ? Visibility.Hidden : Visibility.Visible;
+    }
+
     private void ChangeAudio(Action change)
     {
         try { change(); }
@@ -357,6 +387,7 @@ public partial class CapsuleWindow : Window
     {
         expanded = open;
         if (open) Panel.Visibility = Visibility.Visible;
+        UpdatePeakMeter();
         audioTimer.IsEnabled = open && AudioPane.Visibility == Visibility.Visible;
         if (audioTimer.IsEnabled) RefreshAudio();
         ApplyHeader();

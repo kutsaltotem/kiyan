@@ -37,23 +37,30 @@ internal sealed class WindowsAudio : IAudioOutput
 
     private static T WithEndpoint<T>(Func<IEndpointVolume, T> use)
     {
+        var volume = OpenEndpoint<IEndpointVolume>();
+        try { return use(volume); }
+        finally { Marshal.ReleaseComObject(volume); }
+    }
+
+    internal static T OpenEndpoint<T>() where T : class
+    {
         var type = Type.GetTypeFromCLSID(EnumeratorId, throwOnError: true)!;
         var enumerator = (IDeviceEnumerator)Activator.CreateInstance(type)!;
         IAudioDevice? device = null;
-        object? volume = null;
         try
         {
             const int render = 0;
             const int multimedia = 1;
             const uint allContexts = 23;
             enumerator.GetDefaultAudioEndpoint(render, multimedia, out device);
-            Guid volumeId = typeof(IEndpointVolume).GUID;
-            device.Activate(ref volumeId, allContexts, IntPtr.Zero, out volume);
-            return use((IEndpointVolume)volume);
+            Guid interfaceId = typeof(T).GUID;
+            device.Activate(ref interfaceId, allContexts, IntPtr.Zero, out var endpoint);
+            if (endpoint is T result) return result;
+            Marshal.ReleaseComObject(endpoint);
+            throw new InvalidCastException("Varsayılan ses çıkışı istenen arabirimi sağlamadı.");
         }
         finally
         {
-            if (volume is not null) Marshal.ReleaseComObject(volume);
             if (device is not null) Marshal.ReleaseComObject(device);
             Marshal.ReleaseComObject(enumerator);
         }

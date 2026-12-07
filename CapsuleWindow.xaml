@@ -89,6 +89,23 @@
         <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
           <TextBlock x:Name="TrackTitle" Text="Etkin medya yok" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
           <TextBlock x:Name="TrackDetail" Margin="0,4,0,0" Text="Windows medya oturumu bekleniyor" Foreground="{DynamicResource MutedInk}" TextTrimming="CharacterEllipsis"/>
+          <Grid Margin="0,5,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <TextBlock x:Name="PeakLabel" Text="Çıkış sinyali" FontSize="11" Margin="0,0,8,0"
+                       Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center"/>
+            <ProgressBar x:Name="PeakMeter" Grid.Column="1" Height="5" Maximum="100" VerticalAlignment="Center"
+                         AutomationProperties.Name="Varsayılan ses çıkışının sinyal seviyesi"
+                         Background="{DynamicResource ControlFill}" Foreground="{DynamicResource Accent}" BorderThickness="0">
+              <ProgressBar.Template>
+                <ControlTemplate TargetType="ProgressBar">
+                  <Grid>
+                    <Border x:Name="PART_Track" CornerRadius="2.5" Background="{TemplateBinding Background}"/>
+                    <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2.5" Background="{TemplateBinding Foreground}"/>
+                  </Grid>
+                </ControlTemplate>
+              </ProgressBar.Template>
+            </ProgressBar>
+          </Grid>
         </StackPanel>
         <Grid Grid.Row="1" Grid.ColumnSpan="2">
           <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/></Grid.ColumnDefinitions>

@@ -60,9 +60,30 @@ internal static class SelfTest
                 results.Add("Windows Core Audio varsayılan çıkışı salt okunur doğrulandı.");
             }
             catch (Exception error) { results.Add("Windows Core Audio doğrulanamadı: " + error.GetType().Name); }
+            using (var realPeak = new WindowsAudioPeak())
+            {
+                bool connected = false, signal = false;
+                for (int i = 0; i < 5; i++)
+                {
+                    double? value = realPeak.Read();
+                    if (value is { } peak)
+                    {
+                        Require(peak is >= 0 and <= 1, "Core Audio sinyal aralığı");
+                        connected = true;
+                        signal |= peak > 0;
+                    }
+                    if (signal) break;
+                    await Task.Delay(65);
+                }
+                results.Add(connected ? signal
+                    ? "Windows Core Audio sinyal ölçeri salt okunur doğrulandı, mevcut çıkışta sinyal gözlendi."
+                    : "Windows Core Audio sinyal ölçeri salt okunur doğrulandı, örneklemede çıkış sessizdi."
+                    : "Windows Core Audio sinyal ölçeri bu oturumda bağlanamadı.");
+            }
             var clock = Stopwatch.StartNew();
             TimeSpan elapsed = TimeSpan.Zero;
             var demoAudio = new DemoAudio();
+            var demoPeak = new DemoAudioPeak();
             var demoClipboard = new DemoClipboard();
             string fixtures = Directory.CreateDirectory(Path.Combine(folder, "test-verisi-" + Guid.NewGuid().ToString("N"))).FullName;
             var shelfFile = Path.Combine(fixtures, "pano.dat");
@@ -74,7 +95,7 @@ internal static class SelfTest
             string? launched = null;
             bool motion = true;
             window = new CapsuleWindow(new DemoMedia(), test: true, new TimerState(() => elapsed), demoAudio,
-                _ => selection, path => launched = path, demoClipboard, demoShelf, () => motion);
+                _ => selection, path => launched = path, demoClipboard, demoShelf, () => motion, demoPeak);
             window.Show();
             await window.RefreshAsync();
             await Task.Delay(80);
@@ -89,8 +110,20 @@ internal static class SelfTest
             await Task.Delay(320);
             Require(window.ActualWidth > 345 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
             Require(AutomationProperties.GetItemStatus(window.Header) == "Genişletildi", "Kapsülün açık durumu");
+            Require(window.PeakMeter.IsVisible && window.PeakMeter.Value == 62, "Sentetik sinyal göstergesi");
+            Require(window.PeakMeter.Template.FindName("PART_Indicator", window.PeakMeter) is Border { ActualWidth: > 5 },
+                "Sinyal çubuğu ekranda doldu");
+            demoPeak.Value = 0;
+            window.RefreshPeak();
+            Require(window.PeakMeter.Value == 0 && window.PeakMeter.IsVisible, "Sessiz çıkış sıfır gösterir");
+            demoPeak.Value = null;
+            window.RefreshPeak();
+            Require(!window.PeakMeter.IsVisible && window.PeakLabel.Text == "Çıkış algılanmadı", "Eksik aygıt ayrıca gösterilir");
+            demoPeak.Value = .62;
+            window.RefreshPeak();
             Wheel(window.TabStrip, -120);
             Require(window.TimerPane.IsVisible, "Tekerlek sonraki sekmeye geçti");
+            Require(window.PeakMeter.Value == 0, "Medya sekmesi dışındayken gösterge durur");
             Wheel(window.TabStrip, 120);
             Require(window.MediaPane.IsVisible, "Tekerlek önceki sekmeye geçti");
             Wheel(window.TabStrip, 120);
@@ -120,6 +153,7 @@ internal static class SelfTest
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(artwork));
             using (var file = File.Create(Path.Combine(folder, "kiyan-demo.png"))) encoder.Save(file);
+            results.Add("Sinyal göstergesi: Sentetik %62, sessiz çıkış, aygıt yok, çizilen çubuk ve sekme dışındayken durma geçti.");
             Click(window.TimerTab);
             Click(window.FocusPreset);
             Require(window.TimerTime.Text == "25:00", "25 dakika önayarı");
