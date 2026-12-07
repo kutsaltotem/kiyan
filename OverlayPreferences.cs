@@ -7,6 +7,7 @@ namespace Kiyan;
 internal enum DockEdge { Top, Left, Right, Bottom }
 internal enum ColorMode { Dark, Light, Windows }
 internal enum IdleClockStyle { Off, Bold, Dots }
+internal enum TabAppearance { Labels, Icons, Dots }
 
 internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge.Top, ColorMode Colors = ColorMode.Dark,
     string?[]? ShortcutPaths = null, bool EdgeTrigger = false, bool CaptureClipboard = false,
@@ -14,7 +15,8 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
     TopShape Shape = TopShape.Capsule, bool VisibilityHotkey = false,
     bool DoubleClickToExpand = false, EdgeResponse HoverResponse = EdgeResponse.Balanced,
     bool ArtworkAmbience = false, IdleClockStyle Clock = IdleClockStyle.Off, bool ClockWhilePlaying = false,
-    int TopOffset = 0, int BottomOffset = 0, bool ThinLine = false, bool DoubleClickThinLine = false)
+    int TopOffset = 0, int BottomOffset = 0, bool ThinLine = false, bool DoubleClickThinLine = false,
+    TabAppearance Tabs = TabAppearance.Labels)
 {
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan");
     private static string SettingsFile => Path.Combine(Root, "overlay.json");
@@ -38,7 +40,8 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
                         HoverResponse = Enum.IsDefined(value.HoverResponse) ? value.HoverResponse : EdgeResponse.Balanced,
                         Clock = Enum.IsDefined(value.Clock) ? value.Clock : IdleClockStyle.Off,
                         TopOffset = Math.Clamp(value.TopOffset, -100, 100),
-                        BottomOffset = Math.Clamp(value.BottomOffset, -100, 100)
+                        BottomOffset = Math.Clamp(value.BottomOffset, -100, 100),
+                        Tabs = Enum.IsDefined(value.Tabs) ? value.Tabs : TabAppearance.Labels
                     };
             }
             var old = Path.Combine(Root, "monitor.txt");

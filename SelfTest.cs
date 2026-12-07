@@ -368,7 +368,7 @@ internal static class SelfTest
                 Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch, VisibilityHotkey: true,
                 DoubleClickToExpand: true, HoverResponse: EdgeResponse.Deliberate,
                 ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true, TopOffset: -40, BottomOffset: 65,
-                ThinLine: true, DoubleClickThinLine: true).Save(settings);
+                ThinLine: true, DoubleClickThinLine: true, Tabs: TabAppearance.Dots).Save(settings);
             Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
                 && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
             Require(OverlayPreferences.Load(settings).Shake == ShakeSensitivity.High
@@ -389,6 +389,8 @@ internal static class SelfTest
                 && new OverlayPreferences() is { TopOffset: 0, BottomOffset: 0 }, "Yatay konumlar bağımsız kaydedilir");
             Require(OverlayPreferences.Load(settings) is { ThinLine: true, DoubleClickThinLine: true }
                 && new OverlayPreferences() is { ThinLine: false, DoubleClickThinLine: false }, "İnce şerit tercihleri");
+            Require(OverlayPreferences.Load(settings).Tabs == TabAppearance.Dots &&
+                new OverlayPreferences().Tabs == TabAppearance.Labels, "Sekme görünümü kaydedilir ve varsayılan metindir");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -654,6 +656,33 @@ internal static class SelfTest
             Require(window.SideGrip.IsVisible && !window.Header.HandleLayoutClick(blank: true, clickCount: 2),
                 "Yan kenarda dikey tutamak ve mevcut davranış korunur");
             results.Add("İnce şerit: Üst ve alt kenar, boş alanda çift tıklama, genişletme, eski biçimi geri getirme ve kayıt geçti.");
+            demoMedia.HasSession = true;
+            demoMedia.DemoArtwork = null;
+            window.SetPreferences(new(Tabs: TabAppearance.Icons));
+            Click(window.Header);
+            Click(window.MediaTab);
+            await window.RefreshAsync();
+            window.UpdateLayout();
+            var mediaTabPeer = new ButtonAutomationPeer(window.MediaTab);
+            Require(window.MediaTab.Content is CapsuleWindow.TabVisual { Label: "Medya" } &&
+                window.MediaTab.ContentTemplate == window.Resources["WorkspaceTabIcon"] &&
+                window.MediaTab.ActualWidth == 43 && mediaTabPeer.GetName() == "Medya",
+                "Simge sekmesi çizilir ve erişilebilir adı kalır");
+            CaptureTheme("kiyan-simge-sekmeler.png");
+            Click(window.TimerTab);
+            window.SetPreferences(new(Colors: ColorMode.Light, Tabs: TabAppearance.Dots));
+            window.UpdateLayout();
+            Require(window.TimerPane.IsVisible &&
+                new ButtonAutomationPeer(window.TimerTab).GetItemStatus() == "Seçili" &&
+                window.TimerTab.ContentTemplate == window.Resources["WorkspaceTabDot"] &&
+                window.TimerTab.ActualWidth == 30, "Noktalı biçim seçili sekmeyi korur");
+            CaptureTheme("kiyan-nokta-sekmeler.png");
+            Wheel(window.TabStrip, 120);
+            Require(window.MediaPane.IsVisible, "Noktalı biçimde tekerlek geçişi");
+            window.SetPreferences(new(Tabs: TabAppearance.Labels));
+            Require(window.MediaPane.IsVisible && window.MediaTab.Content is "Medya" && double.IsNaN(window.MediaTab.Width),
+                "Metinli biçim geri geldi");
+            results.Add("Sekme biçimleri: Metin, simge ve nokta; seçili sekme, erişilebilir ad, tekerlek, tercih ve iki PNG geçti.");
             results.Add("Fare hareketi: Yatay vuruşlar, hassasiyet, bekleme, çapraz ve yavaş hareket, kalıcı tercih ve odaksız gizle/göster geçti.");
             results.Add("Tema: Açık/koyu vurgu kontrastları, Windows renklerine salt okunur erişim, sistem görünümünü izleme, tercih yaz/oku ve iki PNG geçti.");
             results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");

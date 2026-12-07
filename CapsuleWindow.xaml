@@ -24,6 +24,14 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <DataTemplate x:Key="WorkspaceTabIcon">
+      <Path Data="{Binding Icon}" Width="15" Height="15" Stretch="Uniform" StrokeThickness="1.6"
+            StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+            Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+    </DataTemplate>
+    <DataTemplate x:Key="WorkspaceTabDot">
+      <Ellipse Width="6" Height="6" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+    </DataTemplate>
     <Style x:Key="Meter" TargetType="ProgressBar">
       <Setter Property="Maximum" Value="100"/>
       <Setter Property="Height" Value="5"/>

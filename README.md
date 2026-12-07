@@ -21,6 +21,7 @@ Windows 11 için bağımsız, taşınabilir medya kapsülü.
 - **Fareyi sallayarak göster veya gizle** menüsünde hassasiyet seçebilirsin. Aynı ekranda fareyi hızlıca yatay olarak ileri geri hareket ettir. Özellik başlangıçta kapalıdır ve ön planda tam ekran pencere varken çalışmaz.
 - Üç nokta menüsünde **Alt+H ile göster veya gizle** seçeneği başlangıçta kapalıdır. Açarsan Kiyan, Windows'ta kısayolu geçici olarak kaydeder. Kısayol başka bir uygulamada kayıtlıysa Kiyan bunu menüde belirtir. Ön planda tam ekran pencere algılandığında kayıt bırakılır.
 - Sekme satırında fare tekerleğiyle sekmeler arasında geçebilirsin. **Ses** düğmesi ve kaydırıcısı üzerindeki tekerlek sistem sesini ayarlar.
+- **Görünüm → Sekme biçimi** üzerinden **Metin**, **Simge** veya **Nokta** seçebilirsin. İmleci bir simgenin ya da noktanın üzerinde bekletince sekmenin adı görünür.
 - Windows dokunmatik yüzeyin yatay kaydırmasını Kiyan'a gönderiyorsa, açık panelin üzerinde iki parmakla sağa veya sola kaydırarak sekme değiştirebilirsin. Yatay fare tekerleği de aynı şekilde çalışır.
 - **Pano** sekmesinde **Panodan ekle** ile metin, bağlantı, kod, renk ve görsel kaydedebilirsin. Bir kaydı kopyalayabilir, sürükleyebilir veya silebilirsin. **Rafı temizle** tüm Kiyan pano kayıtlarını kaldırır.
 - Otomatik pano kaydı başlangıçta kapalıdır. Üç nokta menüsünden açarsan Kiyan açık olduğu sürece yeni kopyaları toplar. En fazla 20 kayıt yerelde Windows kullanıcı hesabına bağlı olarak şifrelenir. Görseller en fazla 1024 piksele küçültülür. Windows pano geçmişinden hariç tutulmuş içerik atlanır.

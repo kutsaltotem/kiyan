@@ -71,6 +71,7 @@ public partial class CapsuleWindow : Window
         AudioSlider.CommitFromAutomation = CommitVolume;
         workspace = [(MediaTab, MediaPane), (TimerTab, TimerPane), (AudioTab, AudioPane),
             (ShortcutsTab, ShortcutsPane), (ClipboardTab, ClipboardPane)];
+        InitializeWorkspaceTabs();
         SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
         else preferences = OverlayPreferences.Load();
@@ -78,6 +79,7 @@ public partial class CapsuleWindow : Window
             for (int i = 0; i < Math.Min(saved.Length, shortcutPaths.Length); i++)
                 if (saved[i] is { } path && Shortcuts.IsAllowed(path)) shortcutPaths[i] = path;
         ApplyPalette(preferences.Colors);
+        ApplyTabAppearance();
         var layout = ApplyLayout();
         AutomationProperties.SetItemStatus(Header, "Daraltıldı");
         Width = layout.Width;
@@ -628,6 +630,14 @@ public partial class CapsuleWindow : Window
         clocks.Items.Add(Choice("Medya oynarken saati göster", preferences.ClockWhilePlaying,
             () => SetPreferences(preferences with { ClockWhilePlaying = !preferences.ClockWhilePlaying })));
         appearance.Items.Add(clocks);
+        var tabs = new MenuItem { Header = "Sekme biçimi" };
+        tabs.Items.Add(Choice("Metin", preferences.Tabs == TabAppearance.Labels,
+            () => SetPreferences(preferences with { Tabs = TabAppearance.Labels })));
+        tabs.Items.Add(Choice("Simge", preferences.Tabs == TabAppearance.Icons,
+            () => SetPreferences(preferences with { Tabs = TabAppearance.Icons })));
+        tabs.Items.Add(Choice("Nokta", preferences.Tabs == TabAppearance.Dots,
+            () => SetPreferences(preferences with { Tabs = TabAppearance.Dots })));
+        appearance.Items.Add(tabs);
         menu.Items.Add(appearance);
         var keyboard = new MenuItem
         {
@@ -700,12 +710,14 @@ public partial class CapsuleWindow : Window
             preferences.HoverResponse != value.HoverResponse || preferences.ThinLine != value.ThinLine;
         bool captureChanged = preferences.CaptureClipboard != value.CaptureClipboard;
         bool shakeChanged = preferences.Shake != value.Shake;
+        bool tabsChanged = preferences.Tabs != value.Tabs;
         preferences = value;
         if (captureChanged) UpdateCapture();
         if (edgeChanged) ResetHover();
         if (shakeChanged) mouseShake.Reset();
         if (edgeChanged || shakeChanged) UpdatePointerTimer();
         ApplyPalette(preferences.Colors);
+        if (tabsChanged) ApplyTabAppearance();
         var layout = ApplyLayout();
         if (!expanded)
         {
