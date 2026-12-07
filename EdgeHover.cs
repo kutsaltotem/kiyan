@@ -52,19 +52,28 @@ internal sealed class EdgeHover
         return null;
     }
 
-    internal static bool InZone(Rectangle screen, Rectangle work, Point point, DockEdge edge, double scale)
+    internal static bool InZone(Rectangle screen, Rectangle work, Point point, DockEdge edge, double scale,
+        int offset = 0, int inset = 8)
     {
         if (!screen.Contains(point)) return false;
         int depth = (int)Math.Ceiling(4 * scale);
-        int halfSpan = (int)Math.Ceiling((edge == DockEdge.Top ? DockLayout.TopWidth : DockLayout.SideHeight) / 2 * scale);
+        if (edge is DockEdge.Top or DockEdge.Bottom)
+        {
+            bool atEdge = edge == DockEdge.Top ? work.Top == screen.Top && point.Y < screen.Top + depth
+                : work.Bottom == screen.Bottom && point.Y >= screen.Bottom - depth;
+            int width = (int)Math.Round(DockLayout.TopWidth * scale);
+            int x = Native.Anchor(work.Left, work.Top, work.Right, work.Bottom, width, 0, inset, edge, offset).X;
+            return atEdge && point.X >= x && point.X < x + width;
+        }
+
+        int halfSpan = (int)Math.Ceiling(DockLayout.SideHeight / 2 * scale);
         return edge switch
         {
             DockEdge.Left => work.Left == screen.Left && point.X < screen.Left + depth &&
                 Math.Abs(point.Y - (work.Top + work.Height / 2)) <= halfSpan,
             DockEdge.Right => work.Right == screen.Right && point.X >= screen.Right - depth &&
                 Math.Abs(point.Y - (work.Top + work.Height / 2)) <= halfSpan,
-            _ => work.Top == screen.Top && point.Y < screen.Top + depth &&
-                Math.Abs(point.X - (work.Left + work.Width / 2)) <= halfSpan
+            _ => false
         };
     }
 }

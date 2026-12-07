@@ -59,8 +59,20 @@ internal static class SelfTest
             Require(Native.Anchor(-1920, -104, 0, 928, 44, 96, 8, DockEdge.Left) == (-1912, 364)
                 && Native.Anchor(-1920, -104, 0, 928, 44, 96, 8, DockEdge.Right) == (-52, 364),
                 "Dikey tutamak iki yanda ortalanır");
+            Require(Native.Anchor(2560, 0, 4480, 1032, 236, 46, 8, DockEdge.Bottom, 100) == (4236, 978)
+                && Native.Anchor(2560, 0, 4480, 1032, 236, 46, 8, DockEdge.Top, -100) == (2568, 8),
+                "Üst ve alt yatay konum çalışma alanında kalır");
+            Require(Native.Anchor(-1920, -104, 0, 928, 404, 255, 8, DockEdge.Bottom, 100) == (-412, 665),
+                "Sol monitörde geniş alt panelin hizası");
             var bounds = new System.Drawing.Rectangle(-1920, -100, 1920, 1080);
             var work = new System.Drawing.Rectangle(-1920, -100, 1920, 1032);
+            var protectedBottom = CapsuleWindow.ReserveAutoHideArea(bounds, bounds, 48);
+            Require(protectedBottom == work && CapsuleWindow.ReserveAutoHideArea(work, bounds, 48) == work,
+                "Otomatik gizlenen alt çubuk için alan ayrılır, mevcut alan iki kez kısalmaz");
+            Require(EdgeHover.InZone(bounds, bounds, new(-125, 979), DockEdge.Bottom, 1, offset: 100) &&
+                !EdgeHover.InZone(bounds, protectedBottom, new(-125, 979), DockEdge.Bottom, 1, offset: 100) &&
+                !EdgeHover.InZone(bounds, bounds, new(-960, 979), DockEdge.Bottom, 1, offset: 100),
+                "Alt kenar algılama yatay konumu izler ve korunan çubuğa taşmaz");
             Require(EdgeHover.InZone(bounds, work, new(-960, -95), DockEdge.Top, 1.5), "150% DPI üst kenar");
             Require(!EdgeHover.InZone(bounds, work, new(-960, -94), DockEdge.Top, 1.5), "Üst kenar derinliği sınırlı");
             Require(!EdgeHover.InZone(bounds, work, new(-1920, -100), DockEdge.Top, 1), "Köşe tetiklemez");
@@ -96,7 +108,10 @@ internal static class SelfTest
             Require(!Gesture(ShakeSensitivity.Low, 80, 0, 70)
                 && Gesture(ShakeSensitivity.High, 60, 0, 70), "Sallama hassasiyet profilleri");
             foreach (var screen in Screen.AllScreens)
+            {
                 results.Add($"Ekran: {screen.DeviceName} {screen.Bounds.Width}x{screen.Bounds.Height}, ana={screen.Primary}");
+                Require(Native.BottomAutoHideHeight(screen.Bounds, 48) >= 0, "Alt appbar sorgusu salt okunur çalıştı");
+            }
 
             try
             {
@@ -352,7 +367,7 @@ internal static class SelfTest
             new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High,
                 Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch, VisibilityHotkey: true,
                 DoubleClickToExpand: true, HoverResponse: EdgeResponse.Deliberate,
-                ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true).Save(settings);
+                ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true, TopOffset: -40, BottomOffset: 65).Save(settings);
             Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
                 && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
             Require(OverlayPreferences.Load(settings).Shake == ShakeSensitivity.High
@@ -369,6 +384,8 @@ internal static class SelfTest
             Require(OverlayPreferences.Load(settings) is { ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true }
                 && new OverlayPreferences() is { ArtworkAmbience: false, Clock: IdleClockStyle.Off, ClockWhilePlaying: false },
                 "Kapak arka planı ve saat tercihleri");
+            Require(OverlayPreferences.Load(settings) is { TopOffset: -40, BottomOffset: 65 }
+                && new OverlayPreferences() is { TopOffset: 0, BottomOffset: 0 }, "Yatay konumlar bağımsız kaydedilir");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -593,6 +610,21 @@ internal static class SelfTest
                 "Büyük saatte yerel dakika güncellenir");
             CaptureTheme("kiyan-buyuk-saat.png");
             results.Add("Görünüm: Sentetik albüm arka planı, yüksek kontrast, kapak temizliği, etkin medya yanında saat, büyük ve noktalı saat geçti.");
+            window.SetPreferences(new(Edge: DockEdge.Bottom, Shape: TopShape.Notch, TopOffset: -25, BottomOffset: 35,
+                Clock: IdleClockStyle.Bold));
+            window.UpdateLayout();
+            Require(window.Width == 236 && window.Height == 46 && window.WideHeader.IsVisible &&
+                !window.NotchAccent.IsVisible && window.HeaderText.Text == "19:43", "Alt yerleşimde kapsül ve saat");
+            var offsetMenu = window.BuildOffsetMenu(new ContextMenu());
+            var offsetControls = (StackPanel)((MenuItem)offsetMenu.Items[0]).Header;
+            var offset = (Slider)offsetControls.Children[1];
+            Require(offsetMenu.IsEnabled && offset.Value == 35 && AutomationProperties.GetName(offset) == "Kiyan yatay konumu",
+                "Alt yerleşim yatay konum kaydırıcısı");
+            offset.Value = -75;
+            Require(window.HorizontalOffset == -75, "Yatay konum kaydırıcısı canlı günceller");
+            window.SetPreferences(new(Edge: DockEdge.Left));
+            Require(!window.BuildOffsetMenu(new ContextMenu()).IsEnabled, "Yan kenarda yatay ayar devre dışı");
+            results.Add("Alt kenar ve yatay konum: İki monitör geometrisi, alt çubuk için ayrılan alan, salt okunur appbar sorgusu, kaydırıcı ve bağımsız tercihler geçti.");
             results.Add("Fare hareketi: Yatay vuruşlar, hassasiyet, bekleme, çapraz ve yavaş hareket, kalıcı tercih ve odaksız gizle/göster geçti.");
             results.Add("Tema: Açık/koyu vurgu kontrastları, Windows renklerine salt okunur erişim, sistem görünümünü izleme, tercih yaz/oku ve iki PNG geçti.");
             results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");

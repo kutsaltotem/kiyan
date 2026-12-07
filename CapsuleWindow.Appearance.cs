@@ -37,10 +37,10 @@ public partial class CapsuleWindow
 
     private void UpdateHeaderText()
     {
-        bool topCompact = !expanded && preferences.Edge == DockEdge.Top;
+        bool horizontalCompact = !expanded && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
         bool showTimer = !expanded && countdownHeader is not null;
-        bool idle = topCompact && !showTimer && !hasMedia && preferences.Clock != IdleClockStyle.Off;
-        bool companion = topCompact && !showTimer && isPlaying && preferences.ClockWhilePlaying;
+        bool idle = horizontalCompact && !showTimer && !hasMedia && preferences.Clock != IdleClockStyle.Off;
+        bool companion = horizontalCompact && !showTimer && isPlaying && preferences.ClockWhilePlaying;
         string time = idle || companion ? wallClock().ToString("HH:mm", CultureInfo.InvariantCulture) : "";
         bool dots = idle && preferences.Clock == IdleClockStyle.Dots;
         HeaderText.Visibility = dots ? Visibility.Collapsed : Visibility.Visible;

@@ -453,9 +453,9 @@ public partial class CapsuleWindow : Window
             return;
         }
         if (!IsVisible && IsLoaded) Show();
-        Native.Place(handle, screen, ActualWidth > 0 ? ActualWidth : Width,
+        Native.Place(handle, AvailableWorkArea(screen), ActualWidth > 0 ? ActualWidth : Width,
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge,
-            DockLayout.For(preferences.Edge, preferences.Shape, expanded).Inset, test);
+            DockLayout.For(preferences.Edge, preferences.Shape, expanded).Inset, HorizontalOffset, test);
     }
 
     private void ResetHover()
@@ -490,8 +490,12 @@ public partial class CapsuleWindow : Window
         else mouseShake.Reset();
 
         if (hover)
+        {
+            double scale = Native.DpiScale(handle);
+            int inset = (int)Math.Round(DockLayout.For(preferences.Edge, preferences.Shape, false).Inset * scale);
             UpdateHover(now,
-                EdgeHover.InZone(screen.Bounds, screen.WorkingArea, point, preferences.Edge, Native.DpiScale(handle)), overPanel);
+                EdgeHover.InZone(screen.Bounds, AvailableWorkArea(screen), point, preferences.Edge, scale, HorizontalOffset, inset), overPanel);
+        }
     }
 
     private void UpdatePointerTimer()
@@ -548,8 +552,10 @@ public partial class CapsuleWindow : Window
         }
         var dock = new MenuItem { Header = "Konum" };
         dock.Items.Add(Choice("Üst", preferences.Edge == DockEdge.Top, () => SetPreferences(preferences with { Edge = DockEdge.Top })));
+        dock.Items.Add(Choice("Alt", preferences.Edge == DockEdge.Bottom, () => SetPreferences(preferences with { Edge = DockEdge.Bottom })));
         dock.Items.Add(Choice("Sol", preferences.Edge == DockEdge.Left, () => SetPreferences(preferences with { Edge = DockEdge.Left })));
         dock.Items.Add(Choice("Sağ", preferences.Edge == DockEdge.Right, () => SetPreferences(preferences with { Edge = DockEdge.Right })));
+        dock.Items.Add(BuildOffsetMenu(menu));
         menu.Items.Add(dock);
         menu.Items.Add(Choice("Kenarda bekleyince aç", preferences.EdgeTrigger,
             () => SetPreferences(preferences with { EdgeTrigger = !preferences.EdgeTrigger })));
@@ -685,6 +691,11 @@ public partial class CapsuleWindow : Window
             Animate(HeightProperty, layout.Height, 190);
         }
         PlaceAndCheck();
+        SavePreferences();
+    }
+
+    private void SavePreferences()
+    {
         if (test) return;
         try { preferences.Save(); }
         catch (IOException) { TrackDetail.Text = "Tercih bu oturum için geçerli"; }

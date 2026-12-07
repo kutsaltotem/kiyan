@@ -18,6 +18,17 @@ internal static class Native
         public int Left, Top, Right, Bottom;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AppBarData
+    {
+        public uint Size;
+        public IntPtr Window;
+        public uint CallbackMessage;
+        public uint Edge;
+        public Rect Bounds;
+        public IntPtr Parameter;
+    }
+
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
@@ -29,6 +40,7 @@ internal static class Native
     [DllImport("user32.dll")] private static extern int GetWindowLongW(IntPtr window, int index);
     [DllImport("user32.dll")] private static extern int SetWindowLongW(IntPtr window, int index, int value);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect bounds, int size);
+    [DllImport("shell32.dll")] private static extern IntPtr SHAppBarMessage(uint message, ref AppBarData data);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after,
         int x, int y, int cx, int cy, uint flags);
 
@@ -55,7 +67,8 @@ internal static class Native
         return true;
     }
 
-    internal static void Place(IntPtr window, Screen monitor, double width, double height, DockEdge edge, double inset, bool test)
+    internal static void Place(IntPtr window, Rectangle work, double width, double height, DockEdge edge, double inset,
+        int offset, bool test)
     {
         if (test)
         {
@@ -63,19 +76,36 @@ internal static class Native
             return;
         }
         double scale = DpiScale(window);
-        var work = monitor.WorkingArea;
         var (x, y) = Anchor(work.Left, work.Top, work.Right, work.Bottom,
-            (int)Math.Round(width * scale), (int)Math.Round(height * scale), (int)Math.Round(inset * scale), edge);
+            (int)Math.Round(width * scale), (int)Math.Round(height * scale), (int)Math.Round(inset * scale), edge, offset);
         SetWindowPos(window, Topmost, x, y, 0, 0, NoSize | NoActivate);
     }
 
     internal static (int X, int Y) Anchor(int left, int top, int right, int bottom,
-        int width, int height, int inset, DockEdge edge) => edge switch
+        int width, int height, int inset, DockEdge edge, int offset = 0)
+    {
+        if (edge == DockEdge.Left) return (left + inset, top + (bottom - top - height) / 2);
+        if (edge == DockEdge.Right) return (right - width - inset, top + (bottom - top - height) / 2);
+        int travel = Math.Max(0, right - left - width);
+        int margin = Math.Min(inset, travel / 2);
+        int x = left + margin + (travel - margin * 2) * (Math.Clamp(offset, -100, 100) + 100) / 200;
+        return (x, edge == DockEdge.Bottom ? Math.Max(top, bottom - height - inset) : top + inset);
+    }
+
+    internal static int BottomAutoHideHeight(Rectangle screen, int fallbackHeight)
+    {
+        const uint bottomEdge = 3, getAutoHideBarForMonitor = 11;
+        var bar = new AppBarData
         {
-            DockEdge.Left => (left + inset, top + (bottom - top - height) / 2),
-            DockEdge.Right => (right - width - inset, top + (bottom - top - height) / 2),
-            _ => (left + (right - left - width) / 2, top + inset)
+            Size = (uint)Marshal.SizeOf<AppBarData>(),
+            Edge = bottomEdge,
+            Bounds = new Rect { Left = screen.Left, Top = screen.Top, Right = screen.Right, Bottom = screen.Bottom }
         };
+        IntPtr window = SHAppBarMessage(getAutoHideBarForMonitor, ref bar);
+        if (window == IntPtr.Zero) return 0;
+        return GetWindowRect(window, out var bounds) && bounds.Bottom > bounds.Top
+            ? bounds.Bottom - bounds.Top : fallbackHeight;
+    }
 
     internal static bool HasFullscreen(IntPtr own, Screen monitor)
     {

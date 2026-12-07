@@ -12,9 +12,9 @@ internal readonly record struct DockLayout(double Width, double Height, double H
 
     internal static DockLayout For(DockEdge edge, TopShape shape, bool expanded)
     {
-        if (edge == DockEdge.Top)
+        if (edge is DockEdge.Top or DockEdge.Bottom)
         {
-            bool notch = shape == TopShape.Notch;
+            bool notch = edge == DockEdge.Top && shape == TopShape.Notch;
             return new(expanded ? 404 : TopWidth, expanded ? 255 : notch ? 42 : 46,
                 !expanded && notch ? 40 : 44, notch ? 0 : 8,
                 notch ? new CornerRadius(0, 0, 24, 24) : new CornerRadius(23), false, notch);
