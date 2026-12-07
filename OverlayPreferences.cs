@@ -6,12 +6,14 @@ namespace Kiyan;
 
 internal enum DockEdge { Top, Left, Right }
 internal enum ColorMode { Dark, Light, Windows }
+internal enum IdleClockStyle { Off, Bold, Dots }
 
 internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge.Top, ColorMode Colors = ColorMode.Dark,
     string?[]? ShortcutPaths = null, bool EdgeTrigger = false, bool CaptureClipboard = false,
     ShakeSensitivity Shake = ShakeSensitivity.Off, AccentChoice Accent = AccentChoice.Mint,
     TopShape Shape = TopShape.Capsule, bool VisibilityHotkey = false,
-    bool DoubleClickToExpand = false, EdgeResponse HoverResponse = EdgeResponse.Balanced)
+    bool DoubleClickToExpand = false, EdgeResponse HoverResponse = EdgeResponse.Balanced,
+    bool ArtworkAmbience = false, IdleClockStyle Clock = IdleClockStyle.Off, bool ClockWhilePlaying = false)
 {
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan");
     private static string SettingsFile => Path.Combine(Root, "overlay.json");
@@ -32,7 +34,8 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
                         Shake = Enum.IsDefined(value.Shake) ? value.Shake : ShakeSensitivity.Off,
                         Accent = Enum.IsDefined(value.Accent) ? value.Accent : AccentChoice.Mint,
                         Shape = Enum.IsDefined(value.Shape) ? value.Shape : TopShape.Capsule,
-                        HoverResponse = Enum.IsDefined(value.HoverResponse) ? value.HoverResponse : EdgeResponse.Balanced
+                        HoverResponse = Enum.IsDefined(value.HoverResponse) ? value.HoverResponse : EdgeResponse.Balanced,
+                        Clock = Enum.IsDefined(value.Clock) ? value.Clock : IdleClockStyle.Off
                     };
             }
             var old = Path.Combine(Root, "monitor.txt");

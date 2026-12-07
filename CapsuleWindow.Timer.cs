@@ -8,7 +8,6 @@ namespace Kiyan;
 
 public partial class CapsuleWindow
 {
-    private string mediaHeader = "Kiyan · Medya";
     private string? countdownHeader;
     private int displayedLaps;
 
@@ -65,8 +64,6 @@ public partial class CapsuleWindow
         LapScroll.Visibility = displayedLaps == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (displayedLaps > 0) LapScroll.ScrollToEnd();
     }
-
-    private void UpdateHeaderText() => HeaderText.Text = !expanded && countdownHeader is { } time ? time : mediaHeader;
 
     private static string FormatStopwatch(TimeSpan time) => time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss\.fff" : @"mm\:ss\.fff");
 }

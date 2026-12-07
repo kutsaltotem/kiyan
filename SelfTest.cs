@@ -152,8 +152,9 @@ internal static class SelfTest
             string? selection = null;
             string? launched = null;
             bool motion = true;
+            var clockTime = new DateTimeOffset(2026, 12, 7, 19, 42, 0, TimeSpan.FromHours(3));
             window = new CapsuleWindow(demoMedia, test: true, new TimerState(() => elapsed), demoAudio,
-                _ => selection, path => launched = path, demoClipboard, demoShelf, () => motion, demoPeak);
+                _ => selection, path => launched = path, demoClipboard, demoShelf, () => motion, demoPeak, () => clockTime);
             window.Show();
             await window.RefreshAsync();
             await Task.Delay(80);
@@ -350,7 +351,8 @@ internal static class SelfTest
             var settings = Path.Combine(fixtures, "kısayol-tercihleri.json");
             new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High,
                 Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch, VisibilityHotkey: true,
-                DoubleClickToExpand: true, HoverResponse: EdgeResponse.Deliberate).Save(settings);
+                DoubleClickToExpand: true, HoverResponse: EdgeResponse.Deliberate,
+                ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true).Save(settings);
             Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
                 && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
             Require(OverlayPreferences.Load(settings).Shake == ShakeSensitivity.High
@@ -364,6 +366,9 @@ internal static class SelfTest
             Require(OverlayPreferences.Load(settings) is { DoubleClickToExpand: true, HoverResponse: EdgeResponse.Deliberate }
                 && new OverlayPreferences() is { DoubleClickToExpand: false, HoverResponse: EdgeResponse.Balanced },
                 "Çift tıklama ve kenar sürelerinin kalıcı tercihleri");
+            Require(OverlayPreferences.Load(settings) is { ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true }
+                && new OverlayPreferences() is { ArtworkAmbience: false, Clock: IdleClockStyle.Off, ClockWhilePlaying: false },
+                "Kapak arka planı ve saat tercihleri");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -550,6 +555,44 @@ internal static class SelfTest
             Click(window.Header);
             Require(!window.Panel.IsVisible, "Geniş panel tek tıklamayla kapanır");
             results.Add("Panel tetikleme: Çift tıklama kuralı, erişilebilir tek komut ve kenarda hızlı/dengeli/yavaş bekleme doğrulandı.");
+            window.SetPreferences(new(ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true));
+            window.ApplyPalette(ColorMode.Dark, highContrast: false);
+            await window.RefreshAsync();
+            window.UpdateLayout();
+            Require(window.CompanionClock.IsVisible && window.CompanionClock.Text == "19:42" &&
+                window.CompanionClock.ActualWidth > 20 && window.HeaderText.Text == "Kıyı Işıkları", "Aktif medya başlığının yanında saat");
+            CaptureTheme("kiyan-medya-saati.png");
+            var image = new DrawingGroup();
+            image.Children.Add(new GeometryDrawing(Brushes.DarkSlateBlue, null, new RectangleGeometry(new Rect(0, 0, 128, 128))));
+            image.Children.Add(new GeometryDrawing(Brushes.Orchid, null, new EllipseGeometry(new Point(82, 66), 56, 50)));
+            image.Children.Add(new GeometryDrawing(Brushes.LightSalmon, null, new EllipseGeometry(new Point(40, 50), 23, 23)));
+            demoMedia.DemoArtwork = new DrawingImage(image);
+            Click(window.Header);
+            await window.RefreshAsync();
+            window.UpdateLayout();
+            Require(window.ArtWash.IsVisible && window.ArtWash.Opacity < .2 && window.Cover.IsVisible &&
+                (window.ArtWash.Background as ImageBrush)?.ImageSource == demoMedia.DemoArtwork,
+                "Kapak arka planı görünür");
+            CaptureTheme("kiyan-album-arka-plani.png");
+            window.ApplyPalette(ColorMode.Dark, highContrast: true);
+            Require(!window.ArtWash.IsVisible && window.Cover.IsVisible, "Yüksek kontrastta arka plan kapanır");
+            window.ApplyPalette(ColorMode.Dark, highContrast: false);
+            demoMedia.HasSession = false;
+            await window.RefreshAsync();
+            Require(!window.ArtWash.IsVisible && !window.Cover.IsVisible, "Oturum bittiğinde kapak temizlenir");
+            Click(window.Header);
+            window.UpdateLayout();
+            Require(window.HeaderClock.IsVisible && window.HeaderClock.Text == "19:42" &&
+                !window.HeaderText.IsVisible && !window.CompanionClock.IsVisible
+                && AutomationProperties.GetHelpText(window.Header) == "Saat 19:42", "Erişilebilir noktalı boşta saat");
+            CaptureTheme("kiyan-noktali-saat.png");
+            clockTime = clockTime.AddMinutes(1);
+            window.SetPreferences(new(Clock: IdleClockStyle.Bold));
+            window.UpdateLayout();
+            Require(window.HeaderText.IsVisible && window.HeaderText.Text == "19:43" && !window.HeaderClock.IsVisible,
+                "Büyük saatte yerel dakika güncellenir");
+            CaptureTheme("kiyan-buyuk-saat.png");
+            results.Add("Görünüm: Sentetik albüm arka planı, yüksek kontrast, kapak temizliği, etkin medya yanında saat, büyük ve noktalı saat geçti.");
             results.Add("Fare hareketi: Yatay vuruşlar, hassasiyet, bekleme, çapraz ve yavaş hareket, kalıcı tercih ve odaksız gizle/göster geçti.");
             results.Add("Tema: Açık/koyu vurgu kontrastları, Windows renklerine salt okunur erişim, sistem görünümünü izleme, tercih yaz/oku ve iki PNG geçti.");
             results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");

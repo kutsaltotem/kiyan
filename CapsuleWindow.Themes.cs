@@ -13,6 +13,7 @@ public partial class CapsuleWindow
     internal void ApplyPalette(ColorMode mode, bool? highContrast = null, AccentChoice? accent = null)
     {
         bool contrast = highContrast ?? SystemParameters.HighContrast;
+        highContrastAppearance = contrast;
         AccentChoice selection = accent ?? preferences.Accent;
         Color? background = null, accentColor = null;
         if (!contrast && (mode == ColorMode.Windows || selection == AccentChoice.Windows))
@@ -40,6 +41,7 @@ public partial class CapsuleWindow
         SetBrush("AccentInk", palette.AccentInk);
         SetBrush("ButtonOutline", contrast ? SystemColors.WindowTextColor : Colors.Transparent);
         Foreground = (Brush)Resources["Ink"];
+        UpdateArtworkWash();
     }
 
     private void SetBrush(string key, Color color)

@@ -17,6 +17,7 @@ namespace Kiyan;
 public partial class CapsuleWindow : Window
 {
     private readonly IMedia media;
+    private readonly Func<DateTimeOffset> wallClock;
     private readonly IAudioOutput audio;
     private readonly IAudioPeak audioPeak;
     private readonly DispatcherTimer peakTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(90) };
@@ -48,9 +49,10 @@ public partial class CapsuleWindow : Window
     internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null, IAudioOutput? audio = null,
         Func<ShortcutKind, string?>? pickShortcut = null, Action<string>? startShortcut = null,
         IClipboard? clipboard = null, ClipboardShelf? shelf = null, Func<bool>? animationsEnabled = null,
-        IAudioPeak? audioPeak = null)
+        IAudioPeak? audioPeak = null, Func<DateTimeOffset>? wallClock = null)
     {
         this.media = media;
+        this.wallClock = wallClock ?? (() => DateTimeOffset.Now);
         visibilityHotkey = new(CanUseVisibilityHotkey, ToggleOverlayVisibility);
         this.animationsEnabled = animationsEnabled ?? (() => SystemParameters.ClientAreaAnimation);
         bool simulated = test || media is DemoMedia;
@@ -122,12 +124,9 @@ public partial class CapsuleWindow : Window
         try
         {
             Track track = await media.ReadAsync();
-            mediaHeader = track.CanToggle || track.Playing ? track.Title : "Kiyan · Medya";
-            UpdateHeaderText();
+            UpdateMediaAppearance(track);
             TrackTitle.Text = track.Title;
             TrackDetail.Text = track.Detail;
-            Cover.Fill = track.Artwork is null ? null : new ImageBrush(track.Artwork) { Stretch = Stretch.UniformToFill };
-            Cover.Visibility = track.Artwork is null ? Visibility.Collapsed : Visibility.Visible;
             Previous.IsEnabled = track.CanPrevious;
             Play.IsEnabled = track.CanToggle;
             Next.IsEnabled = track.CanNext;
@@ -145,11 +144,9 @@ public partial class CapsuleWindow : Window
         }
         catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            mediaHeader = "Kiyan · Medya";
-            UpdateHeaderText();
+            UpdateMediaAppearance(null);
             TrackTitle.Text = "Oturum bekleniyor";
             TrackDetail.Text = "Windows medya oturumu tekrar denenecek";
-            Cover.Visibility = Visibility.Collapsed;
             Previous.IsEnabled = Play.IsEnabled = Next.IsEnabled = Stop.IsEnabled =
                 Timeline.IsEnabled = Source.IsEnabled = OpenPlayer.IsEnabled = false;
         }
@@ -605,6 +602,18 @@ public partial class CapsuleWindow : Window
         shape.Items.Add(Choice("Çentik", preferences.Shape == TopShape.Notch,
             () => SetPreferences(preferences with { Shape = TopShape.Notch })));
         appearance.Items.Add(shape);
+        appearance.Items.Add(Choice("Albüm kapağını arka plana yansıt", preferences.ArtworkAmbience,
+            () => SetPreferences(preferences with { ArtworkAmbience = !preferences.ArtworkAmbience })));
+        var clocks = new MenuItem { Header = "Kapsülde saat" };
+        clocks.Items.Add(Choice("Boşta saati kapat", preferences.Clock == IdleClockStyle.Off,
+            () => SetPreferences(preferences with { Clock = IdleClockStyle.Off })));
+        clocks.Items.Add(Choice("Büyük saat", preferences.Clock == IdleClockStyle.Bold,
+            () => SetPreferences(preferences with { Clock = IdleClockStyle.Bold })));
+        clocks.Items.Add(Choice("Noktalı saat", preferences.Clock == IdleClockStyle.Dots,
+            () => SetPreferences(preferences with { Clock = IdleClockStyle.Dots })));
+        clocks.Items.Add(Choice("Medya oynarken saati göster", preferences.ClockWhilePlaying,
+            () => SetPreferences(preferences with { ClockWhilePlaying = !preferences.ClockWhilePlaying })));
+        appearance.Items.Add(clocks);
         menu.Items.Add(appearance);
         var keyboard = new MenuItem
         {
@@ -645,6 +654,7 @@ public partial class CapsuleWindow : Window
         NotchAccent.Visibility = layout.HasNotch ? Visibility.Visible : Visibility.Collapsed;
         Shell.CornerRadius = layout.Corners;
         HeaderRow.Height = new GridLength(layout.HeaderHeight);
+        UpdateHeaderText();
         return layout;
     }
 

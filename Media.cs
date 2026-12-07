@@ -148,10 +148,13 @@ internal sealed class DemoMedia : IMedia
     private bool alternate;
     private double position = 42;
     internal string? LastOpenedSource { get; private set; }
+    internal bool HasSession { get; set; } = true;
+    internal ImageSource? DemoArtwork { get; set; }
 
-    public Task<Track> ReadAsync() => Task.FromResult(new Track(alternate ? "Akşam Sinyali" : Titles[index],
-        "Sentetik demo · Kiyan", playing, true, true, true, Position: position, Duration: 185, CanSeek: true, Sources: 2,
-        CanStop: true, CanOpenSource: true));
+    public Task<Track> ReadAsync() => Task.FromResult(HasSession
+        ? new Track(alternate ? "Akşam Sinyali" : Titles[index], "Sentetik demo · Kiyan", playing, true, true, true,
+            Artwork: DemoArtwork, Position: position, Duration: 185, CanSeek: true, Sources: 2, CanStop: true, CanOpenSource: true)
+        : new Track("Etkin medya yok", "Sentetik demo · Kiyan"));
 
     public bool OpenSource()
     {
