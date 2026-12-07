@@ -71,9 +71,10 @@ public partial class CapsuleWindow : Window
             for (int i = 0; i < Math.Min(saved.Length, shortcutPaths.Length); i++)
                 if (saved[i] is { } path && Shortcuts.IsAllowed(path)) shortcutPaths[i] = path;
         ApplyPalette(preferences.Colors);
-        ApplyHeader();
+        var layout = ApplyLayout();
         AutomationProperties.SetItemStatus(Header, "Daraltıldı");
-        Width = CompactWidth;
+        Width = layout.Width;
+        Height = layout.Height;
         SourceInitialized += (_, _) =>
         {
             handle = new WindowInteropHelper(this).Handle;
@@ -431,10 +432,10 @@ public partial class CapsuleWindow : Window
         UpdatePeakMeter();
         audioTimer.IsEnabled = open && AudioPane.Visibility == Visibility.Visible;
         if (audioTimer.IsEnabled) RefreshAudio();
-        ApplyHeader();
+        var layout = ApplyLayout();
         AutomationProperties.SetItemStatus(Header, open ? "Genişletildi" : "Daraltıldı");
-        Animate(WidthProperty, open ? 404 : CompactWidth, 230);
-        Animate(HeightProperty, open ? 255 : 46, 230, () =>
+        Animate(WidthProperty, layout.Width, 230);
+        Animate(HeightProperty, layout.Height, 230, () =>
         {
             if (!expanded) Panel.Visibility = Visibility.Collapsed;
         });
@@ -479,7 +480,8 @@ public partial class CapsuleWindow : Window
         }
         if (!IsVisible && IsLoaded) Show();
         Native.Place(handle, screen, ActualWidth > 0 ? ActualWidth : Width,
-            ActualHeight > 0 ? ActualHeight : Height, preferences.Edge, test);
+            ActualHeight > 0 ? ActualHeight : Height, preferences.Edge,
+            DockLayout.For(preferences.Edge, preferences.Shape, expanded).Inset, test);
     }
 
     private void ResetHover()
@@ -588,6 +590,12 @@ public partial class CapsuleWindow : Window
         accents.Items.Add(AccentMenuItem("Gül", AccentChoice.Rose));
         accents.Items.Add(AccentMenuItem("Windows vurgu rengini izle", AccentChoice.Windows));
         appearance.Items.Add(accents);
+        var shape = new MenuItem { Header = "Üst kenar biçimi" };
+        shape.Items.Add(Choice("Kapsül", preferences.Shape == TopShape.Capsule,
+            () => SetPreferences(preferences with { Shape = TopShape.Capsule })));
+        shape.Items.Add(Choice("Çentik", preferences.Shape == TopShape.Notch,
+            () => SetPreferences(preferences with { Shape = TopShape.Notch })));
+        appearance.Items.Add(shape);
         menu.Items.Add(appearance);
         var keyboard = new MenuItem
         {
@@ -618,12 +626,15 @@ public partial class CapsuleWindow : Window
             Choice(label, preferences.Accent == accent, () => SetPreferences(preferences with { Accent = accent }));
     }
 
-    private double CompactWidth => preferences.Edge == DockEdge.Top ? 236 : 52;
-
-    private void ApplyHeader()
+    private DockLayout ApplyLayout()
     {
-        var visibility = expanded || preferences.Edge == DockEdge.Top ? Visibility.Visible : Visibility.Collapsed;
-        HeaderText.Visibility = HeaderChevron.Visibility = visibility;
+        var layout = DockLayout.For(preferences.Edge, preferences.Shape, expanded);
+        WideHeader.Visibility = layout.HasGrip ? Visibility.Collapsed : Visibility.Visible;
+        SideGrip.Visibility = layout.HasGrip ? Visibility.Visible : Visibility.Collapsed;
+        NotchAccent.Visibility = layout.HasNotch ? Visibility.Visible : Visibility.Collapsed;
+        Shell.CornerRadius = layout.Corners;
+        HeaderRow.Height = new GridLength(layout.HeaderHeight);
+        return layout;
     }
 
     private static MenuItem Choice(string title, bool selected, Action choose)
@@ -633,7 +644,7 @@ public partial class CapsuleWindow : Window
         return item;
     }
 
-    private void SetPreferences(OverlayPreferences value)
+    internal void SetPreferences(OverlayPreferences value)
     {
         bool edgeChanged = preferences.EdgeTrigger != value.EdgeTrigger ||
             preferences.Edge != value.Edge || preferences.Monitor != value.Monitor;
@@ -645,8 +656,12 @@ public partial class CapsuleWindow : Window
         if (shakeChanged) mouseShake.Reset();
         if (edgeChanged || shakeChanged) UpdatePointerTimer();
         ApplyPalette(preferences.Colors);
-        ApplyHeader();
-        if (!expanded) Animate(WidthProperty, CompactWidth, 190);
+        var layout = ApplyLayout();
+        if (!expanded)
+        {
+            Animate(WidthProperty, layout.Width, 190);
+            Animate(HeightProperty, layout.Height, 190);
+        }
         PlaceAndCheck();
         if (test) return;
         try { preferences.Save(); }

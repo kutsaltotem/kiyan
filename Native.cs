@@ -55,7 +55,7 @@ internal static class Native
         return true;
     }
 
-    internal static void Place(IntPtr window, Screen monitor, double width, double height, DockEdge edge, bool test)
+    internal static void Place(IntPtr window, Screen monitor, double width, double height, DockEdge edge, double inset, bool test)
     {
         if (test)
         {
@@ -65,7 +65,7 @@ internal static class Native
         double scale = DpiScale(window);
         var work = monitor.WorkingArea;
         var (x, y) = Anchor(work.Left, work.Top, work.Right, work.Bottom,
-            (int)Math.Round(width * scale), (int)Math.Round(height * scale), (int)Math.Round(8 * scale), edge);
+            (int)Math.Round(width * scale), (int)Math.Round(height * scale), (int)Math.Round(inset * scale), edge);
         SetWindowPos(window, Topmost, x, y, 0, 0, NoSize | NoActivate);
     }
 

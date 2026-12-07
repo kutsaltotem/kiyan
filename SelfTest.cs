@@ -54,6 +54,11 @@ internal static class SelfTest
             Require(!Native.Covers(left, 0, right, bottom, left, 0, right, 1032), "Çalışma alanı tam ekran sayılmaz");
             Require(Native.Anchor(2560, 0, 4480, 1032, 404, 255, 8, DockEdge.Right) == (4068, 388), "Sağ ekran sabitleme");
             Require(Native.Anchor(2560, 0, 4480, 1032, 52, 46, 8, DockEdge.Left) == (2568, 493), "Sol ekran sabitleme");
+            Require(Native.Anchor(0, 36, 2560, 1440, 236, 42, 0, DockEdge.Top) == (1162, 36),
+                "Çentik ayrılmış çalışma alanına taşmaz");
+            Require(Native.Anchor(-1920, -104, 0, 928, 44, 96, 8, DockEdge.Left) == (-1912, 364)
+                && Native.Anchor(-1920, -104, 0, 928, 44, 96, 8, DockEdge.Right) == (-52, 364),
+                "Dikey tutamak iki yanda ortalanır");
             var bounds = new System.Drawing.Rectangle(-1920, -100, 1920, 1080);
             var work = new System.Drawing.Rectangle(-1920, -100, 1920, 1032);
             Require(EdgeHover.InZone(bounds, work, new(-960, -95), DockEdge.Top, 1.5), "150% DPI üst kenar");
@@ -271,13 +276,15 @@ internal static class SelfTest
             Require(launched == sampleApp, "Uygulama başlatma yolu ve seçim iptali");
             var settings = Path.Combine(fixtures, "kısayol-tercihleri.json");
             new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High,
-                Accent: AccentChoice.Amber, Colors: ColorMode.Windows).Save(settings);
+                Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch).Save(settings);
             Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
                 && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
             Require(OverlayPreferences.Load(settings).Shake == ShakeSensitivity.High
                 && new OverlayPreferences().Shake == ShakeSensitivity.Off, "Sallama tercihi kaydedildi ve varsayılan kapalı");
             Require(OverlayPreferences.Load(settings) is { Accent: AccentChoice.Amber, Colors: ColorMode.Windows }
                 && new OverlayPreferences() is { Accent: AccentChoice.Mint, Colors: ColorMode.Dark }, "Tema tercihleri ve varsayılanlar");
+            Require(OverlayPreferences.Load(settings).Shape == TopShape.Notch
+                && new OverlayPreferences().Shape == TopShape.Capsule, "Üst kenar biçimi tercihi ve varsayılan");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -392,6 +399,33 @@ internal static class SelfTest
             Require(!window.IsVisible, "Sallamayla gizlenir");
             window.ToggleShakeVisibility();
             Require(window.IsVisible && Native.IsPassive(handle) && Native.Foreground != handle, "Sallamayla odaksız geri gelir");
+            window.SetPreferences(new(Shape: TopShape.Notch));
+            window.UpdateLayout();
+            Require(window.Width == 236 && window.Height == 42 && window.NotchAccent.IsVisible &&
+                window.Shell.CornerRadius.TopLeft == 0 && window.Shell.CornerRadius.BottomLeft == 24,
+                "Üst çentik görünümü ve ölçüleri");
+            Click(window.Header);
+            window.UpdateLayout();
+            Require(window.Width == 404 && window.Height == 255 && window.Panel.IsVisible && window.NotchAccent.IsVisible,
+                "Çentik genişleyince panel açık");
+            CaptureTheme("kiyan-ust-centik.png");
+            Click(window.Header);
+            window.SetPreferences(new(Edge: DockEdge.Left, Shape: TopShape.Notch));
+            window.UpdateLayout();
+            Require(window.Width == 44 && window.Height == 96 && window.SideGrip.IsVisible && !window.WideHeader.IsVisible &&
+                !window.NotchAccent.IsVisible && window.Shell.CornerRadius.TopLeft < window.Shell.CornerRadius.TopRight,
+                "Solda dikey tutamak");
+            CaptureTheme("kiyan-sol-tutamak.png");
+            Click(window.Header);
+            Require(window.Width == 404 && window.Height == 255 && window.WideHeader.IsVisible && window.Panel.IsVisible,
+                "Dikey tutamak paneli açar");
+            Click(window.Header);
+            window.SetPreferences(new(Edge: DockEdge.Right));
+            window.UpdateLayout();
+            Require(window.Width == 44 && window.Height == 96 && window.SideGrip.IsVisible &&
+                window.Shell.CornerRadius.TopRight < window.Shell.CornerRadius.TopLeft, "Sağda dikey tutamak");
+            CaptureTheme("kiyan-sag-tutamak.png");
+            results.Add("Yerleşim: Üst çentik, iki yanda dikey tutamak, çalışma alanı, aç/kapat, tercih yaz/oku ve üç PNG geçti.");
             results.Add("Fare hareketi: Yatay vuruşlar, hassasiyet, bekleme, çapraz ve yavaş hareket, kalıcı tercih ve odaksız gizle/göster geçti.");
             results.Add("Tema: Açık/koyu vurgu kontrastları, Windows renklerine salt okunur erişim, sistem görünümünü izleme, tercih yaz/oku ve iki PNG geçti.");
             results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");

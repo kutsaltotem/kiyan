@@ -48,7 +48,7 @@ internal sealed class EdgeHover
     {
         if (!screen.Contains(point)) return false;
         int depth = (int)Math.Ceiling(4 * scale);
-        int halfSpan = (int)Math.Ceiling((edge == DockEdge.Top ? 118 : 32) * scale);
+        int halfSpan = (int)Math.Ceiling((edge == DockEdge.Top ? DockLayout.TopWidth : DockLayout.SideHeight) / 2 * scale);
         return edge switch
         {
             DockEdge.Left => work.Left == screen.Left && point.X < screen.Left + depth &&
