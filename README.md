@@ -13,6 +13,7 @@ Windows 11 için bağımsız, taşınabilir medya kapsülü.
 - **Ses** sekmesinde varsayılan Windows çıkışının sesini ayarla veya sessize al. **Ses** düğmesi ya da ses çubuğu üzerindeyken tekerlek iki puanlık adımlarla çalışır.
 - **Kısayollar** sekmesine üç yerel uygulama (`.exe` veya `.lnk`) ya da klasör ekleyebilirsin. Hedefi açmak için adına tıkla. **Düzenle** menüsünden hedefi değiştirebilir veya kaldırabilirsin.
 - Üç nokta menüsünden **Kenarda bekleyince aç** seçeneğini etkinleştirebilirsin. İmleci seçili ekranın üst, sol veya sağ kenarının ortasında kısa süre beklet. Panelden ayrılınca kapanır.
+- **Fareyi sallayarak göster veya gizle** menüsünde hassasiyet seçebilirsin. Aynı ekranda fareyi hızlıca yatay olarak ileri geri hareket ettir. Özellik başlangıçta kapalıdır ve ön planda tam ekran pencere varken çalışmaz.
 - Sekme satırında fare tekerleğiyle sekmeler arasında geçebilirsin. **Ses** düğmesi ve kaydırıcısı üzerindeki tekerlek sistem sesini ayarlar.
 - **Pano** sekmesinde **Panodan ekle** ile metin, bağlantı, kod, renk ve görsel kaydedebilirsin. Bir kaydı kopyalayabilir, sürükleyebilir veya silebilirsin. **Rafı temizle** tüm Kiyan pano kayıtlarını kaldırır.
 - Otomatik pano kaydı başlangıçta kapalıdır. Üç nokta menüsünden açarsan Kiyan açık olduğu sürece yeni kopyaları toplar. En fazla 20 kayıt yerelde Windows kullanıcı hesabına bağlı olarak şifrelenir. Görseller en fazla 1024 piksele küçültülür. Windows pano geçmişinden hariç tutulmuş içerik atlanır.

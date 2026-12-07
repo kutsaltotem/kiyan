@@ -29,14 +29,17 @@ public partial class CapsuleWindow : Window
     private readonly DispatcherTimer timerRefresh = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly bool test;
     private readonly DispatcherTimer placementTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
-    private readonly DispatcherTimer edgeTimer = new() { Interval = TimeSpan.FromMilliseconds(75) };
+    private readonly DispatcherTimer pointerTimer = new(DispatcherPriority.Background);
     private readonly EdgeHover edgeHover = new();
+    private readonly MouseShake mouseShake = new();
     private readonly (Button Tab, FrameworkElement Pane)[] workspace;
     private readonly DispatcherTimer mediaTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private OverlayPreferences preferences = new();
     private IntPtr handle;
     private bool expanded;
     private bool pinned;
+    private bool hiddenByShake;
+    private string? shakeDisplay;
     private bool reading;
     private bool sending;
 
@@ -79,7 +82,7 @@ public partial class CapsuleWindow : Window
         };
         Loaded += async (_, _) =>
         {
-            if (!test) { placementTimer.Start(); mediaTimer.Start(); edgeTimer.IsEnabled = preferences.EdgeTrigger; }
+            if (!test) { placementTimer.Start(); mediaTimer.Start(); UpdatePointerTimer(); }
             UpdateCapture();
             await RefreshAsync();
         };
@@ -90,7 +93,7 @@ public partial class CapsuleWindow : Window
         Closed += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= AccessibilitySettingsChanged;
-            placementTimer.Stop(); edgeTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); clipTimer.Stop();
+            placementTimer.Stop(); pointerTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); clipTimer.Stop();
             peakTimer.Stop();
             this.audioPeak.Dispose();
         };
@@ -98,7 +101,7 @@ public partial class CapsuleWindow : Window
         peakTimer.Tick += (_, _) => RefreshPeak();
         timerRefresh.Tick += (_, _) => RefreshTimer();
         placementTimer.Tick += (_, _) => PlaceAndCheck();
-        edgeTimer.Tick += (_, _) => CheckPointer();
+        pointerTimer.Tick += (_, _) => CheckPointer();
         clipTimer.Tick += (_, _) => PollClipboard();
         mediaTimer.Tick += async (_, _) => await RefreshAsync();
     }
@@ -464,7 +467,7 @@ public partial class CapsuleWindow : Window
 
     private void PlaceAndCheck()
     {
-        if (handle == IntPtr.Zero) return;
+        if (handle == IntPtr.Zero || hiddenByShake) return;
         var screen = Display();
         if (!test && Native.HasFullscreen(handle, screen))
         {
@@ -473,7 +476,7 @@ public partial class CapsuleWindow : Window
             if (IsVisible) Hide();
             return;
         }
-        if (!test && !IsVisible && IsLoaded) Show();
+        if (!IsVisible && IsLoaded) Show();
         Native.Place(handle, screen, ActualWidth > 0 ? ActualWidth : Width,
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge, test);
     }
@@ -487,12 +490,46 @@ public partial class CapsuleWindow : Window
 
     private void CheckPointer()
     {
-        if (!IsVisible || handle == IntPtr.Zero) return;
+        if (handle == IntPtr.Zero) return;
+        bool shake = preferences.Shake != ShakeSensitivity.Off && !keyboardMode;
+        bool hover = preferences.EdgeTrigger && IsVisible;
+        if (!shake && !hover) { mouseShake.Reset(); return; }
         var screen = Display();
-        if (Native.HasFullscreen(handle, screen)) { ResetHover(); return; }
-        if (!Native.ReadPointer(handle, out var point, out bool overPanel)) { ResetHover(); return; }
-        UpdateHover(Environment.TickCount64,
-            EdgeHover.InZone(screen.Bounds, screen.WorkingArea, point, preferences.Edge, Native.DpiScale(handle)), overPanel);
+        if (Native.HasFullscreen(handle, screen) || !Native.ReadPointer(handle, out var point, out bool overPanel))
+        {
+            ResetHover();
+            mouseShake.Reset();
+            return;
+        }
+        long now = Environment.TickCount64;
+        if (shake && !Screen.AllScreens.Any(other => other.DeviceName != screen.DeviceName && Native.HasFullscreen(handle, other))
+            && System.Windows.Forms.Control.MouseButtons == System.Windows.Forms.MouseButtons.None)
+        {
+            string display = Screen.FromPoint(point).DeviceName;
+            if (display != shakeDisplay) mouseShake.Reset();
+            shakeDisplay = display;
+            if (mouseShake.Sample(point, now, preferences.Shake)) { ToggleShakeVisibility(); return; }
+        }
+        else mouseShake.Reset();
+
+        if (hover)
+            UpdateHover(now,
+                EdgeHover.InZone(screen.Bounds, screen.WorkingArea, point, preferences.Edge, Native.DpiScale(handle)), overPanel);
+    }
+
+    private void UpdatePointerTimer()
+    {
+        bool shake = preferences.Shake != ShakeSensitivity.Off;
+        pointerTimer.Interval = TimeSpan.FromMilliseconds(shake ? 50 : 75);
+        pointerTimer.IsEnabled = !test && (shake || preferences.EdgeTrigger);
+    }
+
+    internal void ToggleShakeVisibility()
+    {
+        hiddenByShake = !hiddenByShake;
+        ResetHover();
+        if (hiddenByShake) Hide();
+        else PlaceAndCheck();
     }
 
     internal void UpdateHover(long now, bool atEdge, bool overPanel)
@@ -528,6 +565,12 @@ public partial class CapsuleWindow : Window
         menu.Items.Add(dock);
         menu.Items.Add(Choice("Kenarda bekleyince aç", preferences.EdgeTrigger,
             () => SetPreferences(preferences with { EdgeTrigger = !preferences.EdgeTrigger })));
+        var shake = new MenuItem { Header = "Fareyi sallayarak göster veya gizle" };
+        shake.Items.Add(ShakeChoice("Kapalı", ShakeSensitivity.Off));
+        shake.Items.Add(ShakeChoice("Düşük hassasiyet", ShakeSensitivity.Low));
+        shake.Items.Add(ShakeChoice("Orta hassasiyet", ShakeSensitivity.Normal));
+        shake.Items.Add(ShakeChoice("Yüksek hassasiyet", ShakeSensitivity.High));
+        menu.Items.Add(shake);
         if (clipboard is WindowsClipboard)
             menu.Items.Add(Choice("Panoyu otomatik kaydet", preferences.CaptureClipboard,
                 () => SetPreferences(preferences with { CaptureClipboard = !preferences.CaptureClipboard })));
@@ -556,6 +599,9 @@ public partial class CapsuleWindow : Window
         quit.Click += (_, _) => Close();
         menu.Items.Add(quit);
         menu.IsOpen = true;
+
+        MenuItem ShakeChoice(string label, ShakeSensitivity sensitivity) =>
+            Choice(label, preferences.Shake == sensitivity, () => SetPreferences(preferences with { Shake = sensitivity }));
     }
 
     private double CompactWidth => preferences.Edge == DockEdge.Top ? 236 : 52;
@@ -578,13 +624,12 @@ public partial class CapsuleWindow : Window
         bool edgeChanged = preferences.EdgeTrigger != value.EdgeTrigger ||
             preferences.Edge != value.Edge || preferences.Monitor != value.Monitor;
         bool captureChanged = preferences.CaptureClipboard != value.CaptureClipboard;
+        bool shakeChanged = preferences.Shake != value.Shake;
         preferences = value;
         if (captureChanged) UpdateCapture();
-        if (edgeChanged)
-        {
-            ResetHover();
-            edgeTimer.IsEnabled = !test && value.EdgeTrigger;
-        }
+        if (edgeChanged) ResetHover();
+        if (shakeChanged) mouseShake.Reset();
+        if (edgeChanged || shakeChanged) UpdatePointerTimer();
         ApplyPalette(preferences.Colors);
         ApplyHeader();
         if (!expanded) Animate(WidthProperty, CompactWidth, 190);

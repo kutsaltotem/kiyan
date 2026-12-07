@@ -42,6 +42,19 @@ internal static class SelfTest
             Require(!EdgeHover.InZone(bounds, work, new(0, 416), DockEdge.Right, 1), "Komşu ekran tetiklemez");
             Require(!EdgeHover.InZone(bounds, new(-1880, -100, 1880, 1032), new(-1920, 416), DockEdge.Left, 1),
                 "Görev çubuğuna ayrılmış kenar tetiklemez");
+            var shake = new MouseShake();
+            Require(!shake.Sample(new(0, 0), 0, ShakeSensitivity.Normal)
+                && !shake.Sample(new(80, 1), 70, ShakeSensitivity.Normal)
+                && !shake.Sample(new(0, 0), 140, ShakeSensitivity.Normal)
+                && !shake.Sample(new(81, 2), 210, ShakeSensitivity.Normal)
+                && shake.Sample(new(0, 0), 280, ShakeSensitivity.Normal), "Dört yatay vuruşta sallama");
+            Require(!shake.Sample(new(80, 0), 310, ShakeSensitivity.Normal), "Sallama bekleme süresi");
+            Require(!Gesture(ShakeSensitivity.Off, 150, 0, 70), "Sallama varsayılan kapalı");
+            Require(!Gesture(ShakeSensitivity.Normal, 38, 0, 70), "Küçük hareket tetiklemez");
+            Require(!Gesture(ShakeSensitivity.Normal, 80, 60, 70), "Çapraz hareket tetiklemez");
+            Require(!Gesture(ShakeSensitivity.Normal, 80, 0, 320), "Yavaş hareket tetiklemez");
+            Require(!Gesture(ShakeSensitivity.Low, 80, 0, 70)
+                && Gesture(ShakeSensitivity.High, 60, 0, 70), "Sallama hassasiyet profilleri");
             foreach (var screen in Screen.AllScreens)
                 results.Add($"Ekran: {screen.DeviceName} {screen.Bounds.Width}x{screen.Bounds.Height}, ana={screen.Primary}");
 
@@ -227,9 +240,11 @@ internal static class SelfTest
             Click(ShortcutButton(1));
             Require(launched == sampleApp, "Uygulama başlatma yolu ve seçim iptali");
             var settings = Path.Combine(fixtures, "kısayol-tercihleri.json");
-            new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null]).Save(settings);
+            new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High).Save(settings);
             Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
                 && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
+            Require(OverlayPreferences.Load(settings).Shake == ShakeSensitivity.High
+                && new OverlayPreferences().Shake == ShakeSensitivity.Off, "Sallama tercihi kaydedildi ve varsayılan kapalı");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -340,6 +355,11 @@ internal static class SelfTest
             Require(window.Width == 404 && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
             Click(window.Header);
             Require(window.Width == 236 && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
+            window.ToggleShakeVisibility();
+            Require(!window.IsVisible, "Sallamayla gizlenir");
+            window.ToggleShakeVisibility();
+            Require(window.IsVisible && Native.IsPassive(handle) && Native.Foreground != handle, "Sallamayla odaksız geri gelir");
+            results.Add("Fare hareketi: Yatay vuruşlar, hassasiyet, bekleme, çapraz ve yavaş hareket, kalıcı tercih ve odaksız gizle/göster geçti.");
             results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");
             results.Add("Kenar ve sekmeler: Ekran sınırları, DPI, ayrılmış çalışma alanı, bekleme, manuel kapatma, dönüş ve tekerlek geçişleri geçti. Sistem imleci hareket ettirilmedi.");
             results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı, açık tema, kenar konumları, ses seviyesi, sessize alma ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
@@ -360,6 +380,15 @@ internal static class SelfTest
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     private static void Wheel(UIElement target, int delta) =>
         target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = Mouse.MouseWheelEvent });
+    private static bool Gesture(ShakeSensitivity sensitivity, int distance, int rise, int milliseconds)
+    {
+        var detector = new MouseShake();
+        detector.Sample(new(0, 0), 0, sensitivity);
+        return detector.Sample(new(distance, rise), milliseconds, sensitivity)
+            || detector.Sample(new(0, 0), milliseconds * 2, sensitivity)
+            || detector.Sample(new(distance, rise), milliseconds * 3, sensitivity)
+            || detector.Sample(new(0, 0), milliseconds * 4, sensitivity);
+    }
     private static void Require(bool valid, string step)
     {
         if (!valid) throw new InvalidOperationException(step);

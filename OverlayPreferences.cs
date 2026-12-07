@@ -8,7 +8,8 @@ internal enum DockEdge { Top, Left, Right }
 internal enum ColorMode { Dark, Light }
 
 internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge.Top, ColorMode Colors = ColorMode.Dark,
-    string?[]? ShortcutPaths = null, bool EdgeTrigger = false, bool CaptureClipboard = false)
+    string?[]? ShortcutPaths = null, bool EdgeTrigger = false, bool CaptureClipboard = false,
+    ShakeSensitivity Shake = ShakeSensitivity.Off)
 {
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan");
     private static string SettingsFile => Path.Combine(Root, "overlay.json");
@@ -25,7 +26,8 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
                     return value with
                     {
                         Edge = Enum.IsDefined(value.Edge) ? value.Edge : DockEdge.Top,
-                        Colors = Enum.IsDefined(value.Colors) ? value.Colors : ColorMode.Dark
+                        Colors = Enum.IsDefined(value.Colors) ? value.Colors : ColorMode.Dark,
+                        Shake = Enum.IsDefined(value.Shake) ? value.Shake : ShakeSensitivity.Off
                     };
             }
             var old = Path.Combine(Root, "monitor.txt");
