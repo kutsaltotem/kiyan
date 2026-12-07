@@ -38,9 +38,17 @@ internal static class SelfTest
             }
             catch (Exception error) { results.Add("Windows SMTC doğrulanamadı: " + error.GetType().Name); }
 
+            try
+            {
+                var realAudio = new WindowsAudio().Read();
+                Require(realAudio.Percent is >= 0 and <= 100, "Ses seviyesi aralığı");
+                results.Add("Windows Core Audio varsayılan çıkışı salt okunur doğrulandı.");
+            }
+            catch (Exception error) { results.Add("Windows Core Audio doğrulanamadı: " + error.GetType().Name); }
             var clock = Stopwatch.StartNew();
             TimeSpan elapsed = TimeSpan.Zero;
-            window = new CapsuleWindow(new DemoMedia(), test: true, new TimerState(() => elapsed));
+            var demoAudio = new DemoAudio();
+            window = new CapsuleWindow(new DemoMedia(), test: true, new TimerState(() => elapsed), demoAudio);
             window.Show();
             await window.RefreshAsync();
             await Task.Delay(80);
@@ -92,10 +100,30 @@ internal static class SelfTest
             var timerEncoder = new PngBitmapEncoder();
             timerEncoder.Frames.Add(BitmapFrame.Create(timerArtwork));
             using (var file = File.Create(Path.Combine(folder, "kiyan-zaman.png"))) timerEncoder.Save(file);
+            Click(window.AudioTab);
+            Require(window.AudioLevel.Text == "%54", "Ses paneli açıldı");
+            window.AudioSlider.Value = 71;
+            window.CommitVolume();
+            Require(demoAudio.Read().Percent == 71, "Ses kaydırıcısı");
+            window.AdjustVolume(2);
+            Require(demoAudio.Read().Percent == 73, "Ses kademesi");
+            window.AdjustVolume(100);
+            Require(demoAudio.Read().Percent == 100, "Ses üst sınırı");
+            Click(window.Mute);
+            Require(demoAudio.Read().Muted && Equals(window.Mute.Content, "Sesi aç"), "Sessize alma");
+            Click(window.Mute);
+            Require(!demoAudio.Read().Muted, "Sesi açma");
+            await Task.Delay(80);
+            timerArtwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
+                (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            timerArtwork.Render(window.Shell);
+            var audioEncoder = new PngBitmapEncoder();
+            audioEncoder.Frames.Add(BitmapFrame.Create(timerArtwork));
+            using (var file = File.Create(Path.Combine(folder, "kiyan-ses.png"))) audioEncoder.Save(file);
             Click(window.Header);
             await Task.Delay(320);
             Require(window.ActualWidth < 245 && !window.Panel.IsVisible, "Kapsül animasyonla kapandı");
-            results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı, açık tema, kenar konumları ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
+            results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı, açık tema, kenar konumları, ses seviyesi, sessize alma ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
         }
         catch (Exception error) { exit = 1; results.Add("BAŞARISIZ: " + error); }
         finally { window?.Close(); File.WriteAllLines(Path.Combine(folder, "test-sonucu.txt"), results); }

@@ -52,7 +52,9 @@
         <Grid.RowDefinitions><RowDefinition Height="37"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal">
           <Button x:Name="MediaTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Medya" Click="ShowMedia"/>
-          <Button x:Name="TimerTab" Style="{StaticResource Control}" Height="29" Content="Zaman" Click="ShowTimer"/>
+          <Button x:Name="TimerTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Zaman" Click="ShowTimer"/>
+          <Button x:Name="AudioTab" Style="{StaticResource Control}" Height="29" Content="Ses" Click="ShowAudio"
+                  PreviewMouseWheel="AudioWheel" ToolTip="Ses paneli · tekerlekle ses ayarla"/>
         </StackPanel>
         <Grid x:Name="MediaPane" Grid.Row="1">
         <Grid.RowDefinitions><RowDefinition Height="68"/><RowDefinition Height="42"/><RowDefinition Height="43"/></Grid.RowDefinitions>
@@ -105,6 +107,19 @@
           </StackPanel>
           <TextBlock x:Name="LastLap" Grid.Row="3" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center"/>
         </Grid>
+        <StackPanel x:Name="AudioPane" Grid.Row="1" Visibility="Collapsed" Margin="0,9,0,0">
+          <TextBlock Text="Sistem sesi" FontSize="17" FontWeight="SemiBold"/>
+          <TextBlock x:Name="AudioLevel" Text="%54" FontSize="32" Margin="0,5,0,0" Foreground="{DynamicResource Accent}"/>
+          <Slider x:Name="AudioSlider" Maximum="100" IsMoveToPointEnabled="True" Margin="0,5,0,11"
+                  AutomationProperties.Name="Varsayılan ses aygıtı seviyesi" ValueChanged="VolumePreview"
+                  PreviewMouseLeftButtonUp="SetVolumeByMouse" PreviewKeyUp="SetVolumeByKey"
+                  PreviewMouseWheel="AudioWheel"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="Mute" Style="{StaticResource Control}" Content="Sessize al" Click="ToggleMute"
+                    AutomationProperties.Name="Varsayılan ses aygıtını sustur veya sesini aç"/>
+            <TextBlock Text="Varsayılan çıkış" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedInk}"/>
+          </StackPanel>
+        </StackPanel>
       </Grid>
     </Grid>
   </Border>

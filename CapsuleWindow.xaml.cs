@@ -16,6 +16,8 @@ namespace Kiyan;
 public partial class CapsuleWindow : Window
 {
     private readonly IMedia media;
+    private readonly IAudioOutput audio;
+    private readonly DispatcherTimer audioTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly TimerState timer;
     private readonly DispatcherTimer timerRefresh = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly bool test;
@@ -27,9 +29,10 @@ public partial class CapsuleWindow : Window
     private bool reading;
     private bool sending;
 
-    internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null)
+    internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null, IAudioOutput? audio = null)
     {
         this.media = media;
+        this.audio = audio ?? (test || media is DemoMedia ? new DemoAudio() : new WindowsAudio());
         this.timer = timer ?? new TimerState();
         this.test = test;
         InitializeComponent();
@@ -50,7 +53,8 @@ public partial class CapsuleWindow : Window
             await RefreshAsync();
         };
         SizeChanged += (_, _) => PlaceAndCheck();
-        Closed += (_, _) => { placementTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); };
+        Closed += (_, _) => { placementTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); };
+        audioTimer.Tick += (_, _) => RefreshAudio();
         timerRefresh.Tick += (_, _) => RefreshTimer();
         placementTimer.Tick += (_, _) => PlaceAndCheck();
         mediaTimer.Tick += async (_, _) => await RefreshAsync();
@@ -135,15 +139,70 @@ public partial class CapsuleWindow : Window
         return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(@"m\:ss");
     }
 
-    private void ShowMedia(object sender, RoutedEventArgs e) => SelectPane(false);
-    private void ShowTimer(object sender, RoutedEventArgs e) => SelectPane(true);
+    private void ShowMedia(object sender, RoutedEventArgs e) => SelectPane(MediaPane);
+    private void ShowTimer(object sender, RoutedEventArgs e) => SelectPane(TimerPane);
+    private void ShowAudio(object sender, RoutedEventArgs e) => SelectPane(AudioPane);
 
-    private void SelectPane(bool showTimer)
+    private void SelectPane(FrameworkElement pane)
     {
-        MediaPane.Visibility = showTimer ? Visibility.Collapsed : Visibility.Visible;
-        TimerPane.Visibility = showTimer ? Visibility.Visible : Visibility.Collapsed;
-        if (showTimer) RefreshTimer();
+        MediaPane.Visibility = pane == MediaPane ? Visibility.Visible : Visibility.Collapsed;
+        TimerPane.Visibility = pane == TimerPane ? Visibility.Visible : Visibility.Collapsed;
+        AudioPane.Visibility = pane == AudioPane ? Visibility.Visible : Visibility.Collapsed;
+        audioTimer.IsEnabled = expanded && pane == AudioPane;
+        if (pane == TimerPane) RefreshTimer();
+        if (pane == AudioPane) RefreshAudio();
     }
+
+    private void RefreshAudio()
+    {
+        try
+        {
+            var state = audio.Read();
+            if (!AudioSlider.IsMouseCaptureWithin) AudioSlider.Value = state.Percent;
+            if (!AudioSlider.IsMouseCaptureWithin) AudioLevel.Text = $"%{state.Percent}";
+            Mute.Content = state.Muted ? "Sesi aç" : "Sessize al";
+            Mute.IsEnabled = AudioSlider.IsEnabled = true;
+        }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            AudioLevel.Text = "Ses aygıtı yok";
+            Mute.IsEnabled = AudioSlider.IsEnabled = false;
+        }
+    }
+
+    private void ChangeAudio(Action change)
+    {
+        try { change(); }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            AudioLevel.Text = "Ses aygıtına ulaşılamadı";
+            return;
+        }
+        RefreshAudio();
+    }
+
+    internal void CommitVolume() => ChangeAudio(() => audio.SetLevel((int)Math.Round(AudioSlider.Value)));
+    private void SetVolumeByMouse(object sender, MouseButtonEventArgs e) => CommitVolume();
+    private void SetVolumeByKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End) CommitVolume();
+    }
+
+    private void VolumePreview(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (AudioLevel is not null) AudioLevel.Text = $"%{Math.Round(e.NewValue)}";
+    }
+
+    private void ToggleMute(object sender, RoutedEventArgs e) => ChangeAudio(() => audio.SetMute(!audio.Read().Muted));
+
+    private void AudioWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Delta == 0) return;
+        e.Handled = true;
+        AdjustVolume(Math.Sign(e.Delta) * 2);
+    }
+
+    internal void AdjustVolume(int delta) => ChangeAudio(() => audio.SetLevel(audio.Read().Percent + delta));
 
     private void Preset(object sender, RoutedEventArgs e)
     {
@@ -177,6 +236,8 @@ public partial class CapsuleWindow : Window
     {
         expanded = open;
         if (open) Panel.Visibility = Visibility.Visible;
+        audioTimer.IsEnabled = open && AudioPane.Visibility == Visibility.Visible;
+        if (audioTimer.IsEnabled) RefreshAudio();
         ApplyHeader();
         Animate(WidthProperty, open ? 404 : CompactWidth, 230);
         Animate(HeightProperty, open ? 255 : 46, 230, () =>

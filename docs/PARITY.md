@@ -13,7 +13,7 @@ Store kaydı bu ürün kimliğini doğrular. Yerelde kurulu referans 3.0.24.0, y
 | Birden fazla medya oturumu | Store | Sentetik iki kaynak arasında tur | Uygulandı. Windows’ta aynı anda iki oynatıcıyla canlı test bekliyor. |
 | Kapak tıklayınca oynatıcıya gitme | Store | Oynatıcı açma/odak testi bekliyor | Açık. |
 | Durdur ve sabitle simgeleri | Yayıncı medya ekranı | 3.0.24.0 davranış testi yok | Simgeler görünüyor, ayrıntılı davranış ve kapsam doğrulanmadı. |
-| Ses yüzdesi, sessize alma ve tekerlek | Store | Varsayılan ses uç noktası ve tekerlek testi bekliyor | Açık. |
+| Ses yüzdesi, sessize alma ve tekerlek | Store, [Windows Core Audio](https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nn-endpointvolume-iaudioendpointvolume) | Varsayılan çıkış salt okunur, sentetik kaydırıcı/sınır/sessize alma ve tekerlek adımı | Ses sekmesi ve iki puanlık tekerlek adımı uygulandı. Gerçek ses değeri yazılmadı. |
 | Üst kapsül, çentik ve sağ/sol kenar | Store, yayıncı vitrini | Ana ve ikinci ekran için sınır hesabı. Fiziksel kenar geçişi bekliyor. | Üst, sol ve sağ sabitleme uygulandı. Yanlarda kompakt simge tıklamayla genişler. Kenardan imleçle tetikleme ve çentik açık. |
 | İki ekran ve DPI | Kiyan gereksinimi | İki ekran listelendi. Farklı ölçekle canlı geçiş bekliyor. | Ekran seçimi ve Per-Monitor V2 var. |
 | Tam ekranda gizlenme | Kiyan gereksinimi | Üç geometri senaryosu. Canlı oyun testi yok. | Ön plan pencere sınırları kullanılıyor. |
