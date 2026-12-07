@@ -6,6 +6,7 @@ Windows 11 için bağımsız, taşınabilir medya kapsülü.
 - Üç nokta menüsünden ekranı, üst/alt/sol/sağ konumu ve açık/koyu görünümü seçebilirsin. **Konum → Yatay konum** kaydırıcısı üst ve alt konum için ayrı ayrı ayarlanır. Tercihler yalnızca yerel uygulama verilerine yazılır.
 - **Görünüm** menüsünde Windows temasını izleyebilir ve beş vurgu renginden birini ya da Windows vurgu rengini seçebilirsin.
 - **Görünüm → Üst kenar biçimi** menüsünde yüzen **Kapsül** veya çalışma alanına bitişik **Çentik** seçilebilir. Paneli sol ya da sağ konuma alırsan kapalı hâlde dar bir dikey tutamak görünür.
+- **Görünüm → Kapalıyken ince şerit** üst ve alt konumda kullanılabilir. **Boş alana çift tıklayınca biçimi değiştir** açıksa kapsülde okun hemen solundaki boş alanı veya şeridin yan boşluğunu çift tıklayarak önceki biçime dönebilirsin. Şeridin çizgisi paneli açar ve tek/çift tıklama tercihini izler.
 - **Görünüm** menüsünde albüm kapağını panel arka planına yansıtabilirsin. Üst ve alt kapsülde boşta **Büyük saat** veya **Noktalı saat** ve medya oynarken başlığın yanında saat seçenekleri var.
 - Windows medya denetimlerini paylaşan oynatıcıların parça adı ve kapak görseli gösterilir. Oynatıcı hangi komutları destekliyorsa ilgili düğmeler etkinleşir.
 - Kapağa tıklamak, Windows uygulama listesinde eşleşen oynatıcıyı açar. **■**, oynatıcı destekliyorsa oynatmayı durdurur. **Sabitle**, kenardan açılan panelin imleç uzaklaşınca kapanmasını engeller.

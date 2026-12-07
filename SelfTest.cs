@@ -367,7 +367,8 @@ internal static class SelfTest
             new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High,
                 Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch, VisibilityHotkey: true,
                 DoubleClickToExpand: true, HoverResponse: EdgeResponse.Deliberate,
-                ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true, TopOffset: -40, BottomOffset: 65).Save(settings);
+                ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true, TopOffset: -40, BottomOffset: 65,
+                ThinLine: true, DoubleClickThinLine: true).Save(settings);
             Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
                 && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
             Require(OverlayPreferences.Load(settings).Shake == ShakeSensitivity.High
@@ -386,6 +387,8 @@ internal static class SelfTest
                 "Kapak arka planı ve saat tercihleri");
             Require(OverlayPreferences.Load(settings) is { TopOffset: -40, BottomOffset: 65 }
                 && new OverlayPreferences() is { TopOffset: 0, BottomOffset: 0 }, "Yatay konumlar bağımsız kaydedilir");
+            Require(OverlayPreferences.Load(settings) is { ThinLine: true, DoubleClickThinLine: true }
+                && new OverlayPreferences() is { ThinLine: false, DoubleClickThinLine: false }, "İnce şerit tercihleri");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -625,6 +628,32 @@ internal static class SelfTest
             window.SetPreferences(new(Edge: DockEdge.Left));
             Require(!window.BuildOffsetMenu(new ContextMenu()).IsEnabled, "Yan kenarda yatay ayar devre dışı");
             results.Add("Alt kenar ve yatay konum: İki monitör geometrisi, alt çubuk için ayrılan alan, salt okunur appbar sorgusu, kaydırıcı ve bağımsız tercihler geçti.");
+            window.SetPreferences(new(Shape: TopShape.Notch, DoubleClickThinLine: true));
+            window.UpdateLayout();
+            Require(window.EmptyHeaderSpace.IsVisible && window.EmptyHeaderSpace.ActualWidth == 32 &&
+                !window.Header.HandleLayoutClick(blank: false, clickCount: 2), "Şerit hareketi yalnızca boş alandan başlar");
+            Require(window.Header.HandleLayoutClick(blank: true, clickCount: 1) && window.NotchAccent.IsVisible,
+                "Boş alanda tek tıklama biçimi değiştirmez");
+            window.Header.HandleLayoutClick(blank: true, clickCount: 2);
+            window.UpdateLayout();
+            Require(window.Width == 148 && window.Height == 24 && window.ThinHeader.IsVisible && !window.WideHeader.IsVisible
+                && ((SolidColorBrush)window.Shell.Background).Color == Colors.Transparent &&
+                AutomationProperties.GetHelpText(window.Header) == "İnce şerit", "Erişilebilir, saydam ince şerit");
+            CaptureTheme("kiyan-ince-serit.png");
+            Click(window.Header);
+            Require(window.Panel.IsVisible && window.Width == 404 && !window.ThinHeader.IsVisible,
+                "İnce şeritten tam panel açılır");
+            Click(window.Header);
+            Require(window.ThinHeader.IsVisible, "Panel kapanınca şeride döner");
+            window.Header.HandleLayoutClick(blank: true, clickCount: 2);
+            Require(window.NotchAccent.IsVisible && window.Width == 236 && window.Height == 42,
+                "Önceki çentik biçimine geri döner");
+            window.SetPreferences(new(Edge: DockEdge.Bottom, ThinLine: true, DoubleClickThinLine: true, BottomOffset: 75));
+            Require(window.ThinHeader.IsVisible && window.HorizontalOffset == 75, "Alt şerit yatay ofseti korur");
+            window.SetPreferences(new(Edge: DockEdge.Right, ThinLine: true, DoubleClickThinLine: true));
+            Require(window.SideGrip.IsVisible && !window.Header.HandleLayoutClick(blank: true, clickCount: 2),
+                "Yan kenarda dikey tutamak ve mevcut davranış korunur");
+            results.Add("İnce şerit: Üst ve alt kenar, boş alanda çift tıklama, genişletme, eski biçimi geri getirme ve kayıt geçti.");
             results.Add("Fare hareketi: Yatay vuruşlar, hassasiyet, bekleme, çapraz ve yavaş hareket, kalıcı tercih ve odaksız gizle/göster geçti.");
             results.Add("Tema: Açık/koyu vurgu kontrastları, Windows renklerine salt okunur erişim, sistem görünümünü izleme, tercih yaz/oku ve iki PNG geçti.");
             results.Add("Erişilebilirlik: UI Automation ile açma, parça sarma ve ses ayarı, kontrol adları, yüksek kontrast renkleri, animasyonsuz geçiş ve pasif pencere doğrulandı.");

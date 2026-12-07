@@ -53,7 +53,7 @@ internal sealed class EdgeHover
     }
 
     internal static bool InZone(Rectangle screen, Rectangle work, Point point, DockEdge edge, double scale,
-        int offset = 0, int inset = 8)
+        int offset = 0, int inset = 8, double compactWidth = DockLayout.TopWidth)
     {
         if (!screen.Contains(point)) return false;
         int depth = (int)Math.Ceiling(4 * scale);
@@ -61,7 +61,7 @@ internal sealed class EdgeHover
         {
             bool atEdge = edge == DockEdge.Top ? work.Top == screen.Top && point.Y < screen.Top + depth
                 : work.Bottom == screen.Bottom && point.Y >= screen.Bottom - depth;
-            int width = (int)Math.Round(DockLayout.TopWidth * scale);
+            int width = (int)Math.Round(compactWidth * scale);
             int x = Native.Anchor(work.Left, work.Top, work.Right, work.Bottom, width, 0, inset, edge, offset).X;
             return atEdge && point.X >= x && point.X < x + width;
         }

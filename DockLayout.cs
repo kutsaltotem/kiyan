@@ -5,15 +5,16 @@ namespace Kiyan;
 internal enum TopShape { Capsule, Notch }
 
 internal readonly record struct DockLayout(double Width, double Height, double HeaderHeight, double Inset,
-    CornerRadius Corners, bool HasGrip, bool HasNotch)
+    CornerRadius Corners, bool HasGrip, bool HasNotch, bool HasThinLine = false)
 {
     internal const double SideHeight = 96;
     internal const double TopWidth = 236;
 
-    internal static DockLayout For(DockEdge edge, TopShape shape, bool expanded)
+    internal static DockLayout For(DockEdge edge, TopShape shape, bool expanded, bool thinLine = false)
     {
         if (edge is DockEdge.Top or DockEdge.Bottom)
         {
+            if (thinLine && !expanded) return new(148, 24, 24, 8, new CornerRadius(0), false, false, true);
             bool notch = edge == DockEdge.Top && shape == TopShape.Notch;
             return new(expanded ? 404 : TopWidth, expanded ? 255 : notch ? 42 : 46,
                 !expanded && notch ? 40 : 44, notch ? 0 : 8,

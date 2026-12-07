@@ -65,6 +65,8 @@ public partial class CapsuleWindow : Window
         this.timer = timer ?? new TimerState();
         this.test = test;
         InitializeComponent();
+        Header.PointerOverBlank = () => EmptyHeaderSpace.IsMouseOver || ThinHeader.IsVisible && !LineMark.IsMouseOver;
+        Header.LayoutToggle = () => SetPreferences(preferences with { ThinLine = !preferences.ThinLine });
         Timeline.CommitFromAutomation = async () => await CommitSeekAsync();
         AudioSlider.CommitFromAutomation = CommitVolume;
         workspace = [(MediaTab, MediaPane), (TimerTab, TimerPane), (AudioTab, AudioPane),
@@ -455,7 +457,7 @@ public partial class CapsuleWindow : Window
         if (!IsVisible && IsLoaded) Show();
         Native.Place(handle, AvailableWorkArea(screen), ActualWidth > 0 ? ActualWidth : Width,
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge,
-            DockLayout.For(preferences.Edge, preferences.Shape, expanded).Inset, HorizontalOffset, test);
+            DockLayout.For(preferences.Edge, preferences.Shape, expanded, preferences.ThinLine).Inset, HorizontalOffset, test);
     }
 
     private void ResetHover()
@@ -492,9 +494,11 @@ public partial class CapsuleWindow : Window
         if (hover)
         {
             double scale = Native.DpiScale(handle);
-            int inset = (int)Math.Round(DockLayout.For(preferences.Edge, preferences.Shape, false).Inset * scale);
+            var compact = DockLayout.For(preferences.Edge, preferences.Shape, false, preferences.ThinLine);
+            int inset = (int)Math.Round(compact.Inset * scale);
             UpdateHover(now,
-                EdgeHover.InZone(screen.Bounds, AvailableWorkArea(screen), point, preferences.Edge, scale, HorizontalOffset, inset), overPanel);
+                EdgeHover.InZone(screen.Bounds, AvailableWorkArea(screen), point, preferences.Edge, scale,
+                    HorizontalOffset, inset, compact.Width), overPanel);
         }
     }
 
@@ -608,6 +612,10 @@ public partial class CapsuleWindow : Window
         shape.Items.Add(Choice("Çentik", preferences.Shape == TopShape.Notch,
             () => SetPreferences(preferences with { Shape = TopShape.Notch })));
         appearance.Items.Add(shape);
+        appearance.Items.Add(Choice("Kapalıyken ince şerit", preferences.ThinLine,
+            () => SetPreferences(preferences with { ThinLine = !preferences.ThinLine })));
+        appearance.Items.Add(Choice("Boş alana çift tıklayınca biçimi değiştir", preferences.DoubleClickThinLine,
+            () => SetPreferences(preferences with { DoubleClickThinLine = !preferences.DoubleClickThinLine })));
         appearance.Items.Add(Choice("Albüm kapağını arka plana yansıt", preferences.ArtworkAmbience,
             () => SetPreferences(preferences with { ArtworkAmbience = !preferences.ArtworkAmbience })));
         var clocks = new MenuItem { Header = "Kapsülde saat" };
@@ -652,12 +660,26 @@ public partial class CapsuleWindow : Window
 
     private DockLayout ApplyLayout()
     {
-        var layout = DockLayout.For(preferences.Edge, preferences.Shape, expanded);
+        var layout = DockLayout.For(preferences.Edge, preferences.Shape, expanded, preferences.ThinLine);
         Header.DoubleClickToExpand = preferences.DoubleClickToExpand;
+        Header.DoubleClickLayout = preferences.DoubleClickThinLine && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
         Header.ToolTip = preferences.DoubleClickToExpand && !expanded ? "Çift tıklayarak aç" : null;
-        WideHeader.Visibility = layout.HasGrip ? Visibility.Collapsed : Visibility.Visible;
+        WideHeader.Visibility = layout.HasGrip || layout.HasThinLine ? Visibility.Collapsed : Visibility.Visible;
         SideGrip.Visibility = layout.HasGrip ? Visibility.Visible : Visibility.Collapsed;
         NotchAccent.Visibility = layout.HasNotch ? Visibility.Visible : Visibility.Collapsed;
+        ThinHeader.Visibility = layout.HasThinLine ? Visibility.Visible : Visibility.Collapsed;
+        EmptyHeaderSpace.Visibility = Header.DoubleClickLayout && !expanded && !layout.HasThinLine
+            ? Visibility.Visible : Visibility.Collapsed;
+        if (layout.HasThinLine)
+        {
+            Shell.Background = Brushes.Transparent;
+            Shell.BorderThickness = new Thickness(0);
+        }
+        else
+        {
+            Shell.SetResourceReference(Border.BackgroundProperty, "Surface");
+            Shell.BorderThickness = new Thickness(1);
+        }
         Shell.CornerRadius = layout.Corners;
         HeaderRow.Height = new GridLength(layout.HeaderHeight);
         UpdateHeaderText();
@@ -675,7 +697,7 @@ public partial class CapsuleWindow : Window
     {
         bool edgeChanged = preferences.EdgeTrigger != value.EdgeTrigger ||
             preferences.Edge != value.Edge || preferences.Monitor != value.Monitor ||
-            preferences.HoverResponse != value.HoverResponse;
+            preferences.HoverResponse != value.HoverResponse || preferences.ThinLine != value.ThinLine;
         bool captureChanged = preferences.CaptureClipboard != value.CaptureClipboard;
         bool shakeChanged = preferences.Shake != value.Shake;
         preferences = value;

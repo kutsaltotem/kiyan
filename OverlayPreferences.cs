@@ -14,7 +14,7 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
     TopShape Shape = TopShape.Capsule, bool VisibilityHotkey = false,
     bool DoubleClickToExpand = false, EdgeResponse HoverResponse = EdgeResponse.Balanced,
     bool ArtworkAmbience = false, IdleClockStyle Clock = IdleClockStyle.Off, bool ClockWhilePlaying = false,
-    int TopOffset = 0, int BottomOffset = 0)
+    int TopOffset = 0, int BottomOffset = 0, bool ThinLine = false, bool DoubleClickThinLine = false)
 {
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan");
     private static string SettingsFile => Path.Combine(Root, "overlay.json");

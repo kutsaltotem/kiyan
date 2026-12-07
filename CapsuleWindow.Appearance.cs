@@ -37,7 +37,7 @@ public partial class CapsuleWindow
 
     private void UpdateHeaderText()
     {
-        bool horizontalCompact = !expanded && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
+        bool horizontalCompact = !expanded && !preferences.ThinLine && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
         bool showTimer = !expanded && countdownHeader is not null;
         bool idle = horizontalCompact && !showTimer && !hasMedia && preferences.Clock != IdleClockStyle.Off;
         bool companion = horizontalCompact && !showTimer && isPlaying && preferences.ClockWhilePlaying;
@@ -50,6 +50,7 @@ public partial class CapsuleWindow
         HeaderClock.Text = dots ? time : "";
         CompanionClock.Visibility = companion ? Visibility.Visible : Visibility.Collapsed;
         CompanionClock.Text = companion ? time : "";
-        AutomationProperties.SetHelpText(Header, time.Length == 0 ? "" : $"Saat {time}");
+        AutomationProperties.SetHelpText(Header, ThinHeader.Visibility == Visibility.Visible ? "İnce şerit"
+            : time.Length == 0 ? "" : $"Saat {time}");
     }
 }

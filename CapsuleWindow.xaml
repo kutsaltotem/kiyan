@@ -77,7 +77,7 @@
         </Button.Template>
         <Grid>
         <Grid x:Name="WideHeader" Margin="14,0">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
           <Path Width="16" Height="14" Stretch="Fill" VerticalAlignment="Center" Stroke="{DynamicResource Accent}" StrokeThickness="1.4" StrokeLineJoin="Round"
                 Data="M 1,8 L 4,8 L 6,2 L 9,12 L 12,5 L 14,8 L 17,8"/>
           <TextBlock x:Name="HeaderText" Grid.Column="1" Text="Kiyan · Medya" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
@@ -86,7 +86,9 @@
                           DotBrush="{DynamicResource Accent}" />
           <TextBlock x:Name="CompanionClock" Grid.Column="2" Foreground="{DynamicResource MutedInk}"
                      Margin="6,0,9,0" VerticalAlignment="Center" Visibility="Collapsed"/>
-          <TextBlock x:Name="HeaderChevron" Grid.Column="3" Text="⌄" FontSize="18" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+          <Border x:Name="EmptyHeaderSpace" Grid.Column="3" Width="32" Background="Transparent" Visibility="Collapsed"
+                  ToolTip="Çift tıklayarak ince şeride geç"/>
+          <TextBlock x:Name="HeaderChevron" Grid.Column="4" Text="⌄" FontSize="18" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
         </Grid>
         <StackPanel x:Name="SideGrip" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
           <Border Margin="0,0,0,10" Width="3" Height="23" CornerRadius="1.5" Background="{DynamicResource Accent}"/>
@@ -94,6 +96,12 @@
                 Data="M 1,8 L 4,8 L 6,2 L 9,12 L 12,5 L 14,8 L 17,8"/>
           <Border Margin="0,10,0,0" Width="3" Height="13" CornerRadius="1.5" Background="{DynamicResource Outline}"/>
         </StackPanel>
+        <Grid x:Name="ThinHeader" Background="Transparent" Visibility="Collapsed">
+          <Border x:Name="LineMark" Width="96" Height="12" Background="Transparent"
+                  HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Border Height="4" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource Accent}"/>
+          </Border>
+        </Grid>
         </Grid>
       </local:CapsuleHeaderButton>
       <Border x:Name="NotchAccent" Grid.Row="0" Width="34" Height="2" CornerRadius="1" VerticalAlignment="Top"
