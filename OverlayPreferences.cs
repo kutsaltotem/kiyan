@@ -7,18 +7,20 @@ namespace Kiyan;
 internal enum DockEdge { Top, Left, Right }
 internal enum ColorMode { Dark, Light }
 
-internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge.Top, ColorMode Colors = ColorMode.Dark)
+internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge.Top, ColorMode Colors = ColorMode.Dark,
+    string?[]? ShortcutPaths = null)
 {
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan");
     private static string SettingsFile => Path.Combine(Root, "overlay.json");
 
-    internal static OverlayPreferences Load()
+    internal static OverlayPreferences Load(string? settingsFile = null)
     {
+        string file = settingsFile ?? SettingsFile;
         try
         {
-            if (File.Exists(SettingsFile))
+            if (File.Exists(file))
             {
-                var value = JsonSerializer.Deserialize<OverlayPreferences>(File.ReadAllText(SettingsFile));
+                var value = JsonSerializer.Deserialize<OverlayPreferences>(File.ReadAllText(file));
                 if (value is not null)
                     return value with
                     {
@@ -27,7 +29,7 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
                     };
             }
             var old = Path.Combine(Root, "monitor.txt");
-            if (File.Exists(old)) return new(File.ReadAllText(old).Trim());
+            if (settingsFile is null && File.Exists(old)) return new(File.ReadAllText(old).Trim());
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
@@ -35,14 +37,15 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
         return new();
     }
 
-    internal void Save()
+    internal void Save(string? settingsFile = null)
     {
-        Directory.CreateDirectory(Root);
-        var temporary = SettingsFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string file = settingsFile ?? SettingsFile;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             File.WriteAllText(temporary, JsonSerializer.Serialize(this));
-            File.Move(temporary, SettingsFile, overwrite: true);
+            File.Move(temporary, file, overwrite: true);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }

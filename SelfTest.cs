@@ -48,7 +48,14 @@ internal static class SelfTest
             var clock = Stopwatch.StartNew();
             TimeSpan elapsed = TimeSpan.Zero;
             var demoAudio = new DemoAudio();
-            window = new CapsuleWindow(new DemoMedia(), test: true, new TimerState(() => elapsed), demoAudio);
+            string fixtures = Directory.CreateDirectory(Path.Combine(folder, "test-verisi-" + Guid.NewGuid().ToString("N"))).FullName;
+            string sampleFolder = Directory.CreateDirectory(Path.Combine(fixtures, "Örnek klasör")).FullName;
+            string sampleApp = Path.Combine(fixtures, "Örnek uygulama.exe");
+            File.WriteAllBytes(sampleApp, []);
+            string? selection = null;
+            string? launched = null;
+            window = new CapsuleWindow(new DemoMedia(), test: true, new TimerState(() => elapsed), demoAudio,
+                _ => selection, path => launched = path);
             window.Show();
             await window.RefreshAsync();
             await Task.Delay(80);
@@ -120,10 +127,58 @@ internal static class SelfTest
             var audioEncoder = new PngBitmapEncoder();
             audioEncoder.Frames.Add(BitmapFrame.Create(timerArtwork));
             using (var file = File.Create(Path.Combine(folder, "kiyan-ses.png"))) audioEncoder.Save(file);
+            Click(window.ShortcutsTab);
+            window.UpdateLayout();
+            Require(window.ShortcutsPane.IsVisible && window.ShortcutList.Items.Count == 3 && !ShortcutButton(0).IsEnabled,
+                "Üç kısayol ve boş yer");
+            selection = sampleFolder;
+            window.AssignShortcut(0, ShortcutKind.Folder);
+            selection = sampleApp;
+            window.AssignShortcut(1, ShortcutKind.Application);
+            selection = null;
+            window.AssignShortcut(1, ShortcutKind.Application);
+            window.UpdateLayout();
+            Click(ShortcutButton(0));
+            Require(launched == sampleFolder, "Klasör başlatma yolu");
+            Click(ShortcutButton(1));
+            Require(launched == sampleApp, "Uygulama başlatma yolu ve seçim iptali");
+            var settings = Path.Combine(fixtures, "kısayol-tercihleri.json");
+            new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null]).Save(settings);
+            Require(OverlayPreferences.Load(settings).ShortcutPaths is [var savedFolder, var savedApp, null]
+                && savedFolder == sampleFolder && savedApp == sampleApp, "Tercih dosyasında üç yer ve Türkçe yollar");
+            File.Delete(sampleApp);
+            launched = null;
+            Click(ShortcutButton(1));
+            Require(launched is null && window.ShortcutStatus.Text.StartsWith("Hedef bulunamadı"), "Eksik hedef açılmaz");
+            window.UpdateShortcut(1, null);
+            window.UpdateLayout();
+            Require(!ShortcutButton(1).IsEnabled, "Kısayolu kaldırma");
+            selection = "ornek.exe";
+            window.AssignShortcut(2, ShortcutKind.Application);
+            Require(!ShortcutButton(2).IsEnabled && window.ShortcutStatus.Text.StartsWith("Yerel"), "Göreli yol reddedildi");
+            selection = sampleApp;
+            File.WriteAllBytes(sampleApp, []);
+            window.AssignShortcut(1, ShortcutKind.Application);
+            await Task.Delay(80);
+            var shortcutsImage = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
+                (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            shortcutsImage.Render(window.Shell);
+            var shortcutsEncoder = new PngBitmapEncoder();
+            shortcutsEncoder.Frames.Add(BitmapFrame.Create(shortcutsImage));
+            using (var file = File.Create(Path.Combine(folder, "kiyan-kisayollar.png"))) shortcutsEncoder.Save(file);
+            results.Add("Kısayollar: Üç yer, uygulama ve klasör yolu, iptal, bulunamayan hedef, kaldırma ve dosyaya yazıp okuma geçti. Windows Shell çağrısı taklit edildi.");
             Click(window.Header);
             await Task.Delay(320);
             Require(window.ActualWidth < 245 && !window.Panel.IsVisible, "Kapsül animasyonla kapandı");
             results.Add($"GEÇTİ: Açma/kapama, ileri/geri, oynat/duraklat, sarma, kaynak değiştirme, geri sayım, tur kaydı, açık tema, kenar konumları, ses seviyesi, sessize alma ve tam ekran sınır hesapları ({clock.ElapsedMilliseconds} ms).");
+
+            Button ShortcutButton(int index)
+            {
+                var container = window.ShortcutList.ItemContainerGenerator.ContainerFromIndex(index)
+                    ?? throw new InvalidOperationException("Kısayol satırı oluşturulmadı.");
+                var grid = (Grid)VisualTreeHelper.GetChild(container, 0);
+                return (Button)grid.Children[0];
+            }
         }
         catch (Exception error) { exit = 1; results.Add("BAŞARISIZ: " + error); }
         finally { window?.Close(); File.WriteAllLines(Path.Combine(folder, "test-sonucu.txt"), results); }

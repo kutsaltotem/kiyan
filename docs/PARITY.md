@@ -20,7 +20,7 @@ Store kaydı bu ürün kimliğini doğrular. Yerelde kurulu referans 3.0.24.0, y
 | Tekerlek ve dokunmatik yüzey ile sekme | Yayıncı vitrini | Sekme ve giriş testleri bekliyor | Açık. |
 | Geri sayım ve kronometre turu | Yayıncı vitrini | Enjekte edilen saatle 25 dk bitişi ve 7 sn tur testi | 1/5/15/25 dk, duraklatma ve oturum içi tur uygulandı. Sistem bildirimi yok. |
 | Pano rafı ve kategoriler | Yayıncı vitrini | Gizlilik, saklama, sürükle-bırak testleri bekliyor | Otomatik veya kalıcı pano kaydı etkin değil. |
-| Üç uygulama veya klasör kısayolu | Store, yayıncı vitrini | Yerel dosya seçimi ve başlatma testi bekliyor | Açık. |
+| Üç uygulama veya klasör kısayolu | Store, [yayıncının uygulama ve klasör vitrini](https://www.eyuel.com.et/dynamic-edge) | Ekran dışı düğmeler, iki hedef türü, iptal, silme, kayıp hedef ve JSON yaz/oku. Sistem seçicileri ve Shell çağrısı taklit edildi. | Üç düzenlenebilir yer ve yerel saklama uygulandı. Canlı seçici ve hedef başlatma doğrulaması bekliyor. |
 | Sessiz kısa video akışı | Store | Bildirim etkisi ve kapsam testi bekliyor | Açık. Site veya tarayıcı izlemesi eklenmedi. |
 | Sallama, üst kenar ve kısayol | Yayıncı vitrini | 3.0.24.0 ve oyun davranışı doğrulanmadı | Açık. Global hook kapsam dışı. |
 | Koyu, açık ve vurgu renkleri | Store, yayıncı vitrini | Açık tema rengi ekran dışında test edildi. Kontrast ve erişilebilirlik incelemesi bekliyor | İki tema var. Vurgu seçimi açık. Kiyan’ın özgün koyu paleti #12191C, metin #EAF2F3, vurgu #95E1C8. |

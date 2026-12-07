@@ -17,6 +17,9 @@ public partial class CapsuleWindow : Window
 {
     private readonly IMedia media;
     private readonly IAudioOutput audio;
+    private readonly Func<ShortcutKind, string?> pickShortcut;
+    private readonly Action<string> startShortcut;
+    private readonly string?[] shortcutPaths = new string?[Shortcuts.Count];
     private readonly DispatcherTimer audioTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly TimerState timer;
     private readonly DispatcherTimer timerRefresh = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -29,15 +32,22 @@ public partial class CapsuleWindow : Window
     private bool reading;
     private bool sending;
 
-    internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null, IAudioOutput? audio = null)
+    internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null, IAudioOutput? audio = null,
+        Func<ShortcutKind, string?>? pickShortcut = null, Action<string>? startShortcut = null)
     {
         this.media = media;
+        bool simulated = test || media is DemoMedia;
+        this.pickShortcut = pickShortcut ?? (simulated ? _ => null : Shortcuts.Pick);
+        this.startShortcut = startShortcut ?? (simulated ? _ => { } : Shortcuts.Start);
         this.audio = audio ?? (test || media is DemoMedia ? new DemoAudio() : new WindowsAudio());
         this.timer = timer ?? new TimerState();
         this.test = test;
         InitializeComponent();
         if (test) { Left = -20000; Top = -20000; }
         else preferences = OverlayPreferences.Load();
+        if (!simulated && preferences.ShortcutPaths is { } saved)
+            for (int i = 0; i < Math.Min(saved.Length, shortcutPaths.Length); i++)
+                if (saved[i] is { } path && Shortcuts.IsAllowed(path)) shortcutPaths[i] = path;
         ApplyPalette(preferences.Colors);
         ApplyHeader();
         Width = CompactWidth;
@@ -142,15 +152,86 @@ public partial class CapsuleWindow : Window
     private void ShowMedia(object sender, RoutedEventArgs e) => SelectPane(MediaPane);
     private void ShowTimer(object sender, RoutedEventArgs e) => SelectPane(TimerPane);
     private void ShowAudio(object sender, RoutedEventArgs e) => SelectPane(AudioPane);
+    private void ShowShortcuts(object sender, RoutedEventArgs e)
+    {
+        RefreshShortcuts();
+        SelectPane(ShortcutsPane);
+    }
 
     private void SelectPane(FrameworkElement pane)
     {
         MediaPane.Visibility = pane == MediaPane ? Visibility.Visible : Visibility.Collapsed;
         TimerPane.Visibility = pane == TimerPane ? Visibility.Visible : Visibility.Collapsed;
         AudioPane.Visibility = pane == AudioPane ? Visibility.Visible : Visibility.Collapsed;
+        ShortcutsPane.Visibility = pane == ShortcutsPane ? Visibility.Visible : Visibility.Collapsed;
         audioTimer.IsEnabled = expanded && pane == AudioPane;
         if (pane == TimerPane) RefreshTimer();
         if (pane == AudioPane) RefreshAudio();
+    }
+
+    private void RefreshShortcuts() => ShortcutList.ItemsSource = shortcutPaths.Select((path, index) =>
+        new ShortcutRow(index, path is null ? $"Kısayol {index + 1} · boş" : Shortcuts.Label(path), path is not null)).ToArray();
+
+    private void OpenShortcut(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: int index } && shortcutPaths[index] is { } path)
+            ShortcutStatus.Text = Shortcuts.Launch(path, startShortcut) ?? "";
+    }
+
+    private void EditShortcut(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        int index = (int)button.Tag;
+        var menu = new ContextMenu { PlacementTarget = button };
+        Add("Uygulama seç…", () => AssignShortcut(index, ShortcutKind.Application));
+        Add("Klasör seç…", () => AssignShortcut(index, ShortcutKind.Folder));
+        if (shortcutPaths[index] is not null) Add("Kısayolu kaldır", () => UpdateShortcut(index, null));
+        button.ContextMenu = menu;
+        menu.IsOpen = true;
+
+        void Add(string label, Action select)
+        {
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => { menu.IsOpen = false; Dispatcher.BeginInvoke(select); };
+            menu.Items.Add(item);
+        }
+    }
+
+    internal void AssignShortcut(int index, ShortcutKind kind)
+    {
+        string? path = pickShortcut(kind);
+        if (path is null) return;
+        if (!Shortcuts.Exists(path, kind))
+        {
+            ShortcutStatus.Text = "Yerel bir uygulama, Windows kısayolu veya klasör seç.";
+            return;
+        }
+        UpdateShortcut(index, path);
+    }
+
+    internal void UpdateShortcut(int index, string? path)
+    {
+        string?[] updated = (string?[])shortcutPaths.Clone();
+        updated[index] = path;
+        try
+        {
+            var value = preferences with { ShortcutPaths = updated };
+            if (!test && media is not DemoMedia) value.Save();
+            preferences = value;
+            shortcutPaths[index] = path;
+            ShortcutStatus.Text = "";
+            RefreshShortcuts();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            ShortcutStatus.Text = "Kısayol kaydedilemedi.";
+        }
+    }
+
+    internal sealed record ShortcutRow(int Index, string Label, bool Configured)
+    {
+        public string EditLabel => Configured ? "Düzenle" : "Seç…";
+        public string EditName => $"{Index + 1}. kısayolu {(Configured ? "düzenle" : "seç")}";
     }
 
     private void RefreshAudio()

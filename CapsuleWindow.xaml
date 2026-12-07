@@ -17,12 +17,13 @@
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Padding" Value="12,0"/>
       <Setter Property="Height" Value="34"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="Plate" Background="{TemplateBinding Background}" CornerRadius="11" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Plate" Property="Opacity" Value=".8"/></Trigger>
@@ -53,8 +54,9 @@
         <StackPanel Orientation="Horizontal">
           <Button x:Name="MediaTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Medya" Click="ShowMedia"/>
           <Button x:Name="TimerTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Zaman" Click="ShowTimer"/>
-          <Button x:Name="AudioTab" Style="{StaticResource Control}" Height="29" Content="Ses" Click="ShowAudio"
+          <Button x:Name="AudioTab" Style="{StaticResource Control}" Height="29" Margin="0,0,7,0" Content="Ses" Click="ShowAudio"
                   PreviewMouseWheel="AudioWheel" ToolTip="Ses paneli · tekerlekle ses ayarla"/>
+          <Button x:Name="ShortcutsTab" Style="{StaticResource Control}" Height="29" Content="Kısayollar" Click="ShowShortcuts"/>
         </StackPanel>
         <Grid x:Name="MediaPane" Grid.Row="1">
         <Grid.RowDefinitions><RowDefinition Height="68"/><RowDefinition Height="42"/><RowDefinition Height="43"/></Grid.RowDefinitions>
@@ -120,6 +122,28 @@
             <TextBlock Text="Varsayılan çıkış" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedInk}"/>
           </StackPanel>
         </StackPanel>
+        <Grid x:Name="ShortcutsPane" Grid.Row="1" Visibility="Collapsed">
+          <Grid.RowDefinitions><RowDefinition Height="112"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <ItemsControl x:Name="ShortcutList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Height="35" Margin="0,0,0,2">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
+                  <Button Style="{StaticResource Control}" Tag="{Binding Index}" Click="OpenShortcut"
+                          Height="32" HorizontalContentAlignment="Left" IsEnabled="{Binding Configured}"
+                          ToolTip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
+                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" MaxWidth="250"/>
+                  </Button>
+                  <Button Grid.Column="1" Style="{StaticResource Control}" Tag="{Binding Index}" Click="EditShortcut"
+                          Height="32" Margin="6,0,0,0" Content="{Binding EditLabel}"
+                          AutomationProperties.Name="{Binding EditName}"/>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="ShortcutStatus" Grid.Row="1" VerticalAlignment="Center"
+                     Foreground="{DynamicResource MutedInk}" AutomationProperties.LiveSetting="Polite"/>
+        </Grid>
       </Grid>
     </Grid>
   </Border>
