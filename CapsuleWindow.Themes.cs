@@ -9,6 +9,7 @@ namespace Kiyan;
 public partial class CapsuleWindow
 {
     private UISettings? windowsColors;
+    internal event Action? PaletteChanged;
 
     internal void ApplyPalette(ColorMode mode, bool? highContrast = null, AccentChoice? accent = null)
     {
@@ -31,9 +32,15 @@ public partial class CapsuleWindow
             catch (Exception error) when (error is COMException or UnauthorizedAccessException or InvalidOperationException) { }
         }
 
-        var palette = OverlayPalette.Create(mode, selection, contrast, background, accentColor);
+        var palette = OverlayPalette.Create(mode, selection, contrast, background, accentColor, preferences.Surface);
         SetBrush("Ink", palette.Ink);
-        SetBrush("Surface", palette.Surface);
+        bool glass = !contrast && preferences.Surface == SurfaceStyle.Glass && palette.Surface.R < 128;
+        SetBrush("Surface", glass ? Color.FromArgb(0xD8, palette.Surface.R, palette.Surface.G, palette.Surface.B) : palette.Surface);
+        SetBrush("Seek", palette.Seek);
+        SetBrush("Selected", palette.Selected);
+        SetBrush("SeekTrack", palette.Surface.R < 128 ? Color.FromRgb(0x4A, 0x4B, 0x52) : Color.FromRgb(0xB8, 0xBB, 0xC4));
+        SetBrush("Danger", palette.Surface.R < 128 ? Color.FromRgb(0xFF, 0x7A, 0x7A) : Color.FromRgb(0xB4, 0x23, 0x23));
+        SetBrush("DangerFill", palette.Surface.R < 128 ? Color.FromRgb(0x3A, 0x16, 0x18) : Color.FromRgb(0xF6, 0xD9, 0xD9));
         SetBrush("Outline", palette.Outline);
         SetBrush("ControlFill", palette.ControlFill);
         SetBrush("MutedInk", palette.MutedInk);
@@ -42,6 +49,7 @@ public partial class CapsuleWindow
         SetBrush("ButtonOutline", contrast ? SystemColors.WindowTextColor : Colors.Transparent);
         Foreground = (Brush)Resources["Ink"];
         UpdateArtworkWash();
+        PaletteChanged?.Invoke();
     }
 
     private void SetBrush(string key, Color color)

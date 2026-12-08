@@ -36,6 +36,16 @@ public partial class CapsuleWindow : Window
     private readonly OverlayHotkey visibilityHotkey;
     private readonly (Button Tab, FrameworkElement Pane)[] workspace;
     private readonly DispatcherTimer mediaTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer popupTimer = new() { Interval = TimeSpan.FromSeconds(3.5) };
+    private SettingsWindow? settingsWindow;
+    private int openMenus;
+    private bool seenInside;
+    private long? leftPanelAt;
+    private bool autoPopup;
+    private string? lastTrackKey;
+    private long lastPopup = long.MinValue / 2;
+    private double trackDuration;
+    private int trackSources;
     private OverlayPreferences preferences = new();
     private IntPtr handle;
     private bool expanded;
@@ -63,23 +73,36 @@ public partial class CapsuleWindow : Window
         this.startShortcut = startShortcut ?? (simulated ? _ => { } : Shortcuts.Start);
         this.audio = audio ?? (test || media is DemoMedia ? new DemoAudio() : new WindowsAudio());
         this.timer = timer ?? new TimerState();
+        if (this.timer.Target is null && this.timer.Elapsed == TimeSpan.Zero) this.timer.SetMode(TimeSpan.FromMinutes(5));
         this.test = test;
+        if (!test && media is not DemoMedia) Loc.Language = OverlayPreferences.Load().Language;
         InitializeComponent();
+        Loc.Apply(this);
         Header.PointerOverBlank = () => EmptyHeaderSpace.IsMouseOver || ThinHeader.IsVisible && !LineMark.IsMouseOver;
         Header.LayoutToggle = () => SetPreferences(preferences with { ThinLine = !preferences.ThinLine });
         Timeline.CommitFromAutomation = async () => await CommitSeekAsync();
         AudioSlider.CommitFromAutomation = CommitVolume;
-        workspace = [(MediaTab, MediaPane), (TimerTab, TimerPane), (AudioTab, AudioPane),
-            (ShortcutsTab, ShortcutsPane), (ClipboardTab, ClipboardPane)];
+        workspace = [(MediaTab, MediaPane), (TimerTab, TimerPane), (ClipboardTab, ClipboardPane),
+            (ShortcutsTab, ShortcutsPane)];
         InitializeWorkspaceTabs();
+        InitializeClipChips();
+        InitializeNotices();
+        InitializeExtras();
+        InitializeRadar();
         SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
         else preferences = OverlayPreferences.Load();
+        visibilityHotkey.Configure(preferences.HotkeyModifiers, preferences.HotkeyKey);
         if (!simulated && preferences.ShortcutPaths is { } saved)
             for (int i = 0; i < Math.Min(saved.Length, shortcutPaths.Length); i++)
                 if (saved[i] is { } path && Shortcuts.IsAllowed(path)) shortcutPaths[i] = path;
+        this.shelf.MaxItems = preferences.ClipLimit;
+        this.shelf.RetentionDays = preferences.ClipRetention;
+        if (!simulated) WindowsClipboard.Exclusions = preferences.ClipExclusions.Split(',', StringSplitOptions.RemoveEmptyEntries);
         ApplyPalette(preferences.Colors);
         ApplyTabAppearance();
+        ApplySeekStyle();
+        RefreshShortcuts();
         var layout = ApplyLayout();
         AutomationProperties.SetItemStatus(Header, "Daraltıldı");
         Width = layout.Width;
@@ -102,13 +125,14 @@ public partial class CapsuleWindow : Window
         IsVisibleChanged += (_, _) => { horizontalScroll.Reset(); UpdatePeakMeter(); RefreshTimer(); };
         SystemParameters.StaticPropertyChanged += AccessibilitySettingsChanged;
         Deactivated += (_, _) => EndKeyboardMode();
-        Closing += (_, _) => { closing = true; visibilityHotkey.Dispose(); };
+        Closing += (_, _) => { closing = true; visibilityHotkey.Dispose(); settingsWindow?.Close(); };
         Closed += (_, _) =>
         {
             ComponentDispatcher.ThreadPreprocessMessage -= ReadHorizontalWheel;
             SystemParameters.StaticPropertyChanged -= AccessibilitySettingsChanged;
             StopWatchingWindowsColors();
             placementTimer.Stop(); pointerTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); clipTimer.Stop();
+            popupTimer.Stop();
             peakTimer.Stop();
             this.audioPeak.Dispose();
         };
@@ -119,6 +143,7 @@ public partial class CapsuleWindow : Window
         pointerTimer.Tick += (_, _) => CheckPointer();
         clipTimer.Tick += (_, _) => PollClipboard();
         mediaTimer.Tick += async (_, _) => await RefreshAsync();
+        popupTimer.Tick += (_, _) => FinishPopup();
     }
 
     internal async Task RefreshAsync()
@@ -129,30 +154,39 @@ public partial class CapsuleWindow : Window
         {
             Track track = await media.ReadAsync();
             UpdateMediaAppearance(track);
-            TrackTitle.Text = track.Title;
-            TrackDetail.Text = track.Detail;
+            TrackTitle.Text = Loc.T(track.Title);
+            TrackDetail.Text = Loc.T(track.Detail);
             Previous.IsEnabled = track.CanPrevious;
             Play.IsEnabled = track.CanToggle;
             Next.IsEnabled = track.CanNext;
             Stop.IsEnabled = track.CanStop;
             OpenPlayer.IsEnabled = track.CanOpenSource;
-            Play.Content = track.Playing ? "Duraklat" : "Oynat";
+            SetPlayVisual(track.Playing);
+            PlayingBolt.Visibility = track.Playing ? Visibility.Visible : Visibility.Collapsed;
+            trackSources = track.Sources;
             Source.IsEnabled = track.Sources > 1;
+            Source.Content = track.Sources == 0 ? Loc.T("Oturum yok") : track.App.Length > 0 ? track.App : Loc.T("Kaynak");
+            Source.ToolTip = track.Sources > 1 ? (Loc.Language == UiLanguage.English ? $"{track.Sources} media sessions · click for next" : $"{track.Sources} medya oturumu · tıklayınca sonrakine geç") : Loc.T("Windows medya oturumu");
+            trackDuration = track.Duration;
             if (!Timeline.IsMouseCaptureWithin)
             {
                 Timeline.Maximum = Math.Max(1, track.Duration);
                 Timeline.Value = track.Position;
             }
             Timeline.IsEnabled = track.CanSeek;
-            TimeTotal.Text = FormatTime(track.Duration);
+            Timeline.Tag = track.Playing;
+            UpdateRemaining(Timeline.Value);
+            NotifyTrackChange(track);
+            TrackLyrics(track);
         }
         catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
             UpdateMediaAppearance(null);
-            TrackTitle.Text = "Oturum bekleniyor";
-            TrackDetail.Text = "Windows medya oturumu tekrar denenecek";
+            TrackTitle.Text = Loc.T("Oturum bekleniyor");
+            TrackDetail.Text = Loc.T("Windows medya oturumu tekrar denenecek");
             Previous.IsEnabled = Play.IsEnabled = Next.IsEnabled = Stop.IsEnabled =
                 Timeline.IsEnabled = Source.IsEnabled = OpenPlayer.IsEnabled = false;
+            PlayingBolt.Visibility = Visibility.Collapsed;
         }
         finally { reading = false; }
     }
@@ -165,11 +199,11 @@ public partial class CapsuleWindow : Window
         {
             bool sent = await action();
             await RefreshAsync();
-            if (!sent) TrackDetail.Text = "Oynatıcı bu komutu kabul etmedi";
+            if (!sent) TrackDetail.Text = Loc.T("Oynatıcı bu komutu kabul etmedi");
         }
         catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            TrackDetail.Text = "Oynatıcı şu anda yanıt vermiyor";
+            TrackDetail.Text = Loc.T("Oynatıcı şu anda yanıt vermiyor");
         }
         finally { sending = false; }
     }
@@ -178,24 +212,49 @@ public partial class CapsuleWindow : Window
     private async void TogglePlayback(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Toggle));
     private async void NextTrack(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Next));
     private async void StopTrack(object sender, RoutedEventArgs e) => await ChangeAsync(() => media.SendAsync(MediaAction.Stop));
-    private async void NextSource(object sender, RoutedEventArgs e) => await ChangeAsync(media.NextSourceAsync);
+    private async void NextSource(object sender, RoutedEventArgs e)
+    {
+        if (trackSources > 1) await ChangeAsync(media.NextSourceAsync);
+    }
+
+    private void SetPlayVisual(bool playing)
+    {
+        Play.Content = playing ? Loc.T("Duraklat") : Loc.T("Oynat");
+        Ui.SetIcon(Play, Glyphs.Parse(playing ? Glyphs.Pause : Glyphs.Play));
+        Ui.SetFilled(Play, !playing);
+        Play.Padding = new Thickness(playing ? 10 : 11);
+        AutomationProperties.SetName(Play, playing ? Loc.T("Duraklat") : Loc.T("Oynat"));
+    }
+
+    private void PlayContext(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        var menu = TrackMenu(new ContextMenu { PlacementTarget = Play });
+        var stop = new MenuItem { Header = Loc.T("Oynatmayı durdur"), IsEnabled = Stop.IsEnabled };
+        stop.Click += async (_, _) => await ChangeAsync(() => media.SendAsync(MediaAction.Stop));
+        menu.Items.Add(stop);
+        var source = new MenuItem { Header = Loc.T("Sonraki medya kaynağı"), IsEnabled = trackSources > 1 };
+        source.Click += async (_, _) => await ChangeAsync(media.NextSourceAsync);
+        menu.Items.Add(source);
+        menu.IsOpen = true;
+    }
 
     private void OpenPlayerSource(object sender, RoutedEventArgs e)
     {
         if (!OpenPlayer.IsEnabled || reading || sending) return;
         if (!test && media is not DemoMedia && Screen.AllScreens.Any(screen => Native.HasFullscreen(handle, screen)))
         {
-            TrackDetail.Text = "Tam ekran kapanınca oynatıcıyı açabilirsin";
+            TrackDetail.Text = Loc.T("Tam ekran kapanınca oynatıcıyı açabilirsin");
             return;
         }
         try
         {
-            if (!media.OpenSource()) TrackDetail.Text = "Bu oynatıcı Windows uygulama listesinde bulunamadı";
+            if (!media.OpenSource()) TrackDetail.Text = Loc.T("Bu oynatıcı Windows uygulama listesinde bulunamadı");
         }
         catch (Exception error) when (error is System.Runtime.InteropServices.COMException
             or InvalidOperationException or UnauthorizedAccessException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
-            TrackDetail.Text = "Windows bu oynatıcıyı açamadı";
+            TrackDetail.Text = Loc.T("Windows bu oynatıcıyı açamadı");
         }
     }
     private async void SeekByMouse(object sender, MouseButtonEventArgs e) => await CommitSeekAsync();
@@ -212,6 +271,14 @@ public partial class CapsuleWindow : Window
     private void PositionChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (TimeCurrent is not null) TimeCurrent.Text = FormatTime(e.NewValue);
+        UpdateRemaining(e.NewValue);
+    }
+
+    private void UpdateRemaining(double position)
+    {
+        if (TimeTotal is null) return;
+        TimeTotal.Text = trackDuration <= 0 ? "0:00" : "-" + FormatTime(Math.Max(0, trackDuration - position));
+        TimeTotal.ToolTip = trackDuration <= 0 ? null : Loc.T("Toplam ") + FormatTime(trackDuration);
     }
 
     private static string FormatTime(double seconds)
@@ -222,8 +289,35 @@ public partial class CapsuleWindow : Window
 
     private void ShowMedia(object sender, RoutedEventArgs e) => SelectPane(MediaPane);
     private void ShowTimer(object sender, RoutedEventArgs e) => SelectPane(TimerPane);
-    private void ShowAudio(object sender, RoutedEventArgs e) => SelectPane(AudioPane);
     private void ShowShortcuts(object sender, RoutedEventArgs e) => SelectPane(ShortcutsPane);
+
+    private void ShowAudio(object sender, RoutedEventArgs e)
+    {
+        if (!MediaPane.IsVisible || sender == AudioTab) SelectPane(MediaPane);
+        bool open = sender == AudioTab || AudioPane.Visibility != Visibility.Visible;
+        AudioPane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        VolumeButton.SetResourceReference(BackgroundProperty, open ? "Selected" : "ControlFill");
+        audioTimer.IsEnabled = expanded && open;
+        if (open) RefreshAudio();
+    }
+
+    private void AudioPaneLeave(object sender, MouseEventArgs e)
+    {
+        if (AudioSlider.IsMouseCaptureWithin || VolumeButton.IsMouseOver) return;
+        AudioPane.Visibility = Visibility.Collapsed;
+        VolumeButton.SetResourceReference(BackgroundProperty, "ControlFill");
+        audioTimer.IsEnabled = false;
+    }
+
+    private void PreviousTabClick(object sender, RoutedEventArgs e) => CycleWorkspace(-1);
+    private void NextTabClick(object sender, RoutedEventArgs e) => CycleWorkspace(1);
+
+    private void TabRowClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource != TabRow && e.OriginalSource != TabStrip) return;
+        edgeHover.Reset(waitForExit: true);
+        Expand(false);
+    }
 
     private void SelectPane(FrameworkElement pane)
     {
@@ -231,25 +325,41 @@ public partial class CapsuleWindow : Window
         {
             bool selected = content == pane;
             content.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
-            tab.SetResourceReference(BackgroundProperty, selected ? "Accent" : "ControlFill");
-            tab.SetResourceReference(ForegroundProperty, selected ? "AccentInk" : "Ink");
-            AutomationProperties.SetItemStatus(tab, selected ? "Seçili" : "");
+            if (selected) tab.SetResourceReference(BackgroundProperty, "Selected");
+            else tab.Background = Brushes.Transparent;
+            tab.SetResourceReference(ForegroundProperty, selected ? "Ink" : "MutedInk");
+            AutomationProperties.SetItemStatus(tab, selected ? Loc.T("Seçili") : "");
         }
-        audioTimer.IsEnabled = expanded && pane == AudioPane;
+        AudioPane.Visibility = Visibility.Collapsed;
+        VolumeButton.SetResourceReference(BackgroundProperty, "ControlFill");
+        audioTimer.IsEnabled = false;
         UpdatePeakMeter();
         RefreshTimer();
-        if (pane == AudioPane) RefreshAudio();
         if (pane == ShortcutsPane) RefreshShortcuts();
         if (pane == ClipboardPane) LoadClips();
     }
 
-    private void RefreshShortcuts() => ShortcutList.ItemsSource = shortcutPaths.Select((path, index) =>
-        new ShortcutRow(index, path is null ? $"Kısayol {index + 1} · boş" : Shortcuts.Label(path), path is not null)).ToArray();
+    private void RefreshShortcuts()
+    {
+        int slots = Math.Clamp(preferences.LaunchSlots, 1, Shortcuts.Count);
+        bool compact = slots > 5;
+        var rows = shortcutPaths.Take(slots).Select((path, index) => new ShortcutRow(index, compact,
+            path is null ? $"Kısayol {index + 1} · boş" : Shortcuts.Label(path), path is not null,
+            path is null ? null : AppIcons.For(path),
+            path is null || Directory.Exists(path) ? Glyphs.Parse(Glyphs.Folder) : null)).ToArray();
+        ShortcutList.ItemsSource = rows;
+        QuickLaunch.ItemsSource = rows.Where(row => row.Configured).ToArray();
+        settingsWindow?.Refresh();
+    }
 
     private void OpenShortcut(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: int index } && shortcutPaths[index] is { } path)
-            ShortcutStatus.Text = Shortcuts.Launch(path, startShortcut) ?? "";
+        {
+            string? problem = Shortcuts.Launch(path, startShortcut);
+            ShortcutStatus.Text = problem ?? "";
+            if (problem is not null && MediaPane.IsVisible) TrackDetail.Text = problem;
+        }
     }
 
     private void EditShortcut(object sender, RoutedEventArgs e)
@@ -257,7 +367,7 @@ public partial class CapsuleWindow : Window
         edgeHover.Reset(waitForExit: true);
         var button = (Button)sender;
         int index = (int)button.Tag;
-        var menu = new ContextMenu { PlacementTarget = button };
+        var menu = TrackMenu(new ContextMenu { PlacementTarget = button });
         Add("Uygulama seç…", () => AssignShortcut(index, ShortcutKind.Application));
         Add("Klasör seç…", () => AssignShortcut(index, ShortcutKind.Folder));
         if (shortcutPaths[index] is not null) Add("Kısayolu kaldır", () => UpdateShortcut(index, null));
@@ -278,7 +388,7 @@ public partial class CapsuleWindow : Window
         if (path is null) return;
         if (!Shortcuts.Exists(path, kind))
         {
-            ShortcutStatus.Text = "Yerel bir uygulama, Windows kısayolu veya klasör seç.";
+            ShortcutStatus.Text = Loc.T("Yerel bir uygulama, Windows kısayolu veya klasör seç.");
             return;
         }
         UpdateShortcut(index, path);
@@ -299,14 +409,29 @@ public partial class CapsuleWindow : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            ShortcutStatus.Text = "Kısayol kaydedilemedi.";
+            ShortcutStatus.Text = Loc.T("Kısayol kaydedilemedi.");
         }
     }
 
-    internal sealed record ShortcutRow(int Index, string Label, bool Configured)
+    private void EditShortcutContext(object sender, MouseButtonEventArgs e)
     {
-        public string EditLabel => Configured ? "Düzenle" : "Seç…";
-        public string EditName => $"{Index + 1}. kısayolu {(Configured ? "düzenle" : "seç")}";
+        e.Handled = true;
+        EditShortcut(sender, e);
+    }
+
+    internal sealed record ShortcutRow(int Index, bool Compact, string Label, bool Configured, ImageSource? Icon = null, Geometry? Glyph = null)
+    {
+        public double Tile => Compact ? 40 : 48;
+        public double Cell => Compact ? 42 : 50;
+        public Thickness TilePadding => new(Compact ? 12 : 15);
+        public string EditLabel => Configured ? Loc.T("Düzenle") : Loc.T("Seç…");
+        public string EditName => $"{Index + 1}. kısayolu {(Configured ? Loc.T("düzenle") : Loc.T("seç"))}";
+        public Visibility OpenVisibility => Configured ? Visibility.Visible : Visibility.Hidden;
+        public double EditSize => Configured ? 18 : Tile;
+        public Thickness EditPadding => new(Configured ? 4.5 : Compact ? 13 : 16);
+        public HorizontalAlignment EditAlignment => Configured ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+        public VerticalAlignment EditVerticalAlignment => Configured ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        public Geometry EditGlyph => Glyphs.Parse(Configured ? Glyphs.Edit : Glyphs.Plus);
     }
 
     private void RefreshAudio()
@@ -316,12 +441,14 @@ public partial class CapsuleWindow : Window
             var state = audio.Read();
             if (!AudioSlider.IsMouseCaptureWithin) AudioSlider.Value = state.Percent;
             if (!AudioSlider.IsMouseCaptureWithin) AudioLevel.Text = $"%{state.Percent}";
-            Mute.Content = state.Muted ? "Sesi aç" : "Sessize al";
+            Mute.Content = state.Muted ? Loc.T("Sesi aç") : Loc.T("Sessize al");
+            Ui.SetIcon(Mute, Glyphs.Parse(state.Muted ? Glyphs.Muted : Glyphs.Speaker));
+            Ui.SetIcon(VolumeButton, Glyphs.Parse(state.Muted ? Glyphs.Muted : Glyphs.Speaker));
             Mute.IsEnabled = AudioSlider.IsEnabled = true;
         }
         catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or UnauthorizedAccessException)
         {
-            AudioLevel.Text = "Ses aygıtı yok";
+            AudioLevel.Text = Loc.T("Ses aygıtı yok");
             Mute.IsEnabled = AudioSlider.IsEnabled = false;
         }
     }
@@ -342,17 +469,18 @@ public partial class CapsuleWindow : Window
     internal void RefreshPeak()
     {
         double? peak = audioPeak.Read();
-        PeakLabel.Text = peak is null ? "Çıkış algılanmadı" : "Çıkış sinyali";
+        PeakLabel.Text = peak is null ? Loc.T("Çıkış algılanmadı") : Loc.T("Çıkış sinyali");
         PeakMeter.Value = peak is { } value ? Math.Round(value * 100) : 0;
         PeakMeter.Visibility = peak is null ? Visibility.Hidden : Visibility.Visible;
     }
 
     private void ChangeAudio(Action change)
     {
+        SuppressVolumeNotice();
         try { change(); }
         catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or UnauthorizedAccessException)
         {
-            AudioLevel.Text = "Ses aygıtına ulaşılamadı";
+            AudioLevel.Text = Loc.T("Ses aygıtına ulaşılamadı");
             return;
         }
         RefreshAudio();
@@ -377,6 +505,7 @@ public partial class CapsuleWindow : Window
         if (e.Delta == 0) return;
         e.Handled = true;
         AdjustVolume(Math.Sign(e.Delta) * 2);
+        if (sender == VolumeButton && AudioPane.Visibility != Visibility.Visible) ShowAudio(VolumeButton, e);
     }
 
     internal void AdjustVolume(int delta) => ChangeAudio(() => audio.SetLevel(audio.Read().Percent + delta));
@@ -392,16 +521,33 @@ public partial class CapsuleWindow : Window
     private void SetPinned(bool value)
     {
         pinned = value;
-        PinPanel.Content = value ? "Sabit" : "Sabitle";
+        if (value) { autoPopup = false; popupTimer.Stop(); }
+        PinPanel.Content = value ? Loc.T("Sabit") : Loc.T("Sabitle");
+        PinPanel.ToolTip = value ? Loc.T("Sabitlemeyi kaldır") : Loc.T("Sabitle");
         PinPanel.SetResourceReference(BackgroundProperty, value ? "Accent" : "ControlFill");
         PinPanel.SetResourceReference(ForegroundProperty, value ? "AccentInk" : "Ink");
-        AutomationProperties.SetName(PinPanel, value ? "Medya panelinin sabitlemesini kaldır" : "Medya panelini sabitle");
-        AutomationProperties.SetItemStatus(PinPanel, value ? "Sabit" : "");
+        AutomationProperties.SetName(PinPanel, value ? Loc.T("Medya panelinin sabitlemesini kaldır") : Loc.T("Medya panelini sabitle"));
+        AutomationProperties.SetItemStatus(PinPanel, value ? Loc.T("Sabit") : "");
     }
 
     private void Expand(bool open)
     {
         expanded = open;
+        seenInside = false;
+        leftPanelAt = null;
+        if (!open)
+        {
+            autoPopup = false;
+            popupTimer.Stop();
+            if (!keyboardMode && handle != IntPtr.Zero) Native.AllowActivation(handle, false);
+            if (ClipSearch.Visibility == Visibility.Visible) { ClipSearch.Clear(); ClipSearch.Visibility = Visibility.Collapsed; }
+        }
+        else if (noticeText is not null)
+        {
+            noticeText = null;
+            noticeTimer.Stop();
+            NoticeIcon.Visibility = NoticeMeter.Visibility = Visibility.Collapsed;
+        }
         Header.Expanded = open;
         horizontalScroll.Reset();
         if (open) Panel.Visibility = Visibility.Visible;
@@ -410,15 +556,19 @@ public partial class CapsuleWindow : Window
         UpdatePeakMeter();
         audioTimer.IsEnabled = open && AudioPane.Visibility == Visibility.Visible;
         if (audioTimer.IsEnabled) RefreshAudio();
+        UpdatePointerTimer();
         var layout = ApplyLayout();
-        AutomationProperties.SetItemStatus(Header, open ? "Genişletildi" : "Daraltıldı");
-        Animate(WidthProperty, layout.Width, 230);
-        Animate(HeightProperty, layout.Height, 230, () =>
+        AutomationProperties.SetItemStatus(Header, open ? Loc.T("Genişletildi") : Loc.T("Daraltıldı"));
+        bool stagger = preferences.StaggeredMotion && open;
+        IEasingFunction? spring = stagger ? new BackEase { Amplitude = .32, EasingMode = EasingMode.EaseOut } : null;
+        Animate(WidthProperty, layout.Width, stagger ? 360 : 230, easing: spring);
+        Animate(HeightProperty, layout.Height, stagger ? 360 : 230, () =>
         {
             if (!expanded) Panel.Visibility = Visibility.Collapsed;
-        });
+        }, stagger ? new BackEase { Amplitude = .32, EasingMode = EasingMode.EaseOut } : null);
         if (animationsEnabled())
-            Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(open ? 180 : 95)));
+            Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(open ? 180 : 95))
+            { BeginTime = TimeSpan.FromMilliseconds(stagger ? 150 : 0) });
         else
         {
             Panel.BeginAnimation(OpacityProperty, null);
@@ -426,7 +576,7 @@ public partial class CapsuleWindow : Window
         }
     }
 
-    private void Animate(DependencyProperty property, double to, int milliseconds, Action? finished = null)
+    private void Animate(DependencyProperty property, double to, int milliseconds, Action? finished = null, IEasingFunction? easing = null)
     {
         if (!animationsEnabled())
         {
@@ -437,29 +587,38 @@ public partial class CapsuleWindow : Window
         }
         var start = (double)GetValue(property);
         var animation = new DoubleAnimation(start, to, TimeSpan.FromMilliseconds(milliseconds))
-        { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        { EasingFunction = easing ?? new CubicEase { EasingMode = EasingMode.EaseOut } };
         if (finished is not null) animation.Completed += (_, _) => finished();
         BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
-    private Screen Display() => Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName == preferences.Monitor)
-        ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
+    private Screen Display()
+    {
+        if (preferences.FollowCursor && !expanded && !test && handle != IntPtr.Zero && Native.ReadPointer(handle, out var pointer, out _))
+            return Screen.FromPoint(pointer);
+        return Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName == preferences.Monitor)
+            ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
+    }
+
+    internal double UiScale => Math.Clamp(preferences.TextScale, 85, 130) / 100.0;
 
     private void PlaceAndCheck()
     {
         if (handle == IntPtr.Zero || hiddenByGesture) return;
         var screen = Display();
-        if (!test && Native.HasFullscreen(handle, screen))
+        if (!test && preferences.HideFullscreen && Native.HasFullscreen(handle, screen))
         {
             EndKeyboardMode();
             ResetHover();
             if (IsVisible) Hide();
+            PlaceCompanions();
             return;
         }
         if (!IsVisible && IsLoaded) Show();
         Native.Place(handle, AvailableWorkArea(screen), ActualWidth > 0 ? ActualWidth : Width,
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge,
-            DockLayout.For(preferences.Edge, preferences.Shape, expanded, preferences.ThinLine).Inset, HorizontalOffset, test);
+            DockLayout.For(preferences.Edge, preferences.Shape, expanded, ThinNow, noticeText is not null).Inset * UiScale, HorizontalOffset, test);
+        PlaceCompanions();
     }
 
     private void ResetHover()
@@ -474,6 +633,8 @@ public partial class CapsuleWindow : Window
         if (handle == IntPtr.Zero) return;
         bool shake = preferences.Shake != ShakeSensitivity.Off && !keyboardMode;
         bool hover = preferences.EdgeTrigger && IsVisible;
+        CheckRetract();
+        CheckIdleHide();
         if (!shake && !hover) { mouseShake.Reset(); return; }
         var screen = Display();
         if (Native.HasFullscreen(handle, screen) || !Native.ReadPointer(handle, out var point, out bool overPanel))
@@ -496,11 +657,11 @@ public partial class CapsuleWindow : Window
         if (hover)
         {
             double scale = Native.DpiScale(handle);
-            var compact = DockLayout.For(preferences.Edge, preferences.Shape, false, preferences.ThinLine);
-            int inset = (int)Math.Round(compact.Inset * scale);
+            var compact = DockLayout.For(preferences.Edge, preferences.Shape, false, ThinNow);
+            int inset = (int)Math.Round(compact.Inset * UiScale * scale);
             UpdateHover(now,
                 EdgeHover.InZone(screen.Bounds, AvailableWorkArea(screen), point, preferences.Edge, scale,
-                    HorizontalOffset, inset, compact.Width), overPanel);
+                    HorizontalOffset, inset, compact.Width * UiScale, preferences.EdgeZone), overPanel);
         }
     }
 
@@ -508,7 +669,54 @@ public partial class CapsuleWindow : Window
     {
         bool shake = preferences.Shake != ShakeSensitivity.Off;
         pointerTimer.Interval = TimeSpan.FromMilliseconds(shake ? 50 : 75);
-        pointerTimer.IsEnabled = !test && (shake || preferences.EdgeTrigger);
+        pointerTimer.IsEnabled = !test && (shake || preferences.EdgeTrigger || preferences.IdleHide
+            || expanded && (preferences.AutoRetract || autoPopup));
+    }
+
+    private ContextMenu TrackMenu(ContextMenu menu)
+    {
+        openMenus++;
+        menu.Closed += (_, _) => { openMenus = Math.Max(0, openMenus - 1); leftPanelAt = null; };
+        return menu;
+    }
+
+    private void CheckRetract()
+    {
+        if (!expanded || pinned || keyboardMode || openMenus > 0 || edgeHover.IsOpen) { leftPanelAt = null; return; }
+        if (!preferences.AutoRetract && !autoPopup) return;
+        if (Mouse.LeftButton == MouseButtonState.Pressed || Timeline.IsMouseCaptureWithin || AudioSlider.IsMouseCaptureWithin) return;
+        if (!Native.ReadPointer(handle, out _, out bool over)) return;
+        long now = Environment.TickCount64;
+        if (over) { seenInside = true; leftPanelAt = null; if (autoPopup) { autoPopup = false; popupTimer.Stop(); } return; }
+        if (!seenInside) return;
+        int delay = preferences.HoverResponse switch { EdgeResponse.Fast => 260, EdgeResponse.Deliberate => 800, _ => 450 };
+        if (now - (leftPanelAt ??= now) >= delay) Expand(false);
+    }
+
+    private void NotifyTrackChange(Track track)
+    {
+        string key = track.App + "\n" + track.Title + "\n" + track.Detail;
+        bool changed = lastTrackKey is not null && key != lastTrackKey && track.Sources > 0;
+        lastTrackKey = key;
+        if (!changed || !preferences.TrackPopup || test || expanded || hiddenByGesture || !IsVisible) return;
+        if (Screen.AllScreens.Any(screen => Native.HasFullscreen(handle, screen))) return;
+        long now = Environment.TickCount64;
+        if (now - lastPopup < 8000) return;
+        lastPopup = now;
+        SelectPane(MediaPane);
+        Expand(true);
+        autoPopup = true;
+        UpdatePointerTimer();
+        popupTimer.Stop();
+        popupTimer.Start();
+    }
+
+    private void FinishPopup()
+    {
+        popupTimer.Stop();
+        if (!autoPopup) return;
+        autoPopup = false;
+        if (expanded && !pinned && !IsMouseOver) Expand(false);
     }
 
     internal void ToggleOverlayVisibility()
@@ -517,6 +725,7 @@ public partial class CapsuleWindow : Window
         ResetHover();
         if (hiddenByGesture) Hide();
         else PlaceAndCheck();
+        PlaceCompanions();
     }
 
     private bool CanUseVisibilityHotkey() => preferences.VisibilityHotkey && !test && media is not DemoMedia
@@ -539,18 +748,45 @@ public partial class CapsuleWindow : Window
     private void OpenOptions(object sender, RoutedEventArgs e)
     {
         edgeHover.Reset(waitForExit: true);
+        if (test) return;
+        OpenSettings();
+    }
+
+    internal void OpenSettings(string? page = null)
+    {
+        if (settingsWindow is null)
+        {
+            settingsWindow = new SettingsWindow(new SettingsHost(this));
+            settingsWindow.Closed += (_, _) => settingsWindow = null;
+            settingsWindow.Show();
+        }
+        else
+        {
+            if (settingsWindow.WindowState == WindowState.Minimized) settingsWindow.WindowState = WindowState.Normal;
+            settingsWindow.Activate();
+        }
+        if (page is not null) settingsWindow.ShowPage(page);
+    }
+
+    private void OpenQuickMenu(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        edgeHover.Reset(waitForExit: true);
         var menu = BuildOptionsMenu((Button)sender, Native.Foreground);
+        Loc.Apply(menu);
         menu.IsOpen = true;
     }
 
     internal ContextMenu BuildOptionsMenu(Button target, IntPtr foregroundBeforeMenu)
     {
-        var menu = new ContextMenu { PlacementTarget = target };
+        var menu = TrackMenu(new ContextMenu { PlacementTarget = target });
+        var settingsItem = new MenuItem { Header = Loc.T("Tüm ayarlar…") };
+        settingsItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(() => OpenSettings()));
         foreach (var screen in Screen.AllScreens)
         {
             var item = new MenuItem
             {
-                Header = (screen.Primary ? "Ana ekran" : "Diğer ekran") +
+                Header = (screen.Primary ? Loc.T("Ana ekran") : Loc.T("Diğer ekran")) +
                     $" · {screen.Bounds.Width} × {screen.Bounds.Height} · {screen.DeviceName}",
                 IsCheckable = true,
                 IsChecked = screen.DeviceName == Display().DeviceName
@@ -561,51 +797,52 @@ public partial class CapsuleWindow : Window
             };
             menu.Items.Add(item);
         }
-        var dock = new MenuItem { Header = "Konum" };
-        dock.Items.Add(Choice("Üst", preferences.Edge == DockEdge.Top, () => SetPreferences(preferences with { Edge = DockEdge.Top })));
-        dock.Items.Add(Choice("Alt", preferences.Edge == DockEdge.Bottom, () => SetPreferences(preferences with { Edge = DockEdge.Bottom })));
-        dock.Items.Add(Choice("Sol", preferences.Edge == DockEdge.Left, () => SetPreferences(preferences with { Edge = DockEdge.Left })));
-        dock.Items.Add(Choice("Sağ", preferences.Edge == DockEdge.Right, () => SetPreferences(preferences with { Edge = DockEdge.Right })));
+        var dock = new MenuItem { Header = Loc.T("Konum") };
+        dock.Items.Add(Choice(Loc.T("Üst"), preferences.Edge == DockEdge.Top, () => SetPreferences(preferences with { Edge = DockEdge.Top })));
+        dock.Items.Add(Choice(Loc.T("Alt"), preferences.Edge == DockEdge.Bottom, () => SetPreferences(preferences with { Edge = DockEdge.Bottom })));
+        dock.Items.Add(Choice(Loc.T("Sol"), preferences.Edge == DockEdge.Left, () => SetPreferences(preferences with { Edge = DockEdge.Left })));
+        dock.Items.Add(Choice(Loc.T("Sağ"), preferences.Edge == DockEdge.Right, () => SetPreferences(preferences with { Edge = DockEdge.Right })));
         dock.Items.Add(BuildOffsetMenu(menu));
         menu.Items.Add(dock);
-        menu.Items.Add(Choice("Kenarda bekleyince aç", preferences.EdgeTrigger,
+        menu.Items.Add(Choice(Loc.T("Kenarda bekleyince aç"), preferences.EdgeTrigger,
             () => SetPreferences(preferences with { EdgeTrigger = !preferences.EdgeTrigger })));
-        var timing = new MenuItem { Header = "Kenar bekleme süresi" };
-        timing.Items.Add(Choice("Hızlı", preferences.HoverResponse == EdgeResponse.Fast,
+        var timing = new MenuItem { Header = Loc.T("Kenar bekleme süresi") };
+        timing.Items.Add(Choice(Loc.T("Hızlı"), preferences.HoverResponse == EdgeResponse.Fast,
             () => SetPreferences(preferences with { HoverResponse = EdgeResponse.Fast })));
-        timing.Items.Add(Choice("Dengeli", preferences.HoverResponse == EdgeResponse.Balanced,
+        timing.Items.Add(Choice(Loc.T("Dengeli"), preferences.HoverResponse == EdgeResponse.Balanced,
             () => SetPreferences(preferences with { HoverResponse = EdgeResponse.Balanced })));
-        timing.Items.Add(Choice("Yavaş", preferences.HoverResponse == EdgeResponse.Deliberate,
+        timing.Items.Add(Choice(Loc.T("Yavaş"), preferences.HoverResponse == EdgeResponse.Deliberate,
             () => SetPreferences(preferences with { HoverResponse = EdgeResponse.Deliberate })));
         menu.Items.Add(timing);
-        menu.Items.Add(Choice("Çift tıklamayla genişlet", preferences.DoubleClickToExpand,
+        menu.Items.Add(Choice(Loc.T("Çift tıklamayla genişlet"), preferences.DoubleClickToExpand,
             () => SetPreferences(preferences with { DoubleClickToExpand = !preferences.DoubleClickToExpand })));
-        var shake = new MenuItem { Header = "Fareyi sallayarak göster veya gizle" };
-        shake.Items.Add(ShakeChoice("Kapalı", ShakeSensitivity.Off));
-        shake.Items.Add(ShakeChoice("Düşük hassasiyet", ShakeSensitivity.Low));
-        shake.Items.Add(ShakeChoice("Orta hassasiyet", ShakeSensitivity.Normal));
-        shake.Items.Add(ShakeChoice("Yüksek hassasiyet", ShakeSensitivity.High));
+        var shake = new MenuItem { Header = Loc.T("Fareyi sallayarak göster veya gizle") };
+        shake.Items.Add(ShakeChoice(Loc.T("Kapalı"), ShakeSensitivity.Off));
+        shake.Items.Add(ShakeChoice(Loc.T("Düşük hassasiyet"), ShakeSensitivity.Low));
+        shake.Items.Add(ShakeChoice(Loc.T("Orta hassasiyet"), ShakeSensitivity.Normal));
+        shake.Items.Add(ShakeChoice(Loc.T("Yüksek hassasiyet"), ShakeSensitivity.High));
         menu.Items.Add(shake);
         if (media is not DemoMedia)
         {
-            var hotkey = Choice(visibilityHotkey.RegistrationFailed ? "Alt+H kullanılamıyor" : "Alt+H ile göster veya gizle",
+            string chord = OverlayHotkey.Describe(preferences.HotkeyModifiers, preferences.HotkeyKey);
+            var hotkey = Choice(visibilityHotkey.RegistrationFailed ? $"{chord} kullanılamıyor" : $"{chord} ile göster veya gizle",
                 preferences.VisibilityHotkey, () =>
                 {
                     SetPreferences(preferences with { VisibilityHotkey = !preferences.VisibilityHotkey });
                     UpdateVisibilityHotkey();
-                    if (visibilityHotkey.RegistrationFailed) TrackDetail.Text = "Windows Alt+H kısayolunu kaydedemedi";
+                    if (visibilityHotkey.RegistrationFailed) TrackDetail.Text = Loc.T("Windows Alt+H kısayolunu kaydedemedi");
                 });
             menu.Items.Add(hotkey);
         }
         if (clipboard is WindowsClipboard)
-            menu.Items.Add(Choice("Panoyu otomatik kaydet", preferences.CaptureClipboard,
+            menu.Items.Add(Choice(Loc.T("Panoyu otomatik kaydet"), preferences.CaptureClipboard,
                 () => SetPreferences(preferences with { CaptureClipboard = !preferences.CaptureClipboard })));
-        var appearance = new MenuItem { Header = "Görünüm" };
-        appearance.Items.Add(Choice("Koyu", preferences.Colors == ColorMode.Dark, () => SetPreferences(preferences with { Colors = ColorMode.Dark })));
-        appearance.Items.Add(Choice("Açık", preferences.Colors == ColorMode.Light, () => SetPreferences(preferences with { Colors = ColorMode.Light })));
-        appearance.Items.Add(Choice("Windows temasını izle", preferences.Colors == ColorMode.Windows,
+        var appearance = new MenuItem { Header = Loc.T("Görünüm") };
+        appearance.Items.Add(Choice(Loc.T("Koyu"), preferences.Colors == ColorMode.Dark, () => SetPreferences(preferences with { Colors = ColorMode.Dark })));
+        appearance.Items.Add(Choice(Loc.T("Açık"), preferences.Colors == ColorMode.Light, () => SetPreferences(preferences with { Colors = ColorMode.Light })));
+        appearance.Items.Add(Choice(Loc.T("Windows temasını izle"), preferences.Colors == ColorMode.Windows,
             () => SetPreferences(preferences with { Colors = ColorMode.Windows })));
-        var accents = new MenuItem { Header = "Vurgu rengi" };
+        var accents = new MenuItem { Header = Loc.T("Vurgu rengi") };
         accents.Items.Add(AccentMenuItem("Nane", AccentChoice.Mint));
         accents.Items.Add(AccentMenuItem("Mavi", AccentChoice.Blue));
         accents.Items.Add(AccentMenuItem("Mor", AccentChoice.Violet));
@@ -613,40 +850,40 @@ public partial class CapsuleWindow : Window
         accents.Items.Add(AccentMenuItem("Gül", AccentChoice.Rose));
         accents.Items.Add(AccentMenuItem("Windows vurgu rengini izle", AccentChoice.Windows));
         appearance.Items.Add(accents);
-        var shape = new MenuItem { Header = "Üst kenar biçimi" };
-        shape.Items.Add(Choice("Kapsül", preferences.Shape == TopShape.Capsule,
+        var shape = new MenuItem { Header = Loc.T("Üst kenar biçimi") };
+        shape.Items.Add(Choice(Loc.T("Kapsül"), preferences.Shape == TopShape.Capsule,
             () => SetPreferences(preferences with { Shape = TopShape.Capsule })));
-        shape.Items.Add(Choice("Çentik", preferences.Shape == TopShape.Notch,
+        shape.Items.Add(Choice(Loc.T("Çentik"), preferences.Shape == TopShape.Notch,
             () => SetPreferences(preferences with { Shape = TopShape.Notch })));
         appearance.Items.Add(shape);
-        appearance.Items.Add(Choice("Kapalıyken ince şerit", preferences.ThinLine,
+        appearance.Items.Add(Choice(Loc.T("Kapalıyken ince şerit"), preferences.ThinLine,
             () => SetPreferences(preferences with { ThinLine = !preferences.ThinLine })));
-        appearance.Items.Add(Choice("Boş alana çift tıklayınca biçimi değiştir", preferences.DoubleClickThinLine,
+        appearance.Items.Add(Choice(Loc.T("Boş alana çift tıklayınca biçimi değiştir"), preferences.DoubleClickThinLine,
             () => SetPreferences(preferences with { DoubleClickThinLine = !preferences.DoubleClickThinLine })));
-        appearance.Items.Add(Choice("Albüm kapağını arka plana yansıt", preferences.ArtworkAmbience,
+        appearance.Items.Add(Choice(Loc.T("Albüm kapağını arka plana yansıt"), preferences.ArtworkAmbience,
             () => SetPreferences(preferences with { ArtworkAmbience = !preferences.ArtworkAmbience })));
-        var clocks = new MenuItem { Header = "Kapsülde saat" };
+        var clocks = new MenuItem { Header = Loc.T("Kapsülde saat") };
         clocks.Items.Add(Choice("Boşta saati kapat", preferences.Clock == IdleClockStyle.Off,
             () => SetPreferences(preferences with { Clock = IdleClockStyle.Off })));
         clocks.Items.Add(Choice("Büyük saat", preferences.Clock == IdleClockStyle.Bold,
             () => SetPreferences(preferences with { Clock = IdleClockStyle.Bold })));
         clocks.Items.Add(Choice("Noktalı saat", preferences.Clock == IdleClockStyle.Dots,
             () => SetPreferences(preferences with { Clock = IdleClockStyle.Dots })));
-        clocks.Items.Add(Choice("Medya oynarken saati göster", preferences.ClockWhilePlaying,
+        clocks.Items.Add(Choice(Loc.T("Medya oynarken saati göster"), preferences.ClockWhilePlaying,
             () => SetPreferences(preferences with { ClockWhilePlaying = !preferences.ClockWhilePlaying })));
         appearance.Items.Add(clocks);
-        var tabs = new MenuItem { Header = "Sekme biçimi" };
-        tabs.Items.Add(Choice("Metin", preferences.Tabs == TabAppearance.Labels,
+        var tabs = new MenuItem { Header = Loc.T("Sekme biçimi") };
+        tabs.Items.Add(Choice(Loc.T("Metin"), preferences.Tabs == TabAppearance.Labels,
             () => SetPreferences(preferences with { Tabs = TabAppearance.Labels })));
-        tabs.Items.Add(Choice("Simge", preferences.Tabs == TabAppearance.Icons,
+        tabs.Items.Add(Choice(Loc.T("Simge"), preferences.Tabs == TabAppearance.Icons,
             () => SetPreferences(preferences with { Tabs = TabAppearance.Icons })));
-        tabs.Items.Add(Choice("Nokta", preferences.Tabs == TabAppearance.Dots,
+        tabs.Items.Add(Choice(Loc.T("Nokta"), preferences.Tabs == TabAppearance.Dots,
             () => SetPreferences(preferences with { Tabs = TabAppearance.Dots })));
         appearance.Items.Add(tabs);
         menu.Items.Add(appearance);
         var keyboard = new MenuItem
         {
-            Header = keyboardMode ? "Klavye odağını bırak" : "Klavye ile kullan",
+            Header = keyboardMode ? Loc.T("Klavye odağını bırak") : Loc.T("Klavye ile kullan"),
             ToolTip = "Tab ile gezin, Esc ile odağı bırak"
         };
         keyboard.Click += (_, _) =>
@@ -660,8 +897,9 @@ public partial class CapsuleWindow : Window
                 }));
         };
         menu.Items.Add(keyboard);
+        menu.Items.Add(settingsItem);
         menu.Items.Add(new Separator());
-        var quit = new MenuItem { Header = "Kiyan’ı kapat" };
+        var quit = new MenuItem { Header = Loc.T("Kiyan’ı kapat") };
         quit.Click += (_, _) => Close();
         menu.Items.Add(quit);
         SettingsMenuSearch.Attach(menu);
@@ -676,10 +914,30 @@ public partial class CapsuleWindow : Window
 
     private DockLayout ApplyLayout()
     {
-        var layout = DockLayout.For(preferences.Edge, preferences.Shape, expanded, preferences.ThinLine);
+        var layout = DockLayout.For(preferences.Edge, preferences.Shape, expanded, ThinNow, noticeText is not null);
         Header.DoubleClickToExpand = preferences.DoubleClickToExpand;
         Header.DoubleClickLayout = preferences.DoubleClickThinLine && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
-        Header.ToolTip = preferences.DoubleClickToExpand && !expanded ? "Çift tıklayarak aç" : null;
+        Header.ToolTip = preferences.DoubleClickToExpand && !expanded ? Loc.T("Çift tıklayarak aç") : null;
+        Header.Opacity = expanded ? 0 : 1;
+        Header.IsHitTestVisible = Header.Focusable = !expanded;
+        double thickness = Math.Clamp(preferences.LineThickness, 2, 8);
+        if (layout.Vertical)
+        {
+            LineMark.Width = DockLayout.SideLineWidth; LineMark.Height = DockLayout.SideLineHeight - 16;
+            LineBar.Width = thickness; LineBar.Height = double.NaN;
+            LineBar.HorizontalAlignment = preferences.Edge == DockEdge.Left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            LineBar.VerticalAlignment = VerticalAlignment.Stretch;
+        }
+        else
+        {
+            LineMark.Width = 96; LineMark.Height = 12;
+            LineBar.Height = thickness; LineBar.Width = double.NaN;
+            LineBar.HorizontalAlignment = HorizontalAlignment.Stretch;
+            LineBar.VerticalAlignment = preferences.Edge == DockEdge.Bottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        }
+        LineBar.CornerRadius = new CornerRadius(thickness / 2);
+        double uiScale = UiScale;
+        Shell.LayoutTransform = uiScale == 1 ? Transform.Identity : new ScaleTransform(uiScale, uiScale);
         WideHeader.Visibility = layout.HasGrip || layout.HasThinLine ? Visibility.Collapsed : Visibility.Visible;
         SideGrip.Visibility = layout.HasGrip ? Visibility.Visible : Visibility.Collapsed;
         NotchAccent.Visibility = layout.HasNotch ? Visibility.Visible : Visibility.Collapsed;
@@ -699,7 +957,28 @@ public partial class CapsuleWindow : Window
         Shell.CornerRadius = layout.Corners;
         HeaderRow.Height = new GridLength(layout.HeaderHeight);
         UpdateHeaderText();
-        return layout;
+        return uiScale == 1 ? layout : layout with { Width = layout.Width * uiScale, Height = layout.Height * uiScale, Inset = layout.Inset * uiScale };
+    }
+
+    private double idleOpacity = 1;
+
+    private void CheckIdleHide()
+    {
+        bool idle = preferences.IdleHide && !expanded && !hasMedia && countdownHeader is null && noticeText is null && !keyboardMode;
+        double target = 1;
+        if (idle && Native.ReadPointer(handle, out var pointer, out bool over) && Native.WindowBounds(handle, out var bounds))
+        {
+            double reach = 70 * Native.DpiScale(handle);
+            bool near = over || pointer.X > bounds.Left - reach && pointer.X < bounds.Right + reach
+                && pointer.Y > bounds.Top - reach && pointer.Y < bounds.Bottom + reach;
+            target = near ? 1 : 0;
+        }
+        Shell.IsHitTestVisible = target > 0;
+        if (target == idleOpacity) return;
+        idleOpacity = target;
+        if (animationsEnabled()) Shell.BeginAnimation(OpacityProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(220)));
+        else { Shell.BeginAnimation(OpacityProperty, null); Shell.Opacity = target; }
+        PlaceCompanions();
     }
 
     private static MenuItem Choice(string title, bool selected, Action choose)
@@ -716,8 +995,18 @@ public partial class CapsuleWindow : Window
             preferences.HoverResponse != value.HoverResponse || preferences.ThinLine != value.ThinLine;
         bool captureChanged = preferences.CaptureClipboard != value.CaptureClipboard;
         bool shakeChanged = preferences.Shake != value.Shake;
-        bool tabsChanged = preferences.Tabs != value.Tabs;
+        bool tabsChanged = preferences.Tabs != value.Tabs || preferences.TimerTabOn != value.TimerTabOn
+            || preferences.ClipboardTabOn != value.ClipboardTabOn || preferences.LaunchTabOn != value.LaunchTabOn;
+        bool startupChanged = preferences.LaunchAtStartup != value.LaunchAtStartup;
+        bool slotsChanged = preferences.LaunchSlots != value.LaunchSlots;
+        visibilityHotkey.Configure(value.HotkeyModifiers, value.HotkeyKey);
         preferences = value;
+        shelf.MaxItems = value.ClipLimit;
+        shelf.RetentionDays = value.ClipRetention;
+        if (!IsDemo) WindowsClipboard.Exclusions = value.ClipExclusions.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        if (startupChanged && !test && media is not DemoMedia) Startup.Apply(value.LaunchAtStartup);
+        ApplySeekStyle();
+        if (slotsChanged) RefreshShortcuts();
         if (captureChanged) UpdateCapture();
         if (edgeChanged) ResetHover();
         if (shakeChanged) mouseShake.Reset();
@@ -732,14 +1021,34 @@ public partial class CapsuleWindow : Window
         }
         PlaceAndCheck();
         SavePreferences();
+        ApplyOsdHiding();
+        ApplyExtras();
+        settingsWindow?.Refresh();
     }
+
+    internal OverlayPreferences Preferences => preferences;
+    internal bool IsDemo => test || media is DemoMedia;
+    internal bool CanCaptureClipboard => clipboard is WindowsClipboard;
+    internal bool HotkeyUnavailable => visibilityHotkey.RegistrationFailed;
+    internal string? ShortcutPath(int index) => shortcutPaths[index];
+
+    internal void PreviewPanel()
+    {
+        if (hiddenByGesture) ToggleOverlayVisibility();
+        if (!expanded) Expand(true);
+    }
+
+    private void ApplySeekStyle() => Timeline.SetResourceReference(StyleProperty, preferences.Seek switch
+    {
+        SeekStyle.Wave => "SeekWave", SeekStyle.Equalizer => "SeekEq", _ => "SeekClassic"
+    });
 
     private void SavePreferences()
     {
         if (test) return;
         try { preferences.Save(); }
-        catch (IOException) { TrackDetail.Text = "Tercih bu oturum için geçerli"; }
-        catch (UnauthorizedAccessException) { TrackDetail.Text = "Tercih bu oturum için geçerli"; }
+        catch (IOException) { TrackDetail.Text = Loc.T("Tercih bu oturum için geçerli"); }
+        catch (UnauthorizedAccessException) { TrackDetail.Text = Loc.T("Tercih bu oturum için geçerli"); }
     }
 
 }

@@ -14,11 +14,22 @@ public partial class CapsuleWindow
     private void Preset(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string minutes } && int.TryParse(minutes, out var length))
-            timer.SetMode(TimeSpan.FromMinutes(length));
+        {
+            lastCountdown = TimeSpan.FromMinutes(length);
+            timer.SetMode(lastCountdown);
+        }
         RefreshTimer();
     }
 
+    private TimeSpan lastCountdown = TimeSpan.FromMinutes(5);
+    private bool completionAnnounced;
+
     private void StartStopwatchMode(object sender, RoutedEventArgs e) { timer.SetMode(null); RefreshTimer(); }
+    private void StartCountdownMode(object sender, RoutedEventArgs e)
+    {
+        if (timer.Target is null) timer.SetMode(lastCountdown);
+        RefreshTimer();
+    }
     private void ResetTimer(object sender, RoutedEventArgs e) { timer.Reset(); RefreshTimer(); }
     private void ToggleTimer(object sender, RoutedEventArgs e) { timer.Toggle(); RefreshTimer(); }
     private void AddLap(object sender, RoutedEventArgs e) { timer.Lap(); RefreshTimer(); }
@@ -33,24 +44,38 @@ public partial class CapsuleWindow
         bool started = timer.Elapsed > TimeSpan.Zero;
         string display = countdown ? FormatTime(Math.Ceiling(value.TotalSeconds)) : FormatStopwatch(value);
 
-        countdownHeader = !countdown ? null : complete ? "Zaman · Süre doldu"
+        countdownHeader = !countdown ? null : complete ? Loc.T("Zaman · Süre doldu")
             : timer.Running || started ? $"Zaman · {display}" : null;
+        if (complete && !completionAnnounced)
+        {
+            completionAnnounced = true;
+            if (preferences.TimerSound && !test) System.Media.SystemSounds.Asterisk.Play();
+        }
+        else if (!complete) completionAnnounced = false;
         UpdateHeaderText();
         timerRefresh.IsEnabled = IsVisible && timer.Running && (showTimer || countdown && !expanded);
         if (!showTimer) return;
 
         TimerTime.Text = display;
-        TimerToggle.Content = timer.Running ? "Duraklat" : started ? "Sürdür" : "Başlat";
+        TimerTime.FontSize = countdown ? 34 : display.Length > 9 ? 24 : 28;
+        TimerToggle.Content = timer.Running ? Loc.T("Duraklat") : started ? Loc.T("Sürdür") : Loc.T("Başlat");
+        Ui.SetIcon(TimerToggle, Glyphs.Parse(timer.Running ? Glyphs.Pause : Glyphs.Play));
+        Ui.SetFilled(TimerToggle, !timer.Running);
         TimerToggle.IsEnabled = !complete;
         LapButton.Visibility = countdown ? Visibility.Collapsed : Visibility.Visible;
         LapButton.IsEnabled = timer.Running && timer.Laps.Count < TimerState.MaxLaps;
         LapPanel.Visibility = countdown ? Visibility.Collapsed : Visibility.Visible;
         CountdownMeter.Visibility = countdown ? Visibility.Visible : Visibility.Collapsed;
-        Grid.SetColumnSpan(TimerControls, countdown ? 2 : 1);
+        PresetRow.Visibility = countdown && !timer.Running && !started ? Visibility.Visible : Visibility.Collapsed;
+        CountdownMeter.Margin = new Thickness(30, 0, 30, PresetRow.Visibility == Visibility.Visible ? 0 : 12);
+        CountdownMode.SetResourceReference(BackgroundProperty, countdown ? "Accent" : "ControlFill");
+        CountdownMode.SetResourceReference(ForegroundProperty, countdown ? "AccentInk" : "Ink");
+        StopwatchMode.SetResourceReference(BackgroundProperty, countdown ? "ControlFill" : "Accent");
+        StopwatchMode.SetResourceReference(ForegroundProperty, countdown ? "Ink" : "AccentInk");
         if (timer.Target is { } target)
             CountdownMeter.Value = Math.Clamp((1 - value.TotalMilliseconds / target.TotalMilliseconds) * 100, 0, 100);
 
-        string status = complete ? "Süre doldu" : timer.Running ? "Sürüyor" : started ? "Duraklatıldı" : "Hazır";
+        string status = complete ? Loc.T("Süre doldu") : timer.Running ? Loc.T("Sürüyor") : started ? Loc.T("Duraklatıldı") : Loc.T("Hazır");
         if (TimerStatus.Text != status)
         {
             TimerStatus.Text = status;

@@ -183,7 +183,7 @@ internal static class SelfTest
                 "Kapsülün erişilebilir adı ve klavye denetimi");
             ((IInvokeProvider)headerPeer.GetPattern(PatternInterface.Invoke)).Invoke();
             await Task.Delay(320);
-            Require(window.ActualWidth > 345 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
+            Require(window.ActualWidth > DockLayout.ExpandedWidth - 15 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
             Require(AutomationProperties.GetItemStatus(window.Header) == "Genişletildi", "Kapsülün açık durumu");
             Require(window.PeakMeter.IsVisible && window.PeakMeter.Value == 62, "Sentetik sinyal göstergesi");
             Require(window.PeakMeter.Template.FindName("PART_Indicator", window.PeakMeter) is Border { ActualWidth: > 5 },
@@ -202,7 +202,7 @@ internal static class SelfTest
             Wheel(window.TabStrip, 120);
             Require(window.MediaPane.IsVisible, "Tekerlek önceki sekmeye geçti");
             Wheel(window.TabStrip, 120);
-            Require(window.ClipboardPane.IsVisible, "Tekerlek sekme başında sarıyor");
+            Require(window.ShortcutsPane.IsVisible, "Tekerlek sekme başında sarıyor");
             Wheel(window.TabStrip, -120);
             Require(window.MediaPane.IsVisible, "Tekerlek sekme sonunda sarıyor");
             Point inPanel = window.Panel.PointToScreen(new Point(70, 25));
@@ -217,7 +217,7 @@ internal static class SelfTest
                 "Yatay kaydırmanın toplamı sağdaki sekmeye geçirir");
             Require(HorizontalWheel(handle, 120, 60, inPanel) && window.TimerPane.IsVisible,
                 "Yatay kaydırmanın ataleti sekmeyi yeniden değiştirmez");
-            Require(HorizontalWheel(handle, 120, 300, inPanel) && window.AudioPane.IsVisible,
+            Require(HorizontalWheel(handle, 120, 300, inPanel) && window.ClipboardPane.IsVisible,
                 "Yeni yatay hareket sonraki sekmeye geçirir");
             Require(HorizontalWheel(handle, -120, 550, inPanel) && window.TimerPane.IsVisible,
                 "Negatif yatay kaydırma sola geçirir");
@@ -391,7 +391,14 @@ internal static class SelfTest
             Require(OverlayPreferences.Load(settings) is { ThinLine: true, DoubleClickThinLine: true }
                 && new OverlayPreferences() is { ThinLine: false, DoubleClickThinLine: false }, "İnce şerit tercihleri");
             Require(OverlayPreferences.Load(settings).Tabs == TabAppearance.Dots &&
-                new OverlayPreferences().Tabs == TabAppearance.Labels, "Sekme görünümü kaydedilir ve varsayılan metindir");
+                new OverlayPreferences().Tabs == TabAppearance.Icons, "Sekme görünümü kaydedilir ve varsayılan simgedir");
+            new OverlayPreferences(Surface: SurfaceStyle.Lavender, Seek: SeekStyle.Wave, SideOffset: 30, LineThickness: 7,
+                AutoRetract: false, TrackPopup: true, TimerSound: false, ClipLimit: 50).Save(settings);
+            Require(OverlayPreferences.Load(settings) is { Surface: SurfaceStyle.Lavender, Seek: SeekStyle.Wave, SideOffset: 30,
+                LineThickness: 7, AutoRetract: false, TrackPopup: true, TimerSound: false, ClipLimit: 50 }
+                && new OverlayPreferences() is { Surface: SurfaceStyle.Black, Seek: SeekStyle.Classic, SideOffset: 0, LineThickness: 4,
+                    AutoRetract: true, TrackPopup: false, TimerSound: true, LaunchAtStartup: false, ClipLimit: 20 },
+                "Yüzey, ilerleme stili, yan konum, çizgi kalınlığı, geri çekilme, bildirim ve pano sınırı tercihleri");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));
@@ -499,7 +506,7 @@ internal static class SelfTest
             Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanır");
             motion = false;
             Click(window.Header);
-            Require(window.Width == 404 && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
+            Require(window.Width == DockLayout.ExpandedWidth && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
             Click(window.Header);
             Require(window.Width == 236 && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
             window.ToggleOverlayVisibility();
@@ -548,7 +555,7 @@ internal static class SelfTest
                 "Üst çentik görünümü ve ölçüleri");
             Click(window.Header);
             window.UpdateLayout();
-            Require(window.Width == 404 && window.Height == 255 && window.Panel.IsVisible && window.NotchAccent.IsVisible,
+            Require(window.Width == DockLayout.ExpandedWidth && window.Height == DockLayout.ExpandedHeight && window.Panel.IsVisible && window.NotchAccent.IsVisible,
                 "Çentik genişleyince panel açık");
             CaptureTheme("kiyan-ust-centik.png");
             Click(window.Header);
@@ -559,7 +566,7 @@ internal static class SelfTest
                 "Solda dikey tutamak");
             CaptureTheme("kiyan-sol-tutamak.png");
             Click(window.Header);
-            Require(window.Width == 404 && window.Height == 255 && window.WideHeader.IsVisible && window.Panel.IsVisible,
+            Require(window.Width == DockLayout.ExpandedWidth && window.Height == DockLayout.ExpandedHeight && window.TabStrip.IsVisible && window.Panel.IsVisible,
                 "Dikey tutamak paneli açar");
             Click(window.Header);
             window.SetPreferences(new(Edge: DockEdge.Right));
@@ -644,7 +651,7 @@ internal static class SelfTest
                 AutomationProperties.GetHelpText(window.Header) == "İnce şerit", "Erişilebilir, saydam ince şerit");
             CaptureTheme("kiyan-ince-serit.png");
             Click(window.Header);
-            Require(window.Panel.IsVisible && window.Width == 404 && !window.ThinHeader.IsVisible,
+            Require(window.Panel.IsVisible && window.Width == DockLayout.ExpandedWidth && !window.ThinHeader.IsVisible,
                 "İnce şeritten tam panel açılır");
             Click(window.Header);
             Require(window.ThinHeader.IsVisible, "Panel kapanınca şeride döner");
@@ -653,9 +660,14 @@ internal static class SelfTest
                 "Önceki çentik biçimine geri döner");
             window.SetPreferences(new(Edge: DockEdge.Bottom, ThinLine: true, DoubleClickThinLine: true, BottomOffset: 75));
             Require(window.ThinHeader.IsVisible && window.HorizontalOffset == 75, "Alt şerit yatay ofseti korur");
-            window.SetPreferences(new(Edge: DockEdge.Right, ThinLine: true, DoubleClickThinLine: true));
-            Require(window.SideGrip.IsVisible && !window.Header.HandleLayoutClick(blank: true, clickCount: 2),
-                "Yan kenarda dikey tutamak ve mevcut davranış korunur");
+            window.SetPreferences(new(Edge: DockEdge.Right, ThinLine: true, DoubleClickThinLine: true, LineThickness: 3));
+            window.UpdateLayout();
+            Require(window.ThinHeader.IsVisible && !window.SideGrip.IsVisible && window.Width == DockLayout.SideLineWidth
+                && window.LineBar.ActualWidth == 3 && !window.Header.HandleLayoutClick(blank: true, clickCount: 2),
+                "Yan kenarda dikey ince çizgi ve kalınlık");
+            CaptureTheme("kiyan-yan-cizgi.png");
+            window.SetPreferences(new(Edge: DockEdge.Right));
+            Require(window.SideGrip.IsVisible, "Yan kenarda dikey tutamak korunur");
             results.Add("İnce şerit: Üst ve alt kenar, boş alanda çift tıklama, genişletme, eski biçimi geri getirme ve kayıt geçti.");
             demoMedia.HasSession = true;
             demoMedia.DemoArtwork = null;
@@ -667,7 +679,7 @@ internal static class SelfTest
             var mediaTabPeer = new ButtonAutomationPeer(window.MediaTab);
             Require(window.MediaTab.Content is CapsuleWindow.TabVisual { Label: "Medya" } &&
                 window.MediaTab.ContentTemplate == window.Resources["WorkspaceTabIcon"] &&
-                window.MediaTab.ActualWidth == 43 && mediaTabPeer.GetName() == "Medya",
+                window.MediaTab.ActualWidth == 32 && mediaTabPeer.GetName() == "Medya",
                 "Simge sekmesi çizilir ve erişilebilir adı kalır");
             CaptureTheme("kiyan-simge-sekmeler.png");
             Click(window.TimerTab);
@@ -676,7 +688,7 @@ internal static class SelfTest
             Require(window.TimerPane.IsVisible &&
                 new ButtonAutomationPeer(window.TimerTab).GetItemStatus() == "Seçili" &&
                 window.TimerTab.ContentTemplate == window.Resources["WorkspaceTabDot"] &&
-                window.TimerTab.ActualWidth == 30, "Noktalı biçim seçili sekmeyi korur");
+                window.TimerTab.ActualWidth == 22, "Noktalı biçim seçili sekmeyi korur");
             CaptureTheme("kiyan-nokta-sekmeler.png");
             Wheel(window.TabStrip, 120);
             Require(window.MediaPane.IsVisible, "Noktalı biçimde tekerlek geçişi");
@@ -684,6 +696,329 @@ internal static class SelfTest
             Require(window.MediaPane.IsVisible && window.MediaTab.Content is "Medya" && double.IsNaN(window.MediaTab.Width),
                 "Metinli biçim geri geldi");
             results.Add("Sekme biçimleri: Metin, simge ve nokta; seçili sekme, erişilebilir ad, tekerlek, tercih ve iki PNG geçti.");
+            window.SetPreferences(new(Seek: SeekStyle.Wave, Surface: SurfaceStyle.Graphite));
+            Click(window.MediaTab);
+            window.UpdateLayout();
+            Require(window.Timeline.Style == window.Resources["SeekWave"] && window.Source.Content is "Demo" or "Radyo"
+                && window.TimeTotal.Text.StartsWith('-'), "Dalgalı ilerleme, kaynak rozeti ve kalan süre");
+            CaptureTheme("kiyan-dalga-grafit.png");
+            Click(window.VolumeButton);
+            window.UpdateLayout();
+            Require(window.AudioPane.IsVisible && window.MediaPane.IsVisible, "Ses düğmesi açılır ses denetimini gösterir");
+            CaptureTheme("kiyan-ses-acilir.png");
+            Click(window.VolumeButton);
+            Require(!window.AudioPane.IsVisible, "Ses açılır denetimi kapanır");
+            window.SetPreferences(new());
+            var settingsPage = new SettingsWindow(new SettingsHost(window))
+            {
+                ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000
+            };
+            settingsPage.Show();
+            foreach (var (id, file) in new[] { ("position", "kiyan-ayarlar-konum.png"), ("appearance", "kiyan-ayarlar-gorunum.png"),
+                ("interaction", "kiyan-ayarlar-etkilesim.png"), ("monitors", null), ("tabs", null), ("clock", null),
+                ("clipboard", null), ("launch", null), ("about", null) })
+            {
+                settingsPage.ShowPage(id);
+                settingsPage.UpdateLayout();
+                await Task.Delay(40);
+                if (file is null) continue;
+                var shot = new RenderTargetBitmap((int)settingsPage.ActualWidth, (int)settingsPage.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                shot.Render((Visual)settingsPage.Content);
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(shot));
+                using var output = File.Create(Path.Combine(folder, file));
+                png.Save(output);
+            }
+            settingsPage.Close();
+            results.Add("Ayarlar penceresi: Dokuz sayfa oluşturuldu, üç PNG kaydedildi; dalgalı ilerleme, kaynak rozeti, kalan süre ve ses açılır denetimi geçti.");
+            if (window.Panel.IsVisible) Click(window.Header);
+            window.SetPreferences(new(ThinLine: true, VolumeOsd: true));
+            window.UpdateLayout();
+            Require(window.Width == 148 && window.ThinHeader.IsVisible, "Bildirim öncesi ince çizgi");
+            window.ShowNotice(Glyphs.Speaker, "Ses  %40", 40);
+            window.UpdateLayout();
+            Require(window.NoticeVisible && window.Width == DockLayout.TopWidth && window.HeaderText.Text == "Ses  %40"
+                && window.NoticeMeter.IsVisible && window.NoticeMeter.Value == 40 && window.WideHeader.IsVisible,
+                "Ses göstergesi ince çizgiden kapsüle açılır");
+            CaptureTheme("kiyan-ses-gostergesi.png");
+            window.ShowNotice(Glyphs.Headphones, "Bağlandı · Kulaklık", milliseconds: 3000);
+            window.UpdateLayout();
+            Require(window.HeaderText.Text == "Bağlandı · Kulaklık" && !window.NoticeMeter.IsVisible, "Kulaklık bildirimi");
+            CaptureTheme("kiyan-kulaklik-bildirimi.png");
+            window.ClearNotice();
+            window.UpdateLayout();
+            Require(!window.NoticeVisible && window.Width == 148 && window.ThinHeader.IsVisible, "Bildirim bitince ince çizgiye döner");
+            window.SetPreferences(new(Edge: DockEdge.Left));
+            window.ShowNotice(Glyphs.Speaker, "Ses  %10", 10);
+            window.UpdateLayout();
+            Require(window.Width == DockLayout.TopWidth && !window.SideGrip.IsVisible, "Yan kenarda bildirim kapsülü");
+            window.ClearNotice();
+            window.UpdateLayout();
+            Require(window.SideGrip.IsVisible && window.Width == 44, "Yan kenarda tutamağa döner");
+            var lrc = Lyrics.Parse("[00:01.00]Birinci satır\n[00:05.50]İkinci satır\n[00:09.00][00:12.00]Nakarat\n");
+            Require(lrc.Count == 4 && Lyrics.At(lrc, 0.5) is null && Lyrics.At(lrc, 6) == "İkinci satır"
+                && Lyrics.At(lrc, 13) == "Nakarat", "LRC zaman damgaları çözülür");
+            window.SetPreferences(new(Lyrics: true, LyricsCompact: true));
+            window.UseLyrics(lrc, 5.6, playing: false);
+            window.UpdateLayout();
+            Require(window.CurrentLyric == "İkinci satır" && window.LyricText.Text == "İkinci satır"
+                && window.HeaderText.Text == "İkinci satır", "Senkron söz panelde ve küçük adada");
+            Click(window.Header);
+            window.UpdateLayout();
+            CaptureTheme("kiyan-sarki-sozu.png");
+            Click(window.Header);
+            window.UseLyrics([], 0, false);
+            window.SetPreferences(new());
+            foreach (var kind in new[] { PetKind.Cat, PetKind.Dog, PetKind.Robot, PetKind.Bunny })
+            {
+                var petView = new PetView { Kind = kind, Width = 48, Height = 34, Sleeping = kind == PetKind.Robot, Step = 1 };
+                petView.Measure(new Size(48, 34));
+                petView.Arrange(new Rect(0, 0, 48, 34));
+                var petImage = new RenderTargetBitmap(96, 68, 192, 192, PixelFormats.Pbgra32);
+                var backdrop = new DrawingVisual();
+                using (var dc = backdrop.RenderOpen()) dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, 48, 34));
+                petImage.Render(backdrop);
+                petImage.Render(petView);
+                var petPng = new PngBitmapEncoder();
+                petPng.Frames.Add(BitmapFrame.Create(petImage));
+                using var petFile = File.Create(Path.Combine(folder, $"kiyan-arkadas-{kind.ToString().ToLowerInvariant()}.png"));
+                petPng.Save(petFile);
+            }
+            var deskHost = new SettingsHost(window);
+            foreach (var style in Enum.GetValues<DeskClockStyle>())
+            {
+                window.SetPreferences(new(DeskStyle: style, DeskLeft: -20000, DeskTop: -20000));
+                var desk = new DesktopClockWindow(deskHost, () => clockTime);
+                desk.Show();
+                desk.UpdateLayout();
+                await Task.Delay(40);
+                var deskImage = new RenderTargetBitmap((int)Math.Ceiling(desk.ActualWidth), (int)Math.Ceiling(desk.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+                var deskBack = new DrawingVisual();
+                using (var dc = deskBack.RenderOpen()) dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x23, 0x3A, 0x55)), null, new Rect(0, 0, desk.ActualWidth, desk.ActualHeight));
+                deskImage.Render(deskBack);
+                deskImage.Render((Visual)desk.Content);
+                Require(desk.ActualWidth > 60, $"Masaüstü saati çizildi ({style})");
+                var deskPng = new PngBitmapEncoder();
+                deskPng.Frames.Add(BitmapFrame.Create(deskImage));
+                using (var deskFile = File.Create(Path.Combine(folder, $"kiyan-masaustu-saat-{style.ToString().ToLowerInvariant()}.png"))) deskPng.Save(deskFile);
+                desk.Close();
+            }
+            window.ShowNotice(Glyphs.Headphones, "Bağlandı · AirPods · %18", milliseconds: 3000, battery: 18);
+            window.UpdateLayout();
+            Require(window.NoticeBattery.IsVisible && window.NoticeBattery.Value == 18, "Kulaklık pil halkası");
+            CaptureTheme("kiyan-pil-halkasi.png");
+            window.ShowNotice(Glyphs.Sun, "Parlaklık  %70", 70);
+            window.UpdateLayout();
+            Require(!window.NoticeBattery.IsVisible && window.NoticeMeter.Value == 70, "Parlaklık göstergesi");
+            CaptureTheme("kiyan-parlaklik.png");
+            window.ClearNotice();
+            Require(BluetoothBattery.Core("Kulaklık (AirPods Pro) Stereo") == "AirPods Pro" && BluetoothBattery.Core("WH-1000XM4") == "WH-1000XM4",
+                "Bluetooth cihaz adı ayıklama");
+            var openWindows = TaskbarWindow.TopWindows();
+            Require(openWindows.All(w => w.Handle != IntPtr.Zero && w.Title.Length > 0), "Açık pencere listesi salt okunur okundu");
+            window.SetPreferences(new(Taskbar: false, TaskbarMedia: true));
+            var bar = new TaskbarWindow(new SettingsHost(window), Screen.PrimaryScreen!, () => new TaskbarMedia("Kıyı Işıkları", null, true), () => { })
+            { Offscreen = true, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000 };
+            bar.Show();
+            bar.UpdateLayout();
+            await Task.Delay(60);
+            var barImage = new RenderTargetBitmap((int)Math.Ceiling(bar.ActualWidth), (int)Math.Ceiling(bar.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            barImage.Render((Visual)bar.Content);
+            var barPng = new PngBitmapEncoder();
+            barPng.Frames.Add(BitmapFrame.Create(barImage));
+            using (var barFile = File.Create(Path.Combine(folder, "kiyan-gorev-cubugu.png"))) barPng.Save(barFile);
+            Require(bar.ActualWidth > 150, "Görev çubuğu çizildi");
+            bar.Close();
+            results.Add($"Görev çubuğu ve sistem sinyalleri: {openWindows.Count} açık pencere okundu, çubuk çizildi, pil halkası ve parlaklık göstergesi geçti.");
+            window.SetPreferences(new());
+            // --- Dynamic Edge ayar eşleşmeleri ---
+            var fakeNow = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+            var retentionShelf = new ClipboardShelf(null) { Clock = () => fakeNow, RetentionDays = 7 };
+            retentionShelf.Add(ClipEntry.FromText("eski not")!);
+            retentionShelf.Add(ClipEntry.FromText("sabit not")!);
+            retentionShelf.TogglePin(retentionShelf.Entries.First(e => e.Text == "sabit not"));
+            fakeNow = fakeNow.AddDays(8);
+            retentionShelf.Add(ClipEntry.FromText("yeni not")!);
+            Require(retentionShelf.Entries.Count == 2 && retentionShelf.Entries[0] is { Text: "sabit not", Pinned: true }
+                && retentionShelf.Entries[1].Text == "yeni not" && retentionShelf.Entries[1].MetaLabel.StartsWith("METİN"),
+                "Pano saklama süresi sabitlenmemişleri siler, sabitler üstte kalır");
+            WindowsClipboard.Exclusions = ["KeePass", "Bitwarden.exe"];
+            Require(WindowsClipboard.IsExcludedOwner("keepass") && WindowsClipboard.IsExcludedOwner("Bitwarden")
+                && !WindowsClipboard.IsExcludedOwner("notepad") && !WindowsClipboard.IsExcludedOwner(null), "Pano gizlilik istisnaları");
+            WindowsClipboard.Exclusions = [];
+            string dropFrom = Directory.CreateDirectory(Path.Combine(fixtures, "bırak-kaynak")).FullName;
+            string dropTo = Directory.CreateDirectory(Path.Combine(fixtures, "bırak-hedef")).FullName;
+            File.WriteAllText(Path.Combine(dropFrom, "rapor.txt"), "a");
+            File.WriteAllText(Path.Combine(dropTo, "rapor.txt"), "eski");
+            var dropped = CapsuleWindow.CopyInto([Path.Combine(dropFrom, "rapor.txt"), Path.Combine(dropFrom, "yok.txt")], dropTo);
+            Require(dropped == (1, 1) && File.Exists(Path.Combine(dropTo, "rapor (2).txt")), "Bırakma alanı kopyalar ve adı çakıştırmaz");
+            window.SetPreferences(new(TimerTabOn: false));
+            if (!window.Panel.IsVisible) Click(window.Header);
+            Click(window.MediaTab);
+            Wheel(window.TabStrip, -120);
+            window.UpdateLayout();
+            Require(window.ClipboardPane.Visibility == Visibility.Visible && window.TimerTab.Visibility != Visibility.Visible, "Kapalı sekme gezinmede atlanır");
+            window.SetPreferences(new(Tabs: TabAppearance.Hidden));
+            window.UpdateLayout();
+            Require(window.TabRow.Visibility != Visibility.Visible && window.ClipboardPane.Visibility == Visibility.Visible, "Sekme değiştirici kapatılabilir");
+            window.ClipSearch.Text = "zzz-bulunmaz";
+            Require(window.ClipList.Items.Count == 0, "Pano araması süzer");
+            window.ClipSearch.Text = "";
+            window.SetPreferences(new(Seek: SeekStyle.Equalizer));
+            Click(window.MediaTab);
+            window.UpdateLayout();
+            Require(window.Timeline.Style == window.Resources["SeekEq"], "EQ ilerleme stili");
+            CaptureTheme("kiyan-eq-ilerleme.png");
+            Click(window.Header);
+            await window.RefreshAsync();
+            window.SetPreferences(new(IdleThin: true));
+            window.UpdateLayout();
+            Require(window.Play.Content is "Duraklat" ? !window.ThinNow && window.Width == DockLayout.TopWidth : window.ThinNow,
+                "Çalarken kapsül, boştayken ince çizgi");
+            window.SetPreferences(new(TextScale: 115));
+            window.UpdateLayout();
+            Require(Math.Abs(window.Width - DockLayout.TopWidth * 1.15) < .5, "Metin ölçeği adayı orantılı büyütür");
+            CaptureTheme("kiyan-olcek-115.png");
+            demoMedia.HasSession = false;
+            await window.RefreshAsync();
+            window.SetPreferences(new(Clock: IdleClockStyle.Classic));
+            window.UpdateLayout();
+            Require(window.HeaderText.Text.EndsWith("19:43") && window.HeaderText.Text.Contains('·'), "Klasik kapsül saati tarih ve saat");
+            CaptureTheme("kiyan-klasik-saat.png");
+            window.SetPreferences(new(Clock: IdleClockStyle.Bold, Clock24: false));
+            Require(window.HeaderText.Text == "7:43 ÖS", "12 saat biçimi");
+            demoMedia.HasSession = true;
+            await window.RefreshAsync();
+            var hello = new WelcomeWindow(() => { }, () => { }) { ShowActivated = false };
+            hello.Show();
+            hello.Left = -20000;
+            hello.UpdateLayout();
+            await Task.Delay(450);
+            var helloImage = new RenderTargetBitmap((int)hello.ActualWidth, (int)hello.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            helloImage.Render((Visual)hello.Content);
+            var helloPng = new PngBitmapEncoder();
+            helloPng.Frames.Add(BitmapFrame.Create(helloImage));
+            using (var helloFile = File.Create(Path.Combine(folder, "kiyan-karsilama.png"))) helloPng.Save(helloFile);
+            hello.Close();
+            window.SetPreferences(new());
+            Require(OverlayHotkey.Describe(OverlayHotkey.Alt, OverlayHotkey.KeyH) == "Alt+H" && OverlayHotkey.Describe(0x3, 0x4B) == "Ctrl+Alt+K",
+                "Kısayol adı");
+            int toggles = 0;
+            using (var custom = new OverlayHotkey(() => true, () => toggles++, _ => true, _ => { }))
+            {
+                custom.Configure(0x3, 0x4B);
+                custom.Update(handle, eligible: true);
+                var chordMessage = new MSG { hwnd = handle, message = OverlayHotkey.Message, wParam = new IntPtr(OverlayHotkey.Id), lParam = new IntPtr((0x4B << 16) | 0x3) };
+                ComponentDispatcher.RaiseThreadMessage(ref chordMessage);
+                var oldChord = chordMessage with { lParam = new IntPtr((OverlayHotkey.KeyH << 16) | OverlayHotkey.Alt) };
+                ComponentDispatcher.RaiseThreadMessage(ref oldChord);
+                Require(toggles == 1 && custom.Registered, "Değiştirilen kısayol yalnız yeni birleşimde çalışır");
+            }
+            window.SetPreferences(new(LaunchSlots: 6));
+            window.UpdateLayout();
+            Require(window.ShortcutList.Items.Count == 6, "Hızlı Başlat yuva sayısı artırılabilir");
+            if (!window.Panel.IsVisible) Click(window.Header);
+            Click(window.ShortcutsTab);
+            window.UpdateLayout();
+            CaptureTheme("kiyan-alti-yuva.png");
+            Click(window.MediaTab);
+            window.SetPreferences(new());
+            Loc.Language = UiLanguage.English;
+            try
+            {
+                var englishWindow = new CapsuleWindow(new DemoMedia(), test: true);
+                englishWindow.Show();
+                await englishWindow.RefreshAsync();
+                englishWindow.UpdateLayout();
+                Require(englishWindow.TrackTitle.Text == "Shore Lights" && Equals(englishWindow.Play.Content, "Pause")
+                    && AutomationProperties.GetName(englishWindow.MediaTab) == "Media" && englishWindow.TimeTotal.Text.StartsWith('-'),
+                    "English arayüz: parça, düğme ve sekme adları");
+                ((IInvokeProvider)new ButtonAutomationPeer(englishWindow.Header).GetPattern(PatternInterface.Invoke)).Invoke();
+                await Task.Delay(320);
+                var enShot = new RenderTargetBitmap((int)Math.Ceiling(englishWindow.ActualWidth), (int)Math.Ceiling(englishWindow.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+                enShot.Render(englishWindow.Shell);
+                var enPng = new PngBitmapEncoder();
+                enPng.Frames.Add(BitmapFrame.Create(enShot));
+                using (var enFile = File.Create(Path.Combine(folder, "kiyan-english.png"))) enPng.Save(enFile);
+                var enSettings = new SettingsWindow(new SettingsHost(englishWindow))
+                { ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000 };
+                enSettings.Show();
+                enSettings.ShowPage("interaction");
+                enSettings.UpdateLayout();
+                await Task.Delay(60);
+                Require(enSettings.Title == "Kiyan Settings", "English ayarlar penceresi");
+                var enSettingsShot = new RenderTargetBitmap((int)enSettings.ActualWidth, (int)enSettings.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                enSettingsShot.Render((Visual)enSettings.Content);
+                var enSettingsPng = new PngBitmapEncoder();
+                enSettingsPng.Frames.Add(BitmapFrame.Create(enSettingsShot));
+                using (var enSettingsFile = File.Create(Path.Combine(folder, "kiyan-english-settings.png"))) enSettingsPng.Save(enSettingsFile);
+                enSettings.Close();
+                englishWindow.Close();
+            }
+            finally { Loc.Language = UiLanguage.Turkish; }
+            results.Add("Dil: İngilizce panel, düğme, sekme ve ayarlar penceresi çizildi; Türkçe varsayılana dönüldü.");
+            Require(VolumeKeys.Intercepts(VolumeKeys.VolumeUp) && VolumeKeys.Intercepts(VolumeKeys.VolumeMute)
+                && VolumeKeys.Intercepts(VolumeKeys.VolumeDown) && !VolumeKeys.Intercepts(0x41), "Ses tuşu yakalama kuralı");
+            using (var observer = new KeyObserver())
+            {
+                int captured = 0;
+                Require(observer.Start(), "Gözlemci klavye kancası kuruldu");
+                using var volumeKeys = new VolumeKeys(_ => captured++);
+                Require(volumeKeys.Start(), "Ses tuşu kancası kuruldu");
+                KeyObserver.Send((byte)VolumeKeys.VolumeUp);
+                for (int wait = 0; wait < 20 && captured == 0; wait++) await Task.Delay(50);
+                await Task.Delay(150);
+                if (observer.VolumeKeysSeen > 0) KeyObserver.Send((byte)VolumeKeys.VolumeDown);
+                Require(captured == 1 && observer.VolumeKeysSeen == 0,
+                    $"Gerçek ses tuşu Kiyan'da kalır, Windows'a ulaşmaz (kiyan={captured}, sonraki={observer.VolumeKeysSeen})");
+            }
+            results.Add("Ses tuşu kancası: Gerçek klavye olayı Kiyan'da yakalandı, zincirdeki sonraki dinleyiciye (Windows) ulaşmadı; sistem sesi değişmedi.");
+            if (window.Panel.IsVisible) Click(window.Header);
+            int volumeBefore = demoAudio.Read().Percent;
+            window.HandleVolumeKey(VolumeKeys.VolumeDown);
+            window.UpdateLayout();
+            Require(demoAudio.Read().Percent == volumeBefore - 2 && window.NoticeVisible && window.HeaderText.Text.EndsWith($"%{volumeBefore - 2}"),
+                "Yakalanan ses tuşu sesi kısar ve Kiyan göstergesini açar");
+            window.HandleVolumeKey(VolumeKeys.VolumeMute);
+            Require(demoAudio.Read().Muted && window.HeaderText.Text == "Sessiz", "Yakalanan sessiz tuşu");
+            window.HandleVolumeKey(VolumeKeys.VolumeUp);
+            Require(!demoAudio.Read().Muted && demoAudio.Read().Percent == volumeBefore, "Ses açma tuşu sessizi kaldırır");
+            window.ClearNotice();
+            var floatFormat = NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
+            var floats = new byte[48000 * 2 * 4 / 10];
+            for (int i = 0; i < floats.Length / 4; i++) BitConverter.GetBytes((float)Math.Sin(i / 20.0) * .5f).CopyTo(floats, i * 4);
+            var wav = MusicRadar.ToPcmWav(floats, floatFormat);
+            int dataChunk = System.Text.Encoding.ASCII.GetString(wav).IndexOf("data", StringComparison.Ordinal);
+            Require(System.Text.Encoding.ASCII.GetString(wav, 0, 4) == "RIFF" && BitConverter.ToInt16(wav, 34) == 16 && dataChunk > 0
+                && BitConverter.ToInt32(wav, dataChunk + 4) == floats.Length / 2, $"Radar örneği 16 bit PCM WAV'a çevrilir ({wav.Length})");
+            Require(MusicRadar.HasAudio(wav) && !MusicRadar.HasAudio(MusicRadar.ToPcmWav([], floatFormat))
+                && !MusicRadar.HasAudio(MusicRadar.ToPcmWav(new byte[floats.Length], floatFormat)), "Sessiz örnek ayırt edilir");
+            Require(MusicRadar.Parse("{\"status\":\"success\",\"result\":{\"artist\":\"Sanatçı\",\"title\":\"Parça\"}}") is { Found: true, Message: "Sanatçı — Parça" }
+                && MusicRadar.Parse("{\"status\":\"success\",\"result\":null}") is { Found: false }
+                && MusicRadar.Parse("{\"status\":\"error\",\"error\":{\"error_code\":900,\"error_message\":\"Geçersiz anahtar\"}}").Message.EndsWith("Geçersiz anahtar"),
+                "AudD yanıtı çözülür");
+            string realTokenPath = MusicRadar.TokenPath;
+            MusicRadar.TokenPath = Path.Combine(fixtures, "audd.dat");
+            try
+            {
+                MusicRadar.SaveToken(" deneme-anahtari ");
+                Require(MusicRadar.HasToken && MusicRadar.LoadToken() == "deneme-anahtari"
+                    && !System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(MusicRadar.TokenPath)).Contains("deneme"), "Radar anahtarı şifreli saklanır");
+                MusicRadar.ClearToken();
+                Require(!MusicRadar.HasToken, "Radar anahtarı silinir");
+            }
+            finally { MusicRadar.TokenPath = realTokenPath; }
+            Click(window.Header);
+            Click(window.MediaTab);
+            Click(window.RadarButton);
+            window.UpdateLayout();
+            Require(window.RadarMessage == "Demo · Kıyı Işıkları" && window.LyricText.IsVisible, "Radar sonucu panelde gösterilir");
+            CaptureTheme("kiyan-muzik-radari.png");
+            window.ShowRadarMessage(null);
+            Click(window.Header);
+            results.Add("Ses tuşları ve Müzik Radarı: Tuş yakalama kuralı, yakalanan tuşla ses/sessiz ve Kiyan göstergesi, WAV dönüşümü, AudD yanıtı, şifreli anahtar ve panel sonucu geçti. Ağ isteği yapılmadı.");
+            results.Add("Dynamic Edge ayarları: Saklama süresi ve sabitleme, gizlilik istisnaları, bırakma alanı, sekme kapatma/atlama, pano araması, EQ çubuğu, boşta ince çizgi, metin ölçeği, klasik ve 12 saatlik saat, karşılama ekranı geçti.");
+            results.Add("Ek özellikler: Ses göstergesi (ince çizgi ve yan kenarda), kulaklık bildirimi, LRC sözleri ve küçük adada söz, dört evcil hayvan ve dört masaüstü saat stili geçti. Ağ isteği yapılmadı.");
             var options = window.BuildOptionsMenu(window.Options, IntPtr.Zero);
             var search = ((StackPanel)((MenuItem)options.Items[0]).Header).Children.OfType<TextBox>().Single();
             Require(AutomationProperties.GetName(search) == "Ayar ara", "Ayar aramasının erişilebilir adı");

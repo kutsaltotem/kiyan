@@ -10,7 +10,8 @@ internal enum ShortcutKind { Application, Folder }
 
 internal sealed class Shortcuts
 {
-    internal const int Count = 3;
+    internal const int Count = 8;
+    internal const int DefaultSlots = 3;
 
     internal static string? Pick(ShortcutKind kind)
     {

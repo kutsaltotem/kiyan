@@ -17,9 +17,33 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
 {
     internal const int MaxText = 24_000, MaxImage = 1_500_000;
     internal int Size => Png?.Length ?? (Text?.Length ?? 0) * 2;
+    public DateTimeOffset? Added { get; init; }
+    public bool Pinned { get; init; }
+    [JsonIgnore] public string MetaLabel
+    {
+        get
+        {
+            string age = Added is not { } added ? "" : (DateTimeOffset.Now - added) switch
+            {
+                var span when span.TotalMinutes < 1 => " · " + Loc.T("şimdi"),
+                var span when span.TotalHours < 1 => $" · {(int)span.TotalMinutes} " + Loc.T("dk önce"),
+                var span when span.TotalDays < 1 => $" · {(int)span.TotalHours} " + Loc.T("sa önce"),
+                var span => $" · {(int)span.TotalDays} " + Loc.T("gün önce")
+            };
+            return (Pinned ? "📌 " : "") + KindLabel + age;
+        }
+    }
     internal bool Valid => Kind == ClipKind.Image
         ? Text is null && Png is { Length: > 0 and <= MaxImage }
         : Enum.IsDefined(Kind) && Png is null && Text is { Length: > 0 and <= MaxText };
+    [JsonIgnore] public string KindLabel => Loc.T(Kind switch
+    {
+        ClipKind.Link => "BAĞLANTI",
+        ClipKind.Code => "KOD",
+        ClipKind.Color => "RENK",
+        ClipKind.Image => "GÖRSEL",
+        _ => "METİN"
+    });
     [JsonIgnore] public string Preview => Text?.Trim().Split('\n', 2)[0].TrimEnd() ?? "Pano görseli";
     [JsonIgnore]
     public BitmapSource? Thumbnail
@@ -71,7 +95,16 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
 
 internal sealed class ClipboardShelf(string? path)
 {
-    private const int MaxItems = 20, MaxBytes = 6_000_000, MaxFile = 20_000_000;
+    private const int MaxBytes = 6_000_000, MaxFile = 20_000_000;
+    internal static readonly int[] Limits = [10, 20, 50];
+    private int maxItems = 20;
+    internal int MaxItems { get => maxItems; set => maxItems = Math.Clamp(value, 5, 50); }
+    internal static readonly int[] Retentions = [0, 1, 7, 30];
+    internal int RetentionDays { get; set; }
+    internal Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.Now;
+
+    private bool Expired(ClipEntry entry) => RetentionDays > 0 && !entry.Pinned && entry.Added is { } added
+        && Clock() - added > TimeSpan.FromDays(RetentionDays);
     private List<ClipEntry> entries = [];
     internal IReadOnlyList<ClipEntry> Entries => entries;
     internal static string LocalPath => Path.Combine(
@@ -80,17 +113,32 @@ internal sealed class ClipboardShelf(string? path)
     internal void Reload()
     {
         if (path is not null) entries = ReadFile();
+        if (entries.Any(Expired)) Change(list => list.RemoveAll(Expired));
     }
+
+    internal void TogglePin(ClipEntry item) => Change(list =>
+    {
+        int index = list.FindIndex(item.Matches);
+        if (index < 0) return;
+        var updated = list[index] with { Pinned = !list[index].Pinned };
+        list.RemoveAt(index);
+        list.Insert(updated.Pinned ? 0 : list.Count(entry => entry.Pinned), updated);
+    });
 
     internal void Add(ClipEntry item)
     {
         if (!item.Valid) return;
         Change(list =>
         {
+            bool pinned = list.Any(entry => entry.Matches(item) && entry.Pinned);
             list.RemoveAll(item.Matches);
-            list.Insert(0, item);
+            list.Insert(pinned ? 0 : list.Count(entry => entry.Pinned), item with { Added = item.Added ?? Clock(), Pinned = pinned });
+            list.RemoveAll(Expired);
             while (list.Count > MaxItems || list.Sum(entry => entry.Size) > MaxBytes)
-                list.RemoveAt(list.Count - 1);
+            {
+                int last = list.FindLastIndex(entry => !entry.Pinned);
+                list.RemoveAt(last >= 0 ? last : list.Count - 1);
+            }
         });
     }
 

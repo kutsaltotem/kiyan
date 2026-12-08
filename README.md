@@ -1,35 +1,67 @@
 # Kiyan
 
-Windows 11 için bağımsız, taşınabilir medya kapsülü.
+Windows 11 için bağımsız, taşınabilir medya kapsülü. Sürüm 2.0, Dynamic Edge tarzı OLED siyah ada tasarımını ve ayrı bir Ayarlar penceresini getirir.
 
-- `paket\Kiyan.exe` dosyasını aç. Üstteki kapsüle tıklayarak medya panelini genişlet.
-- Üç nokta menüsünden ekranı, üst/alt/sol/sağ konumu ve açık/koyu görünümü seçebilirsin. **Konum → Yatay konum** kaydırıcısı üst ve alt konum için ayrı ayrı ayarlanır. Tercihler yalnızca yerel uygulama verilerine yazılır.
-- Üç nokta menüsündeki **Ayar ara** alanı menüyü filtreler. “vurgu mavi” veya “yatay konum” gibi birden fazla sözcük kullanabilirsin.
-- **Görünüm** menüsünde Windows temasını izleyebilir ve beş vurgu renginden birini ya da Windows vurgu rengini seçebilirsin.
-- **Görünüm → Üst kenar biçimi** menüsünde yüzen **Kapsül** veya çalışma alanına bitişik **Çentik** seçilebilir. Paneli sol ya da sağ konuma alırsan kapalı hâlde dar bir dikey tutamak görünür.
-- **Görünüm → Kapalıyken ince şerit** üst ve alt konumda kullanılabilir. **Boş alana çift tıklayınca biçimi değiştir** açıksa kapsülde okun hemen solundaki boş alanı veya şeridin yan boşluğunu çift tıklayarak önceki biçime dönebilirsin. Şeridin çizgisi paneli açar ve tek/çift tıklama tercihini izler.
-- **Görünüm** menüsünde albüm kapağını panel arka planına yansıtabilirsin. Üst ve alt kapsülde boşta **Büyük saat** veya **Noktalı saat** ve medya oynarken başlığın yanında saat seçenekleri var.
-- Windows medya denetimlerini paylaşan oynatıcıların parça adı ve kapak görseli gösterilir. Oynatıcı hangi komutları destekliyorsa ilgili düğmeler etkinleşir.
-- Kapağa tıklamak, Windows uygulama listesinde eşleşen oynatıcıyı açar. **■**, oynatıcı destekliyorsa oynatmayı durdurur. **Sabitle**, kenardan açılan panelin imleç uzaklaşınca kapanmasını engeller.
-- **Medya** panelindeki **Çıkış sinyali** çubuğu varsayılan ses aygıtının karışık çıkışını, Windows ses seviyesi uygulanmadan önce ölçer. Panel kapalıyken örnekleme durur.
-- Seçilen ekranda ön plandaki pencere ekran sınırını kapladığında kapsül gizlenir. Bazı özel tam ekran modları farklı davranabilir.
-- Zaman çubuğu, oynatıcı destekliyorsa konumu değiştirir. Birden fazla paylaşılmış Windows oturumu varsa **Kaynak** düğmesi bunlar arasında dolaşır.
-- **Zaman** sekmesinde hazır geri sayımlar, ilerleme çubuğu ve kronometre bulunur. Küçük kapsül kalan süreyi ve bitişi gösterir. Kronometre 50 tura kadar oturum içinde milisaniyeli kayıt tutar.
-- **Ses** sekmesinde varsayılan Windows çıkışının sesini ayarla veya sessize al. **Ses** düğmesi ya da ses çubuğu üzerindeyken tekerlek iki puanlık adımlarla çalışır.
-- **Kısayollar** sekmesine üç yerel uygulama (`.exe` veya `.lnk`) ya da klasör ekleyebilirsin. Hedefi açmak için adına tıkla. **Düzenle** menüsünden hedefi değiştirebilir veya kaldırabilirsin.
-- Üç nokta menüsünden **Kenarda bekleyince aç** seçeneğini etkinleştirebilirsin. İmleci seçili ekranın üst, sol veya sağ kenarının ortasında kısa süre beklet. Panelden ayrılınca kapanır.
-- **Kenar bekleme süresi** hızlı, dengeli veya yavaş olabilir. **Çift tıklamayla genişlet** açıldığında kapalı kapsül fareyle çift tıklamayla açılır. Açık panel tek tıklamayla kapanır.
-- **Fareyi sallayarak göster veya gizle** menüsünde hassasiyet seçebilirsin. Aynı ekranda fareyi hızlıca yatay olarak ileri geri hareket ettir. Özellik başlangıçta kapalıdır ve ön planda tam ekran pencere varken çalışmaz.
-- Üç nokta menüsünde **Alt+H ile göster veya gizle** seçeneği başlangıçta kapalıdır. Açarsan Kiyan, Windows'ta kısayolu geçici olarak kaydeder. Kısayol başka bir uygulamada kayıtlıysa Kiyan bunu menüde belirtir. Ön planda tam ekran pencere algılandığında kayıt bırakılır.
-- Sekme satırında fare tekerleğiyle sekmeler arasında geçebilirsin. **Ses** düğmesi ve kaydırıcısı üzerindeki tekerlek sistem sesini ayarlar.
-- **Görünüm → Sekme biçimi** üzerinden **Metin**, **Simge** veya **Nokta** seçebilirsin. İmleci bir simgenin ya da noktanın üzerinde bekletince sekmenin adı görünür.
-- Windows dokunmatik yüzeyin yatay kaydırmasını Kiyan'a gönderiyorsa, açık panelin üzerinde iki parmakla sağa veya sola kaydırarak sekme değiştirebilirsin. Yatay fare tekerleği de aynı şekilde çalışır.
-- **Pano** sekmesinde **Panodan ekle** ile metin, bağlantı, kod, renk ve görsel kaydedebilirsin. Bir kaydı kopyalayabilir, sürükleyebilir veya silebilirsin. **Rafı temizle** tüm Kiyan pano kayıtlarını kaldırır.
-- Otomatik pano kaydı başlangıçta kapalıdır. Üç nokta menüsünden açarsan Kiyan açık olduğu sürece yeni kopyaları toplar. En fazla 20 kayıt yerelde Windows kullanıcı hesabına bağlı olarak şifrelenir. Görseller en fazla 1024 piksele küçültülür. Windows pano geçmişinden hariç tutulmuş içerik atlanır.
-- Klavye için üç nokta menüsünden **Klavye ile kullan** seç veya `paket\Kiyan.exe --keyboard` ile başlat. **Tab** ile gezin, sekmelerde ok tuşlarını kullan, **Esc** ile odağı bırak. Ön planda tam ekran pencere varsa klavye modu açılmaz.
-- Kiyan, Windows’un yüksek kontrast renklerini ve animasyon tercihini izler.
-- Sentetik deneme için `paket\Kiyan.exe --demo` kullan. Demo bilgisayardaki oturuma komut göndermez.
-- Derleme için `dotnet publish -c Release -r win-x64 --self-contained -o paket` çalıştır. Paket kendi .NET çalışma zamanını içerir ve klasör hâlinde taşınır.
-- Odak almayan doğrulama için `paket\Kiyan.exe --self-test "C:\Temp\KiyanTest"` çalıştır. Sonuç ve sentetik ekran görüntüsü verdiğin klasöre yazılır.
+## Ada
 
-Tam ekran kontrolü Windows pencere sınırlarını kullanır. Uygulama yönetici izni ve otomatik başlangıç girdisi gerektirmez.
+- `paket\Kiyan.exe` dosyasını aç. Kapsüle tıklayarak paneli genişlet. Açık panelde üstte **‹ simgeler ›** sekme satırı bulunur: **Medya**, **Zaman**, **Pano**, **Hızlı Başlat**. Sekme satırının boş yerine tıklamak paneli kapatır.
+- **Otomatik geri çekil** açıkken (varsayılan) tıklayarak açtığın panel, imleç ayrılınca kısa bir gecikmeyle kapanır. **Sabitle** (iğne) paneli açık tutar.
+- Kapalı kapsülde albüm kapağı küçük bir halka içinde, çalarken sağda canlı ekolayzer çubukları görünür.
+
+## Medya
+
+- Yuvarlak albüm kapağı vurgu halkasıyla gösterilir; kapağa tıklamak eşleşen oynatıcıyı öne getirir.
+- Parça adının altındaki **kaynak rozeti** (ör. *Edge*, *Spotify*) oynatıcının adını gösterir. Birden fazla Windows medya oturumu varsa rozete tıklamak sonrakine geçer.
+- Sağdaki ekolayzer, varsayılan ses aygıtının karışık çıkışını Windows ses seviyesi uygulanmadan önce ölçer. Panel kapalıyken örnekleme durur.
+- Zaman çizgisinde geçen süre solda, kalan süre sağda (`-2:37`) görünür. Oynatıcı destekliyorsa sürükleyerek konum değiştirebilirsin. **Ayarlar → Ada Sekmeleri → İlerleme Çubuğu Stili** ile *Klasik Çizgi* veya oynarken hareket eden *Dalgalı* seçilebilir.
+- Alt satır: solda Hızlı Başlat uygulamaları, ortada önceki / oynat-duraklat / sonraki, sağda ses ve ayarlar. Oynat düğmesine sağ tıklamak **Durdur** ve **Sonraki medya kaynağı** seçeneklerini açar.
+- Ses düğmesi açılır bir ses denetimi gösterir (sessize al, kaydırıcı, yüzde). Ses düğmesi veya kaydırıcı üzerindeyken tekerlek iki puanlık adımlarla çalışır.
+
+## Zaman, Pano, Hızlı Başlat
+
+- **Zaman**: *Zamanlayıcı / Kronometre* anahtarı, büyük vurgu renkli sayaç, 1/5/15/25 dk hazır süreleri, yuvarlak başlat/duraklat, tur ve sıfırla düğmeleri. Kronometre 50 tura kadar milisaniyeli kayıt tutar. Geri sayım bitince Windows bildirim sesi çalar (kapatılabilir).
+- **Pano**: Tümü / Metin / Bağlantı / Kod / Renk / Görsel filtre çipleri, kayıt kartları ve ekle / kopyala / sil / rafı temizle düğmeleri. Kayıtlar sürüklenebilir. Otomatik kayıt başlangıçta kapalıdır; açıkken kayıtlar Windows hesabına bağlı olarak şifrelenir. En fazla kayıt sayısı 10, 20 veya 50 olabilir. Windows pano geçmişinden hariç tutulmuş içerik atlanır.
+- **Hızlı Başlat**: Üç yuvaya uygulama (`.exe`, `.lnk`) veya klasör eklenir; uygulama simgeleriyle gösterilir ve medya sekmesinin sol altında da görünür. Boş yuvadaki **+** ile ekle, dolu yuvada kalem rozetiyle veya sağ tıkla düzenle.
+
+## Ayarlar penceresi
+
+Dişli düğmesi Dynamic Edge tarzı ayrı bir **Ayarlar** penceresi açar (sağ tık: eski hızlı menü). Sol kenar çubuğunda arama (`Ctrl+F`) ve şu sayfalar var:
+
+- **Konum ve Yerleşim**: üst / alt / sol / sağ kenar; *Yüzen Kapsül*, *Ekran Çentiği* veya *İnce Çizgi* boşta görünümü; yatay konum (üst/alt ayrı) ve yan kenar için dikey merkez yüzdesi; ince çizgi kalınlığı (2–8 px); Alt+H görünürlük kısayolu; sihirli sallama hassasiyeti.
+- **Ekranlar**: bağlı monitörler, çözünürlük ve sınırlar; adanın duracağı ekranı seç.
+- **Etkileşim ve Hareket**: yalnızca tıklayınca veya kenara gelince açma, açılma/çıkış gecikmesi, otomatik geri çekilme, çift tıklamayla genişletme, çift tıklamayla ince çizgiye geçme, **parça değişince kısa gösterme** (aynı kaynaktan art arda değişiklikler 8 sn susturulur), zamanlayıcı sesi, **Windows başlangıcında çalıştır** (isteğe bağlı, yalnız bu kullanıcı), klavye modu.
+- **Görünüm ve Temalar**: Koyu / Açık / Sistem teması; *Siyah / Düz*, *Grafit*, *Cam*, *Rosé*, *Lavanta*, *Şeftali*, *Sakura* yüzeyleri; Nane, Mavi, Mor, Kehribar, Gül veya Windows vurgu rengi; albüm kapağı ortam arka planı.
+- **Ada Sekmeleri**: üst simgeler, noktalar veya metin sekmeleri; klasik ya da dalgalı ilerleme çubuğu.
+- **Saat ve Widget**: boşta kalın rakamlı veya nokta matris saat; müzik çalarken saati gösterme.
+- **Pano Yöneticisi**, **Hızlı Başlat**, **Hakkında**.
+
+Tercihler yalnızca `%LOCALAPPDATA%\Kiyan` altına yazılır.
+
+## Ek özellikler
+
+- **Ses göstergesi**: Windows ses düzeyi veya sessize alma değişince ada kısa süre kapsüle genişleyip yeni düzeyi çubukla gösterir (ince çizgi ve yan kenarda da). Kiyan'ın kendi ses denetimi bu göstergeyi tetiklemez.
+- **Kulaklık / ses çıkışı bildirimi**: Varsayılan ses çıkışı değişince cihaz adı gösterilir; Bluetooth cihazlarda kulaklık simgesi, “Bağlandı” ve Windows pil bilgisi veriyorsa yüzde ile pil halkası görünür (%20 altı kırmızı).
+- **Parlaklık göstergesi**: Windows'un parlaklığı okuyabildiği ekranlarda (dizüstü, bazı monitörler) parlaklık değişince ada yeni düzeyi gösterir.
+- **Windows ses göstergesini Kiyan ile değiştir** (isteğe bağlı): Klavyenin ses tuşlarını Kiyan yakalar ve sesi kendisi değiştirir; Windows'un ses penceresi açılmaz, yalnızca Kiyan göstergesi görünür. Kapatınca veya Kiyan kapanınca Windows davranışı geri gelir.
+- **Müzik Radarı**: Medya panelindeki radar düğmesi sistem sesinden 7 saniyelik örnek alıp AudD (audd.io) ile şarkıyı tanır. Anahtarsız, günde birkaç tanımayla sınırlı deneme kullanılır; daha fazlası için Ayarlar → Ada Sekmeleri'nden kendi AudD API anahtarını gir (Windows hesabına bağlı şifrelenir). Ağa yalnız düğmeye bastığında bu örnek gider. Geliştirici denemesi: `Kiyan.exe --radar-live sonuc.txt ornek.mp3`.
+- **Kiyan görev çubuğu** (Ayarlar → Görev Çubuğu, varsayılan kapalı): Başlat düğmesi, açık uygulamalar (aynı uygulamanın pencereleri tek simgede, tıkladıkça sırayla), etkin pencere vurgusu, üzerine gelince simge büyütme ve canlı DWM pencere önizlemesi, medya kapağı ve oynat/duraklat, saat ve tarih. Ada veya Çentik biçimi; alt/sol/sağ konum; %85–130 boyut; isteğe bağlı çalışma alanı ayırma, tüm ekranlarda gösterme ve tam ekranda gizleme. Windows görev çubuğu yerinde kalır.
+- **Masaüstü saat aracı** (Ayarlar → Saat ve Widget): Sade & Minimal, Retro Flip, Nokta Matris, Editoryal Gün stilleri; sürükleyerek taşı, tekerlekle %50–250 ölçekle, sağ tıkla kilitle / stil değiştir / gizle. Pencerelerin arkasında, masaüstü katmanında durur.
+- **Sanal ada arkadaşı** (Ayarlar → Konum ve Yerleşim): Kedi, köpek, robot veya tavşan; üst/alt kenardaki kapsül ya da çentiğin kenarında yürür, ara sıra uyur, tıklayınca zıplar. İnce çizgide, yan kenarda, panel açıkken ve tam ekranda gizlenir.
+- **Canlı senkron şarkı sözleri** (Ayarlar → Ada Sekmeleri, varsayılan kapalı): Medya panelinde o anki söz satırı; istenirse kapalı kapsülde parça adı yerine. Açıkken sanatçı, parça adı ve süre herkese açık [LRCLIB](https://lrclib.net) hizmetine gönderilir; başka veri gönderilmez.
+
+## Dynamic Edge karşılaştırması
+
+Dynamic Edge 3.0.24 ayarlarının madde madde Kiyan karşılıkları ve doğrulama durumu: [docs/PARITY.md](docs/PARITY.md). Ek olarak: imleci izleyen ekran, kademeli açılma, boştayken tamamen gizlenme veya ince çizgiye daralma, kenar algılama alanı (2–16 px), sekmeleri tek tek kapatma, EQ ilerleme çubuğu, klasik boşta saat ve 12/24 saat, masaüstü saati rengi ve cam arka planı, adaya dosya sürükle-bırak (hedef klasör seçilebilir), pano araması / sabitleme / otomatik temizleme / gizlilik istisnaları, %85–130 metin ölçeği, ilk açılışta “merhaba” karşılama ekranı, değiştirilebilir görünürlük kısayolu (Ayarlar → Konum, kutuya tıklayıp yeni birleşime bas) ve 1–8 Hızlı Başlat yuvası.
+
+## Diğer
+
+- Seçilen ekranda ön plandaki pencere ekranı kapladığında ada gizlenir. Bazı özel tam ekran modları farklı davranabilir.
+- Sekme satırında fare tekerleği veya dokunmatik yüzeyde yatay kaydırma sekmeler arasında geçer.
+- Klavye için **Ayarlar → Etkileşim → Klavye ile Kullan** veya `paket\Kiyan.exe --keyboard`. **Tab** ile gezin, sekmelerde ok tuşlarını kullan, **Esc** ile odağı bırak.
+- Kiyan, Windows'un yüksek kontrast renklerini ve animasyon tercihini izler.
+- Sentetik deneme için `paket\Kiyan.exe --demo` (medya oturumu olmayan durum için `--demo-empty`). Demo bilgisayardaki oturuma komut göndermez.
+- **Dil**: Ayarlar → Dil sayfasından Türkçe veya English seçilir; yeniden başlatınca tüm ada, menü ve ayarlara uygulanır.
+- Derleme: `dotnet publish -c Release -r win-x64 --self-contained -o paket`. Paket kendi .NET çalışma zamanını içerir.
+- Odak almayan doğrulama: `paket\Kiyan.exe --self-test "C:\Temp\KiyanTest"`. Sonuç ve sentetik ekran görüntüleri (ayarlar sayfaları dahil) verdiğin klasöre yazılır.
+
+Uygulama yönetici izni gerektirmez. Windows başlangıç girdisi yalnızca ayarlardan açıkça istenirse eklenir.

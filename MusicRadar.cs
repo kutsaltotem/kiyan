@@ -1,0 +1,142 @@
+using System;
+using System.IO;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using NAudio.Wave;
+
+namespace Kiyan;
+
+internal sealed record RadarResult(bool Found, string Message, string? Artist = null, string? Title = null);
+
+/// <summary>
+/// Müzik Radarı: varsayılan ses çıkışından kısa bir örnek kaydeder ve AudD (audd.io) hizmetine sorar.
+/// Yalnızca kullanıcı düğmeye bastığında ve kendi API anahtarını kaydettiyse çalışır. Anahtar DPAPI ile şifrelenir.
+/// </summary>
+internal static class MusicRadar
+{
+    internal const int Seconds = 7;
+    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(25) };
+    internal static string TokenPath { get; set; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan", "audd.dat");
+
+    internal static bool HasToken => File.Exists(TokenPath);
+
+    internal static void SaveToken(string token)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(TokenPath)!);
+        File.WriteAllBytes(TokenPath, ProtectedData.Protect(Encoding.UTF8.GetBytes(token.Trim()), null, DataProtectionScope.CurrentUser));
+    }
+
+    internal static string? LoadToken()
+    {
+        try { return HasToken ? Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(TokenPath), null, DataProtectionScope.CurrentUser)) : null; }
+        catch (Exception error) when (error is CryptographicException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    internal static void ClearToken() { if (File.Exists(TokenPath)) File.Delete(TokenPath); }
+
+    /// <summary>Sistem sesinden (loopback) örnek alır ve 16 bit PCM WAV olarak döndürür.</summary>
+    internal static async Task<byte[]> CaptureAsync(int seconds = Seconds, CancellationToken cancel = default)
+    {
+        using var capture = new WasapiLoopbackCapture();
+        var format = capture.WaveFormat;
+        using var raw = new MemoryStream();
+        var done = new TaskCompletionSource();
+        capture.DataAvailable += (_, e) => raw.Write(e.Buffer, 0, e.BytesRecorded);
+        capture.RecordingStopped += (_, _) => done.TrySetResult();
+        capture.StartRecording();
+        try { await Task.Delay(TimeSpan.FromSeconds(seconds), cancel); }
+        finally { capture.StopRecording(); }
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        return ToPcmWav(raw.ToArray(), format);
+    }
+
+    /// <summary>WASAPI loopback sessizken paket üretmez; boş veya neredeyse sessiz örnekleri ayırır.</summary>
+    internal static bool HasAudio(byte[] wav)
+    {
+        int data = System.Text.Encoding.ASCII.GetString(wav).IndexOf("data", StringComparison.Ordinal);
+        if (data < 0 || wav.Length < data + 8 + 4800) return false;
+        long peak = 0;
+        for (int i = data + 8; i + 1 < wav.Length; i += 2) peak = Math.Max(peak, Math.Abs((long)BitConverter.ToInt16(wav, i)));
+        return peak > 160;
+    }
+
+    internal static byte[] ToPcmWav(byte[] data, WaveFormat format)
+    {
+        var target = new WaveFormat(format.SampleRate, 16, format.Channels);
+        using var output = new MemoryStream();
+        using (var writer = new WaveFileWriter(new IgnoreDisposeStream(output), target))
+        {
+            if (format.Encoding == WaveFormatEncoding.IeeeFloat || format is WaveFormatExtensible { BitsPerSample: 32 })
+            {
+                var pcm = new byte[data.Length / 2];
+                for (int i = 0, o = 0; i + 3 < data.Length; i += 4, o += 2)
+                {
+                    float sample = Math.Clamp(BitConverter.ToSingle(data, i), -1f, 1f);
+                    short value = (short)Math.Round(sample * short.MaxValue);
+                    pcm[o] = (byte)value;
+                    pcm[o + 1] = (byte)(value >> 8);
+                }
+                writer.Write(pcm, 0, pcm.Length);
+            }
+            else writer.Write(data, 0, data.Length);
+        }
+        return output.ToArray();
+    }
+
+    /// <summary>Örneği AudD'ye gönderir. Anahtar yoksa AudD'nin anahtarsız, günlük sınırlı deneme kullanımı denenir.</summary>
+    internal static async Task<RadarResult> RecognizeAsync(byte[] audio, string? token, CancellationToken cancel = default, string fileName = "ornek.wav")
+    {
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(audio), "file", fileName } };
+        if (!string.IsNullOrWhiteSpace(token)) form.Add(new StringContent(token.Trim()), "api_token");
+        try
+        {
+            using var response = await Client.PostAsync("https://api.audd.io/", form, cancel);
+            return Parse(await response.Content.ReadAsStringAsync(cancel));
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+        {
+            return new(false, Loc.T("Müzik Radarı hizmetine ulaşılamadı"));
+        }
+    }
+
+    internal static RadarResult Parse(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.TryGetProperty("status", out var status) && status.GetString() == "error")
+            {
+                string detail = root.TryGetProperty("error", out var error) && error.TryGetProperty("error_message", out var text)
+                    ? text.GetString() ?? "" : "";
+                return new(false, Loc.T("Müzik Radarı hatası") + (detail.Length > 0 ? ": " + detail : ""));
+            }
+            if (!root.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object)
+                return new(false, Loc.T("Şarkı tanınamadı"));
+            string artist = result.TryGetProperty("artist", out var a) ? a.GetString() ?? "" : "";
+            string title = result.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
+            return title.Length == 0 ? new(false, Loc.T("Şarkı tanınamadı")) : new(true, $"{artist} — {title}", artist, title);
+        }
+        catch (JsonException) { return new(false, Loc.T("Şarkı tanınamadı")); }
+    }
+
+    private sealed class IgnoreDisposeStream(Stream inner) : Stream
+    {
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => inner.CanSeek;
+        public override bool CanWrite => inner.CanWrite;
+        public override long Length => inner.Length;
+        public override long Position { get => inner.Position; set => inner.Position = value; }
+        public override void Flush() => inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+        public override void SetLength(long value) => inner.SetLength(value);
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+        protected override void Dispose(bool disposing) { Flush(); }
+    }
+}

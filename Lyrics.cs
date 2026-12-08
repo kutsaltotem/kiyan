@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Kiyan;
+
+internal readonly record struct LyricLine(double Seconds, string Text);
+
+/// <summary>
+/// Zaman damgalı şarkı sözleri. Yalnızca kullanıcı ayarlardan açtığında, çalan parçanın sanatçı/ad/süre bilgisiyle
+/// herkese açık LRCLIB hizmetine sorgu gönderir. Hesap, anahtar veya kişisel veri kullanılmaz.
+/// </summary>
+internal static class Lyrics
+{
+    private static readonly HttpClient Client = CreateClient();
+    private static readonly Dictionary<string, IReadOnlyList<LyricLine>> Cache = new();
+    private static readonly Regex Stamp = new(@"\[(\d+):(\d+(?:\.\d+)?)\]", RegexOptions.Compiled);
+
+    private static HttpClient CreateClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Kiyan/2.0 (+https://lrclib.net)");
+        return client;
+    }
+
+    internal static async Task<IReadOnlyList<LyricLine>> FindAsync(string artist, string title, double duration, CancellationToken cancel)
+    {
+        string key = $"{artist}\n{title}";
+        if (Cache.TryGetValue(key, out var cached)) return cached;
+        IReadOnlyList<LyricLine> lines = [];
+        try
+        {
+            string url = "https://lrclib.net/api/get?artist_name=" + Uri.EscapeDataString(artist) +
+                "&track_name=" + Uri.EscapeDataString(title) +
+                (duration > 0 ? "&duration=" + Math.Round(duration).ToString(CultureInfo.InvariantCulture) : "");
+            using var response = await Client.GetAsync(url, cancel);
+            if (response.IsSuccessStatusCode)
+            {
+                using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancel));
+                if (json.RootElement.TryGetProperty("syncedLyrics", out var synced) && synced.ValueKind == JsonValueKind.String)
+                    lines = Parse(synced.GetString() ?? "");
+            }
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
+        {
+            if (cancel.IsCancellationRequested) throw new OperationCanceledException(cancel);
+            return [];
+        }
+        Cache[key] = lines;
+        return lines;
+    }
+
+    internal static IReadOnlyList<LyricLine> Parse(string lrc)
+    {
+        var lines = new List<LyricLine>();
+        foreach (string raw in lrc.Split('\n'))
+        {
+            var matches = Stamp.Matches(raw);
+            if (matches.Count == 0) continue;
+            string text = Stamp.Replace(raw, "").Trim();
+            foreach (Match match in matches)
+            {
+                double seconds = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * 60 +
+                    double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+                lines.Add(new(seconds, text.Length == 0 ? "♪" : text));
+            }
+        }
+        lines.Sort((a, b) => a.Seconds.CompareTo(b.Seconds));
+        return lines;
+    }
+
+    internal static string? At(IReadOnlyList<LyricLine> lines, double seconds)
+    {
+        string? current = null;
+        foreach (var line in lines)
+        {
+            if (line.Seconds > seconds + .15) break;
+            current = line.Text;
+        }
+        return current;
+    }
+}

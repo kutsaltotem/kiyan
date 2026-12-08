@@ -55,6 +55,13 @@ internal static class Native
     internal static bool RestoreForeground(IntPtr own, IntPtr previous) =>
         GetForegroundWindow() == own && previous != IntPtr.Zero && previous != own && SetForegroundWindow(previous);
 
+    internal static bool WindowBounds(IntPtr window, out System.Windows.Rect bounds)
+    {
+        bool ok = GetWindowRect(window, out var r);
+        bounds = ok ? new System.Windows.Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : System.Windows.Rect.Empty;
+        return ok;
+    }
+
     internal static double DpiScale(IntPtr window) => Math.Max(96u, GetDpiForWindow(window)) / 96.0;
 
     internal static bool ReadPointer(IntPtr window, out Point point, out bool overWindow)
@@ -84,8 +91,13 @@ internal static class Native
     internal static (int X, int Y) Anchor(int left, int top, int right, int bottom,
         int width, int height, int inset, DockEdge edge, int offset = 0)
     {
-        if (edge == DockEdge.Left) return (left + inset, top + (bottom - top - height) / 2);
-        if (edge == DockEdge.Right) return (right - width - inset, top + (bottom - top - height) / 2);
+        if (edge is DockEdge.Left or DockEdge.Right)
+        {
+            int span = Math.Max(0, bottom - top - height);
+            int edgeMargin = Math.Min(8, span / 2);
+            int y = top + edgeMargin + (span - edgeMargin * 2) * (Math.Clamp(offset, -100, 100) + 100) / 200;
+            return (edge == DockEdge.Left ? left + inset : right - width - inset, y);
+        }
         int travel = Math.Max(0, right - left - width);
         int margin = Math.Min(inset, travel / 2);
         int x = left + margin + (travel - margin * 2) * (Math.Clamp(offset, -100, 100) + 100) / 200;

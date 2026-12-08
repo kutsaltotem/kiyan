@@ -1,43 +1,78 @@
 # Dynamic Edge ile karşılaştırma
 
-[Store](https://apps.microsoft.com/detail/9PF1587KSN2K) · [Yayıncı vitrini ve simülatörü](https://www.eyuel.com.et/dynamic-edge) · [Yayıncı medya ekranı](https://www.eyuel.com.et/dynamic-edge/assets/media-demo.png) · [Windows medya API’si](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession)
+Referans: bu bilgisayarda kurulu Dynamic Edge 3.0.24.0 (Store `9PF1587KSN2K`). Liste, 8 Aralık 2026'da referansın Ayarlar penceresindeki 11 sayfanın UI Automation dökümünden ve ada sekmelerinin ekran görüntülerinden çıkarıldı; referansın hiçbir ayarı değiştirilmedi. Kiyan özgün koddur; Dynamic Edge'in adı, logosu, kodu ve görselleri kullanılmaz ([GOAL.md](GOAL.md)).
 
-Store kaydı bu ürün kimliğini doğrular. Yerelde kurulu referans 3.0.24.0, yayıncının web vitrini ise 2.7.7 etiketlidir. AppAgg'deki mağaza açıklaması kopyasında 3.0.22'ye kadar sürüm notları görüldü. 3.0.24.0 dağıtımındaki tam özellik listesi ve ücretsiz planın sınırları bu kaynaklarla doğrulanmadı. Aşağıdaki ölçüler Kiyan’a aittir. [Arşivlenmiş mağaza açıklaması](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en)
+Doğrulama: **ÖT** = `--self-test` (ekran dışı, sentetik), **C** = canlı ekranda denendi, **—** = canlı denenmedi. “Tarama N”: gerçek Windows medya oturumuyla çalışan paketin 27 ayar setiyle başlatılıp ekrandan yakalandığı canlı tarama (8 Aralık 2026).
 
-| İşlev veya görünüm | Dayanak | Doğrulama | Durum |
-|---|---|---|---|
-| Küçük kapsül ve açılır medya paneli | Store, yayıncı medya ekranı | Sentetik açma ve kapama, ekran dışı PNG | Kiyan’da 236×46 ve 404×255 DIP, özgün sekmeli yerleşim. |
-| Parça, sanatçı ve albüm resmi | Store, medya ekranı | SMTC okuma, sentetik parça, gerçek kapak testi bekliyor | Yerel SMTC uygulandı. Kaynak sanatçı veya kapak sağlamazsa yer tutucu gösterilir. |
-| Oynat, duraklat, önceki ve sonraki | Store, medya ekranı | Sentetik düğme testleri | Uygulandı. Gerçek oynatıcı komutları ayrıca sınanacak. |
-| Zaman çizgisi, süre ve sarma | Store, medya ekranı, Windows SMTC | Sentetik 42 sn → 95 sn testi | Uygulandı. Oynatıcı desteği ve gerçek sarma doğrulaması bekliyor. |
-| Birden fazla medya oturumu | Store | Sentetik iki kaynak arasında tur | Uygulandı. Windows’ta aynı anda iki oynatıcıyla canlı test bekliyor. |
-| Kapak tıklayınca oynatıcıya gitme | Store, [Windows uygulama kimliği](https://learn.microsoft.com/windows/configuration/store/find-aumid) | Sentetik seçili kaynak ve Windows uygulama listesinde salt okunur eşleme | Kiyan kayıtlı oynatıcıyı varsayılan Windows eylemiyle açar. Canlı uygulama odağı ve tarayıcı sekmesine geçiş doğrulanmadı. |
-| Durdur ve sabitle | Yayıncı medya ekranı | Sentetik durdurma ve kenar çıkışında sabitleme testi | Kiyan durdurmayı yalnız oynatıcı bildiriyorsa etkinleştirir. Sabitleme açık paneli korur ve tam ekran kuralını değiştirmez. Referans 3.0.24.0 davranışının ayrıntıları doğrulanmadı. |
-| Ses yüzdesi, sessize alma ve tekerlek | Store, [Windows Core Audio](https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nn-endpointvolume-iaudioendpointvolume) | Varsayılan çıkış salt okunur, sentetik kaydırıcı/sınır/sessize alma ve tekerlek adımı | Ses sekmesi ve iki puanlık tekerlek adımı uygulandı. Gerçek ses değeri yazılmadı. |
-| Üst kapsül, çentik ve sağ/sol kenar | Store, yayıncı vitrini | İki ekran geometrisi, komşu ekran, %150 DPI, ayrılmış çalışma alanı, giriş ve çıkış süreleri, üç ekran dışı PNG | Üstte yüzen kapsül veya çalışma alanına sıfır boşluklu çentik. Yanlarda 44×96 DIP tutamak, açıldığında 404×255 DIP panel. Fiziksel kenarda canlı geçiş doğrulanmadı. |
-| İki ekran ve DPI | Kiyan gereksinimi | İki ekran listelendi. Farklı ölçekle canlı geçiş bekliyor. | Ekran seçimi ve Per-Monitor V2 var. |
-| Tam ekranda gizlenme | Kiyan gereksinimi | Üç geometri senaryosu. Canlı oyun testi yok. | Ön plan pencere sınırları kullanılıyor. |
-| Tekerlek ve dokunmatik yüzey ile sekme | Yayıncı vitrini, [Windows yatay tekerlek iletisi](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mousehwheel) | WPF dikey ve penceredeki sentetik yatay iletilerle iki yön, kısmi kaydırma, atalet, negatif ekran konumu ve odak | Dikey tekerlek sekme satırında, Windows'un ilettiği yatay kaydırma açık panel üzerinde çalışır. Fiziksel iki parmak ve sürücü davranışı denenmedi. |
-| Geri sayım ve kronometre turu | Yayıncı vitrini | Enjekte edilen saatle %50 ilerleme, duraklatma, gizliyken bitiş, kapsül durumu, sıfırlama, iki milisaniyeli tur ve bir saat. Ekran dışı PNG. | 1/5/15/25 dk, ilerleme çubuğu, kapsülde süre/bitiş ve 50 tura kadar oturum içi liste. Bitiş Kiyan içinde görünür. Sistem bildirimi uygulanmadı. |
-| Pano rafı ve kategoriler | Yayıncı vitrini, [Windows pano biçimleri](https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats), [DPAPI](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata) | Sentetik beş kategori, değişiklik algılama, geçmiş dışı işareti, filtre, kopyalama, görsel taşıma nesnesi, DPAPI yazıp okuma ve temizleme | İsteğe bağlı otomatik kayıt 400 ms arayla yeni içerik olup olmadığını denetler. Manuel ekleme, filtre, kopyalama, sürükleme ve silme var. Gerçek pano izleme ve başka uygulamaya sürükleme canlı doğrulanmadı. |
-| Üç uygulama veya klasör kısayolu | Store, [yayıncının uygulama ve klasör vitrini](https://www.eyuel.com.et/dynamic-edge) | Ekran dışı düğmeler, iki hedef türü, iptal, silme, kayıp hedef ve JSON yaz/oku. Sistem seçicileri ve Shell çağrısı taklit edildi. | Üç düzenlenebilir yer ve yerel saklama uygulandı. Canlı seçici ve hedef başlatma doğrulaması bekliyor. |
-| Kısa video akışında yinelenen açılır bildirimleri azaltma | [Mağaza açıklamasının AppAgg kopyası](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en) | Açıklama Shorts, Reels ve TikTok örneklerini doğruluyor. Bildirim kaynağı ve bastırma koşulları açıklanmıyor. | Kiyan medya oynatma değişikliklerinde açılır bildirim üretmiyor. Siteye özgü bir filtre, tarayıcı veya sistem bildirimi müdahalesi uygulanmadı. |
-| Açmak için tek veya çift tıklama, değiştirilebilir kenar süreleri | [AppAgg'deki 3.0.0 sürüm notları ve mağaza metni](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en) | Çift tıklama kuralı, UIA açma ve üç zaman eşik profili | Kiyan'da fareyle tek veya çift tıklamayla açma seçilebilir. Açma/kapanma eşikleri hızlı 120/260 ms, dengeli 200/450 ms, yavaş 400/800 ms. Referans eşikleri açıklanmadı. |
-| Albüm kapağı arka planı | [AppAgg'deki 3.0.0 sürüm notları](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en) | Sentetik kapak, yüksek kontrast, boş oturum ve ekran dışı PNG | Kiyan'da isteğe bağlı yumuşatılmış arka plan. Gerçek oynatıcı kapağıyla canlı kontrol bekliyor. |
-| Boşta saat ve medya oynarken saat | [AppAgg'deki 3.0.0–3.0.22 sürüm notları](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en) | Sabit saatle büyük/noktalı görünüm, dakika değişimi, erişilebilir açıklama ve oynatma yanında saat | Üst kompakt kapsülde iki saat görünümü ve medya oynarken saat var. 3.0.22'de anılan masaüstü saatleri ve pil/sistem modülleri açık. |
-| Metinli, simgeli ve noktalı sekmeler | [AppAgg'deki 3.0.0 sürüm notları](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en) | Üç biçim, UIA adı, seçili durum, tekerlek ve iki ekran dışı PNG | Kiyan'da üç seçilebilir biçim var. Referansın canlı görünümü bekliyor. |
-| Ayar araması | [AppAgg'deki 3.0.0 sürüm notları](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en) | Ekran dışı gerçek menüde Türkçe, alt menü yolu, ayar eylemi, kaydırıcı, sonuç yok ve temizleme | Kiyan'ın üç nokta menüsünde yerel ayar araması var. Fiziksel klavyeyle yazma doğrulanmadı. |
-| Dalgalı ilerleme görünümü | [AppAgg'deki 3.0.0 sürüm notları](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en) | Sürüm notları dalgalı ilerlemeyi doğruluyor. | Kiyan'da düz ilerleme ve çıkış sinyali var. Dalgalı biçim açık. |
-| Alt konum ve yatay konum kaydırıcısı | [AppAgg'deki 3.0.11–3.0.22 sürüm notları](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en), [Windows appbar sorgusu](https://learn.microsoft.com/en-us/windows/win32/shell/abm-getautohidebarex) | Ekran dışı kaydırıcı, iki monitör geometrisi, ayrılmış çalışma alanı ve salt okunur appbar sorgusu | Alt kapsül ve üst/alt için ayrı yatay konum ayarı var. Fiziksel ikinci monitörde görev çubuğuyla etkileşim denenmedi. |
-| Çift tıklamayla ince şerit | [AppAgg'deki 3.0.11–3.0.22 sürüm notları](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en) | Sentetik çift tıklama kuralı, önceki biçime dönüş, paneli açıp kapama, üst/alt tercihi ve ekran dışı PNG | Kiyan'da boş alana çift tıklamayla ince şerit ile seçili kapsül veya çentik arasında geçiş var. Fiziksel çift tıklama denenmedi. |
-| Müzik tanıma, eşzamanlı şarkı sözleri ve Bluetooth pili | [AppAgg'deki 3.0.0 sürüm notları](https://appagg.com/windows/personalization/dynamic-edge-43877899.html?hl=en) | Özelliklerin adları ve genel amacı doğrulandı. Hizmet, izin, lisans ve 3.0.24.0 sürüm kapsamı belli değil. | Açık. Kiyan ses imzası, söz hizmeti veya Bluetooth pil verisi toplamıyor. |
-| Fareyi sallayarak gösterme ve gizleme | Yayıncı vitrini, [Windows imleç konumu API'si](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getcursorpos) | Sentetik yatay/çapraz/yavaş giriş, üç hassasiyet, bekleme, yerel tercih ve odaksız gizle/göster | Varsayılan kapalı. Kiyan ön planda tam ekran pencere varken hareketi işlemez. Fiziksel fare ve referans eşikleri doğrulanmadı. |
-| Global klavye kısayolu | Yayıncı vitrini, [Windows RegisterHotKey](https://learn.microsoft.com/en-us/windows/desktop/api/winuser/nf-winuser-registerhotkey) | Uygulama iş parçacığında sentetik WM_HOTKEY, taklit kayıt/çakışma, odaksız gösterme ve korunan ön planda bırakma | İsteğe bağlı Alt+H, ön planda tam ekran pencere algılanınca serbest bırakılır. Fiziksel Alt+H kaydı ve oyunla canlı kullanım doğrulanmadı. |
-| Koyu, açık ve vurgu renkleri | Store, yayıncı vitrini, [Windows UISettings](https://learn.microsoft.com/en-us/uwp/api/windows.ui.viewmanagement.uisettings.getcolorvalue), [kontrast ölçütü](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) | Ekran dışı iki PNG, renk çiftlerinde 4,5:1 ve vurgu göstergesinde 3:1 denetimi, Windows renklerine salt okunur erişim, tercih ve yüksek kontrast | Nane, mavi, mor, kehribar ve gül. Windows tema ve vurgusu ayrı izlenebilir. Serbest renk girişi ve Windows ayarı değişirken canlı geçiş doğrulaması açık. |
-| Köşe, boşluk ve yerleşim | Yayıncı medya ekranı | Ekran dışı Kiyan PNG görsel incelemesi | Referans yatay, koyu, yuvarlak alt köşeler ve dairesel kontroller gösteriyor. Kiyan’da kapsül köşesi 23 DIP, çentik alt köşeleri 24 DIP, panel yan boşluğu 16 DIP ve düğme köşeleri 11 DIP. |
-| Font ve tipografi | Yayıncı medya ekranı | Kiyan görsel denetimi, erişilebilirlik testi bekliyor | Referans font adı doğrulanmadı. Kiyan Windows sistem fontu Segoe UI kullanıyor. Parça 17 DIP yarı kalın, yardımcı metin 12 DIP. |
-| Yay animasyonu, bekleme ve kapanma | Store | Animasyonlu aç/kapat ve anlık geçiş simülasyonu | Kiyan boyutta 230 ms kübik yumuşama ve 180/95 ms solma kullanıyor. Windows animasyonları kapalıysa anlık geçiş yapar. Referansın süre ve eşikleri belgelenmemiş. |
-| Canlı ses görselleştirici | Yayıncı medya ekranı ve vitrini, [Windows Core Audio tepe ölçeri](https://learn.microsoft.com/en-us/windows/win32/coreaudio/peak-meters) | Gerçek varsayılan çıkışa salt okunur bağlantı. Sentetik etkin, sessiz ve aygıtsız durumlar; sekme değiştirme ve PNG. | Kiyan varsayılan Windows çıkışının karışık sinyal seviyesini gösteriyor. Frekans spektrumu ve oynatıcıya özel ölçüm uygulanmadı. |
-| Erişilebilirlik | Referans ayrıntıları belgesiz, [WPF UI Automation](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/controls/ui-automation-of-a-wpf-custom-control) | UIA düğme ve kaydırıcı komutları, kontrol adları, pasif pencere, yüksek kontrast ve azaltılmış hareket testleri | İsteğe bağlı klavye odağı, odak çerçevesi, Tab/ok/Esc ve Windows görünüm tercihleri var. Fiziksel klavye ve ekran okuyucu testi bekliyor. |
-| Hesap veya Plus kapsamı | Store ve yayıncı vitrini | Ücretsiz planın tüm sınırları belgelenmedi | Kiyan kendi yerel işlevlerini sağlar. Referans hesap, ödeme veya lisans akışına bağlanmaz. |
-| Çevrimdışı çalışma | Store, yayıncı vitrini | Kod ve bağımlılık incelemesi | Şu anki Kiyan özelliklerinde ağ çağrısı ve telemetri yok. |
+## Ada ve medya
+
+| Dynamic Edge | Kiyan | Doğrulama |
+|---|---|---|
+| OLED siyah ada, ‹ simge sekmeleri ›, yuvarlak kapak, şimşek, kaynak rozeti, EQ, mavi zaman çizgisi, kalan süre, yuvarlak düğmeler, nane oynat | Aynı düzen, 340×206 DIP panel | ÖT, C |
+| Kapağa tıkla → oynatıcı; rozete tıkla → oturum değiştir | Var | ÖT, C (Medya Oynatıcı oturumu ve rozeti okundu; kapağa tıklayınca oynatıcı öne geldi). Rozet: iki gerçek oturum (Medya Oynatıcı + ikinci SMTC kaynağı) arasında her tıklamada geçti |
+| Tıkla sabitle (iğne) | Var | ÖT, C (tarama 15) |
+| Ses düğmesi açılır kaydırıcı, tekerlekle ses | Var | ÖT, C (tarama 14) |
+| Zamanlayıcı/Kronometre, 1–25 dk, yuvarlak başlat/sıfırla | Var (+ tur listesi) | ÖT, C (tarama 11, varsayılan Zamanlayıcı 5:00) |
+| Pano rafı: filtre çipleri, kartlar, arama, sabitleme, sil | Var | ÖT, C (tarama 12) |
+| Hızlı Başlat yuvaları + medya satırında uygulama simgeleri | Var (3 yuva) | ÖT, C (tarama 13) |
+
+## Ayarlar sayfaları
+
+| Sayfa · ayar | Kiyan | Doğrulama |
+|---|---|---|
+| **Konum** · Ekran kenarı (üst / sol / sağ) | Üst, alt, sol, sağ | ÖT, C |
+| · Boştaki stil (ince çizgi / kapsül / çentik) | Var | ÖT, C |
+| · Sanal ada arkadaşı (4 tür) | Kedi, köpek, robot, tavşan | ÖT, C |
+| · Yan dikey merkez % | Var | ÖT, C (tarama 20) |
+| · İnce çizgi kalınlığı 2–8 px | Var | ÖT, C (tarama 17, 20) |
+| · Görünürlük kısayolu | Değiştirilebilir (varsayılan Alt+H), tuş yakalama kutusu | ÖT, C (gerçek Alt+H ile gizle/göster) |
+| · Tam ekranda otomatik gizle | Anahtar | ÖT, C (tam ekran pencere açıkken gizlendi, kapanınca döndü) |
+| · Sihirli sallama | 3 hassasiyet | ÖT, C (gerçek fare hareketiyle gizlendi ve geri geldi) |
+| **Ekranlar** · İmleci takip et | Var | C (ikinci monitöre geçip döndü) |
+| · Algılanan ekranlar | Var | C |
+| **Etkileşim** · Kademeli çentik hareketi | Yaylı açılma + gecikmeli içerik | C (236 → 346 → 340 px taşma) |
+| · Sekme gezinme stili (simge / nokta / kapalı) | + metin | ÖT, C (tarama 06–08) |
+| · Bluetooth kulaklık bildirimi, pil halkası, Önizle | Var | ÖT, C (pil okuma gerçek Bluetooth cihazlarda: Niji Eclipse K1 %100, ROG KERIS %83, Windows ile aynı). Varsayılan çıkış değişince bildirim canlı göründü (“Ses çıkışı · Kulaklıklar (ROG PELTA)”, 2.4 GHz). Bluetooth kulaklık bağlanma anı bağlı kulaklık olmadığı için denenmedi |
+| · Boştayken tamamen gizle | Var | C (`--demo-empty`: uzakta görünmez, yaklaşınca belirir) |
+| · Tıkla / üzerine gelince genişlet | Var | ÖT, C (kenarda bekleyince 236 → 340 px) |
+| · Çift tıklamayla ince çizgi | Var | ÖT, C (gerçek çift tıklama: 236×46 → 148×24, tercih kaydedildi) |
+| · Boştayken ince çizgiye daral | Var | ÖT, C (tarama 25) |
+| · Adayı açık sabitle / otomatik geri çekil | Var | ÖT, C (imleç ayrılınca 340 → 236 px; sabitle: tarama 15) |
+| · Sessiz akış (art arda açılır pencereleri sustur) | Parça bildirimi 8 sn susturma | ÖT, C (ilk parça adayı 340 px açıp geri çekti; 8 sn içindeki ikinci kaynak açmadı) |
+| · Windows ses ve parlaklık göstergelerini değiştir | Kiyan göstergesi var | C (ses tuşu, WMI parlaklık) |
+| · … ve Windows penceresini gizle | Ses tuşlarını düşük düzey klavye kancasıyla yakalayıp sesi Kiyan değiştirir; Windows penceresi açılmaz (eski sürümlerde ayrıca `NativeHWNDHost` gizlenir) | ÖT, C (gerçek tuş olayı Windows'a ulaşmadı) |
+| · Zamanlayıcı sesi, Windows başlangıcı | Var | ÖT, C (1 dk sonunda sistem sesinde bildirim sesi; anahtar Run girdisini yazdı/sildi) |
+| · Üzerine gelme / çıkış gecikmesi | 3 profil | ÖT, C (açılma/kapanma, animasyon dahil: Hızlı 262/558, Dengeli 361/667, Yavaş 599/900 ms) |
+| · Kenar algılama alanı (px) | 2–16 px | ÖT, C (kenardan 10 px içeride: 2 px açmadı, 16 px açtı) |
+| **Görünüm** · Tema (koyu / açık / sistem) | Var | ÖT, C (tarama 03) |
+| · Yüzey (Siyah, Cam, Akrilik, Rosé, Lavanta, Şeftali, Sakura, Şeker cam) | Siyah, Grafit, Cam, Rosé, Lavanta, Şeftali, Sakura | ÖT, C (tarama 02) |
+| · Ada rengi, vurgu parıltı rengi | Yüzey + 5 vurgu + Windows vurgusu | ÖT, C (tarama 02) |
+| **Ada sekmeleri** · Albüm kapağı ortam arka planı | Var | ÖT, C (tarama 16) |
+| · İlerleme stili (klasik / dalgalı / EQ) | Var | ÖT, C (tarama 04–05) |
+| · Müzik Radarı (müzik tanıma) | Panelde radar düğmesi; 7 sn sistem sesi örneği → AudD (anahtarsız sınırlı deneme, isteğe bağlı şifreli anahtar) | ÖT, C (örnek çalındı → sistem sesinden kaydedildi → anahtarsız tanındı: Tears For Fears — Everybody Wants To Rule The World) |
+| · Senkron şarkı sözleri (küçük / genişletilmiş ada) | LRCLIB, varsayılan kapalı | ÖT, C (gerçek LRCLIB: 29 senkron satır) |
+| · Zamanlayıcı / Pano / Hızlı Başlat sekmesi aç-kapat | Var | ÖT, C (kapalı sekmeler görünmedi, › kapalıları atladı) |
+| **Widget** · Boştaki saat (klasik / kalın / nokta) | Var | ÖT, C (tarama 22–24) |
+| · 12/24 saat, müzik çalarken saat | Var | ÖT, C (tarama 23, 26) |
+| · Masaüstü saati: 4 stil, renk, arka plan, ölçek, saniye, tarih, kilit | Var | ÖT, C |
+| · Bırakma alanı hedef klasörü | Var | ÖT, C (gerçek OLE sürükle-bırak: “Bırak · hedef”, “1 dosya kaydedildi”, dosya kopyalandı) |
+| · Hızlı uygulama ve klasör yuvaları, yuva ekle | 1–8 yuva | ÖT, C (tarama 13: 6 yuva) |
+| **Pano** · Otomatik kayıt (şifreli) | Var | ÖT, C (iki kopya şifreli dosyaya kaydedildi, dosyada düz metin yok) |
+| · Otomatik temizleme süresi | Kapalı / 1 / 7 / 30 gün | ÖT, C (gerçek rafta 10 gün önceki kayıt 7 günde silindi, 2 gün önceki kaldı) |
+| · En fazla kayıt | 10 / 20 / 50 | ÖT, C (12 gerçek kopyadan sonra 10 kayıt) |
+| · Gizlilik istisnaları | Uygulama adları | ÖT, C (istisnadaki süreçten kopyalanan metin kaydedilmedi) |
+| · Geçmişi temizle | Var | ÖT, C (Ayarlar düğmesi şifreli raf dosyasını sildi) |
+| **Görev çubuğu** · Çentik / ada, alt / sol / sağ, %85–130 | Var | ÖT, C |
+| · Çalışma alanını ayır | Var | C (1392 → 1320 px, kapanınca geri) |
+| · Her ekranda, tam ekranda gizle | Var | C (iki monitörde iki çubuk) |
+| · Canlı pencere önizlemesi, simge büyütme | Var | C |
+| · Medya kontrolleri | Var | C |
+| **Metin** · %85–130 ölçek, canlı önizleme, sıfırla | Var | ÖT, C (tarama 09: %130) |
+| **Dil** | Türkçe / English (yeniden başlatınca) | ÖT, C (tarama 10: English kapsül) |
+| **Hakkında** · Tanıtımı tekrarla | “merhaba” karşılama ekranı | ÖT, C (ilk açılışta göründü, “Kullanmaya Başla” kaydedildi) |
+
+## Bilinçli farklar
+
+- **Müzik Radarı** AudD'nin anahtarsız günlük sınırlı denemesiyle çalışır; kendi AudD anahtarını eklersen sınır kalkar. Referansta Plus özelliği.
+- **Windows ses göstergesini değiştirme** klavye ses tuşları içindir; kulaklık düğmesi gibi başka kaynaklardan gelen ses değişikliklerinde Windows penceresi görünebilir.
+- Kiyan hesap, ödeme veya telemetri içermez. Ağa yalnız şarkı sözleri açıkken LRCLIB'ye, Müzik Radarı düğmesine basınca AudD'ye gider.

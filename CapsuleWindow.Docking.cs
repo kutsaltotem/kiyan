@@ -13,7 +13,12 @@ public partial class CapsuleWindow
     private long bottomBarChecked;
     private int bottomBarHeight;
 
-    internal int HorizontalOffset => preferences.Edge == DockEdge.Bottom ? preferences.BottomOffset : preferences.TopOffset;
+    internal int HorizontalOffset => preferences.Edge switch
+    {
+        DockEdge.Bottom => preferences.BottomOffset,
+        DockEdge.Left or DockEdge.Right => preferences.SideOffset,
+        _ => preferences.TopOffset
+    };
 
     private Rectangle AvailableWorkArea(Screen monitor)
     {
@@ -39,7 +44,7 @@ public partial class CapsuleWindow
     internal MenuItem BuildOffsetMenu(ContextMenu owner)
     {
         DockEdge edge = preferences.Edge;
-        var menu = new MenuItem { Header = "Yatay konum", IsEnabled = edge is DockEdge.Top or DockEdge.Bottom };
+        var menu = new MenuItem { Header = Loc.T("Yatay konum"), IsEnabled = edge is DockEdge.Top or DockEdge.Bottom };
         if (!menu.IsEnabled) return menu;
         var content = new StackPanel { Margin = new Thickness(5, 3, 8, 4) };
         var caption = new TextBlock();
@@ -48,7 +53,7 @@ public partial class CapsuleWindow
             Minimum = -100, Maximum = 100, Width = 180, Value = HorizontalOffset, SmallChange = 5,
             LargeChange = 20, TickFrequency = 5, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true
         };
-        AutomationProperties.SetName(slider, "Kiyan yatay konumu");
+        AutomationProperties.SetName(slider, Loc.T("Kiyan yatay konumu"));
         UpdateCaption(HorizontalOffset);
         content.Children.Add(caption);
         content.Children.Add(slider);
@@ -66,7 +71,7 @@ public partial class CapsuleWindow
         owner.Closed += (_, _) => { if (changed) SavePreferences(); };
         return menu;
 
-        void UpdateCaption(int offset) => caption.Text = offset == 0 ? "Ortada"
-            : $"{(offset < 0 ? "Sol" : "Sağ")} · %{Math.Abs(offset)}";
+        void UpdateCaption(int offset) => caption.Text = offset == 0 ? Loc.T("Ortada")
+            : $"{(offset < 0 ? Loc.T("Sol") : Loc.T("Sağ"))} · %{Math.Abs(offset)}";
     }
 }

@@ -24,7 +24,7 @@ public partial class CapsuleWindow
         UpdateVisibilityHotkey();
         Native.AllowActivation(handle, true);
         if (!Activate()) { EndKeyboardMode(); return; }
-        Keyboard.Focus(Header);
+        Keyboard.Focus(Array.Find(workspace, item => item.Pane.Visibility == Visibility.Visible).Tab ?? (IInputElement)Header);
     }
 
     private void EndKeyboardMode(bool returnFocus = false)

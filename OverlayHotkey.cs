@@ -12,6 +12,35 @@ internal sealed class OverlayHotkey(Func<bool> canInvoke, Action toggle,
     private const uint NoRepeat = 0x4000;
     private IntPtr attemptedWindow;
     internal bool Registered { get; private set; }
+    private uint modifiers = Alt, key = KeyH;
+
+    /// <summary>Kısayolu değiştirir; kayıtlıysa yeni tuşla yeniden kaydedilir.</summary>
+    internal void Configure(uint newModifiers, uint newKey)
+    {
+        newModifiers &= 0x000f;
+        if (newModifiers == 0 || newKey == 0) { newModifiers = Alt; newKey = KeyH; }
+        if (newModifiers == modifiers && newKey == key) return;
+        IntPtr window = attemptedWindow;
+        Dispose();
+        modifiers = newModifiers;
+        key = newKey;
+        if (window != IntPtr.Zero) Update(window, true);
+    }
+
+    internal static string Describe(uint modifiers, uint key)
+    {
+        var parts = new System.Collections.Generic.List<string>();
+        if ((modifiers & 0x2) != 0) parts.Add("Ctrl");
+        if ((modifiers & 0x1) != 0) parts.Add("Alt");
+        if ((modifiers & 0x4) != 0) parts.Add("Shift");
+        if ((modifiers & 0x8) != 0) parts.Add("Win");
+        parts.Add(System.Windows.Input.KeyInterop.KeyFromVirtualKey((int)key).ToString() switch
+        {
+            var name when name.Length == 2 && name[0] == 'D' && char.IsDigit(name[1]) => name[1..],
+            var name => name
+        });
+        return string.Join("+", parts);
+    }
     internal bool RegistrationFailed => attemptedWindow != IntPtr.Zero && !Registered;
 
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
@@ -23,7 +52,7 @@ internal sealed class OverlayHotkey(Func<bool> canInvoke, Action toggle,
         if (attemptedWindow == window) return;
         Dispose();
         attemptedWindow = window;
-        Registered = register?.Invoke(window) ?? RegisterHotKey(window, Id, Alt | NoRepeat, KeyH);
+        Registered = register?.Invoke(window) ?? RegisterHotKey(window, Id, modifiers | NoRepeat, key);
         if (Registered) ComponentDispatcher.ThreadPreprocessMessage += OnWindowMessage;
     }
 
@@ -44,7 +73,7 @@ internal sealed class OverlayHotkey(Func<bool> canInvoke, Action toggle,
         if (handled || !Registered || message.message != Message || message.hwnd != attemptedWindow
             || message.wParam != new IntPtr(Id)) return;
         long chord = message.lParam.ToInt64();
-        if ((chord & 0x000f) != Alt || ((chord >> 16) & 0xffff) != KeyH) return;
+        if ((chord & 0x000f) != modifiers || ((chord >> 16) & 0xffff) != key) return;
         handled = true;
         if (canInvoke()) toggle();
         else Dispose();

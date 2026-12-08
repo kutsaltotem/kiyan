@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -22,12 +23,49 @@ public partial class CapsuleWindow
 
     private void ShowClipboard(object sender, RoutedEventArgs e) => SelectPane(ClipboardPane);
 
+    private static readonly (string Label, string Icon)[] clipCategories =
+    [
+        ("Tümü", Glyphs.All), ("Metin", Glyphs.Text), ("Bağlantı", Glyphs.Link),
+        ("Kod", Glyphs.Code), ("Renk", Glyphs.Palette), ("Görsel", Glyphs.Image)
+    ];
+
+    private void InitializeClipChips()
+    {
+        for (int i = 0; i < clipCategories.Length; i++)
+        {
+            int index = i;
+            var chip = new Button
+            {
+                Style = (Style)Resources["Chip"], Height = 22, Margin = new Thickness(0, 0, 4, 0),
+                Padding = new Thickness(i == 0 ? 9 : 7, 0, i == 0 ? 9 : 2, 0),
+                Content = i == 0 ? clipCategories[i].Label : null, ToolTip = clipCategories[i].Label
+            };
+            if (i > 0) Ui.SetIcon(chip, Glyphs.Parse(clipCategories[i].Icon));
+            AutomationProperties.SetName(chip, Loc.T(clipCategories[i].Label) + Loc.T(" pano kayıtları"));
+            chip.Click += (_, _) => ClipFilter.SelectedIndex = index;
+            ClipChips.Children.Add(chip);
+        }
+        UpdateClipChips();
+    }
+
+    private void UpdateClipChips()
+    {
+        for (int i = 0; i < ClipChips.Children.Count; i++)
+        {
+            var chip = (Button)ClipChips.Children[i];
+            bool selected = i == ClipFilter.SelectedIndex;
+            chip.SetResourceReference(BackgroundProperty, selected ? "Accent" : "ControlFill");
+            chip.SetResourceReference(ForegroundProperty, selected ? "AccentInk" : "Ink");
+            AutomationProperties.SetItemStatus(chip, selected ? Loc.T("Seçili") : "");
+        }
+    }
+
     private void UpdateCapture()
     {
         bool capture = clipboard is WindowsClipboard && preferences.CaptureClipboard;
         clipTimer.IsEnabled = capture;
         if (capture) lastClipboardSequence = clipboard.Sequence;
-        ClipMode.Text = capture ? "Otomatik kayıt açık" : "Otomatik kayıt kapalı";
+        ClipMode.Text = capture ? Loc.T("Otomatik kayıt açık") : Loc.T("Otomatik kayıt kapalı");
     }
 
     internal void PollClipboard()
@@ -61,12 +99,16 @@ public partial class CapsuleWindow
 
     private void RefreshClips()
     {
+        UpdateClipChips();
         int filter = ClipFilter.SelectedIndex - 1;
         var selected = ClipList.SelectedItem as ClipEntry;
-        var visible = shelf.Entries.Where(item => filter < 0 || (int)item.Kind == filter).ToList();
+        string query = ClipSearch.Text.Trim();
+        var visible = shelf.Entries.Where(item => (filter < 0 || (int)item.Kind == filter)
+            && (query.Length == 0 || item.Preview.Contains(query, StringComparison.CurrentCultureIgnoreCase))).ToList();
         ClipList.ItemsSource = visible;
         ClipList.SelectedItem = selected is null ? null : visible.Find(selected.Matches);
         ClipClear.IsEnabled = shelf.Entries.Count != 0 || (clipboard is WindowsClipboard && File.Exists(ClipboardShelf.LocalPath));
+        ClipCount.Text = $"{visible.Count} kayıt" + (filter >= 0 ? $" · {shelf.Entries.Count} toplam" : "");
         UpdateClipButtons();
     }
 
@@ -75,21 +117,24 @@ public partial class CapsuleWindow
     private void UpdateClipButtons()
     {
         if (ClipCopy is null || ClipRemove is null) return;
-        ClipCopy.IsEnabled = ClipRemove.IsEnabled = ClipList.SelectedItem is ClipEntry;
+        ClipCopy.IsEnabled = ClipRemove.IsEnabled = ClipPin.IsEnabled = ClipList.SelectedItem is ClipEntry;
+        bool pinnedSelection = ClipList.SelectedItem is ClipEntry { Pinned: true };
+        ClipPin.SetResourceReference(BackgroundProperty, pinnedSelection ? "Accent" : "ControlFill");
+        ClipPin.SetResourceReference(ForegroundProperty, pinnedSelection ? "AccentInk" : "Ink");
     }
 
     private void AddClip(object sender, RoutedEventArgs e) => TryClipboard(() =>
     {
         uint sequence = clipboard.Sequence;
         var item = clipboard.Read();
-        if (sequence != clipboard.Sequence) { ClipStatus.Text = "Pano değişti. Tekrar dene."; return; }
-        if (item is null) { ClipStatus.Text = "Panoda kaydedilebilen içerik yok."; return; }
+        if (sequence != clipboard.Sequence) { ClipStatus.Text = Loc.T("Pano değişti. Tekrar dene."); return; }
+        if (item is null) { ClipStatus.Text = Loc.T("Panoda kaydedilebilen içerik yok."); return; }
         shelf.Add(item);
         lastClipboardSequence = sequence;
         ClipFilter.SelectedIndex = 0;
         RefreshClips();
         ClipList.SelectedIndex = 0;
-        ClipStatus.Text = "Rafa eklendi.";
+        ClipStatus.Text = Loc.T("Rafa eklendi.");
     }, "Pano kaydı alınamadı.");
 
     private void CopyClip(object sender, RoutedEventArgs e)
@@ -99,18 +144,44 @@ public partial class CapsuleWindow
         {
             clipboard.Write(item);
             lastClipboardSequence = clipboard.Sequence;
-            ClipStatus.Text = "Panoya kopyalandı.";
+            ClipStatus.Text = Loc.T("Panoya kopyalandı.");
         }, "Windows panosuna kopyalanamadı.");
     }
 
     private void RemoveClip(object sender, RoutedEventArgs e)
     {
         if (ClipList.SelectedItem is not ClipEntry item) return;
-        TryClipboard(() => { shelf.Remove(item); RefreshClips(); ClipStatus.Text = "Kayıt silindi."; }, "Kayıt silinemedi.");
+        TryClipboard(() => { shelf.Remove(item); RefreshClips(); ClipStatus.Text = Loc.T("Kayıt silindi."); }, Loc.T("Kayıt silinemedi."));
     }
 
+    private void SearchClips(object sender, TextChangedEventArgs e) { if (ClipList is not null) RefreshClips(); }
+
+    private void ToggleClipSearch(object sender, RoutedEventArgs e)
+    {
+        bool open = ClipSearch.Visibility != Visibility.Visible;
+        ClipSearch.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        ClipSearchToggle.SetResourceReference(BackgroundProperty, open ? "Selected" : "ControlFill");
+        if (!open) ClipSearch.Clear();
+        else if (keyboardMode) ClipSearch.Focus();
+        else if (!test) { Native.AllowActivation(handle, true); Activate(); ClipSearch.Focus(); }
+    }
+
+    private void PinClip(object sender, RoutedEventArgs e)
+    {
+        if (ClipList.SelectedItem is not ClipEntry item) return;
+        TryClipboard(() =>
+        {
+            shelf.TogglePin(item);
+            RefreshClips();
+            ClipList.SelectedItem = shelf.Entries.FirstOrDefault(item.Matches);
+            ClipStatus.Text = item.Pinned ? Loc.T("Sabitleme kaldırıldı.") : Loc.T("Sabitlendi.");
+        }, "Kayıt sabitlenemedi.");
+    }
+
+    internal void ClearClipShelf() => ClearClips(this, new RoutedEventArgs());
+
     private void ClearClips(object sender, RoutedEventArgs e) =>
-        TryClipboard(() => { shelf.Clear(); RefreshClips(); ClipStatus.Text = "Raf temizlendi."; }, "Raf temizlenemedi.");
+        TryClipboard(() => { shelf.Clear(); RefreshClips(); ClipStatus.Text = Loc.T("Raf temizlendi."); }, Loc.T("Raf temizlenemedi."));
 
     private void StartClipDrag(object sender, MouseButtonEventArgs e)
     {

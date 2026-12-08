@@ -1,0 +1,58 @@
+using System;
+using System.Linq;
+using System.Windows;
+using Screen = System.Windows.Forms.Screen;
+
+namespace Kiyan;
+
+/// <summary>Ayarlar penceresinin kapsüle eriştiği dar arayüz.</summary>
+internal sealed class SettingsHost(CapsuleWindow window)
+{
+    internal OverlayPreferences Preferences => window.Preferences;
+    internal void Set(OverlayPreferences value) => window.SetPreferences(value);
+    internal void Update(Func<OverlayPreferences, OverlayPreferences> change) => window.SetPreferences(change(window.Preferences));
+    internal bool IsDemo => window.IsDemo;
+    internal bool CanCaptureClipboard => window.CanCaptureClipboard;
+    internal bool HotkeyUnavailable => window.HotkeyUnavailable;
+    internal string? ShortcutPath(int index) => window.ShortcutPath(index);
+    internal void AssignShortcut(int index, ShortcutKind kind) => window.AssignShortcut(index, kind);
+    internal void RemoveShortcut(int index) => window.UpdateShortcut(index, null);
+    internal void ClearClipboard() => window.ClearClipShelf();
+    internal void Quit() => window.Close();
+    internal void KeyboardMode() => window.Dispatcher.BeginInvoke(new Action(() => window.RequestKeyboardMode(Native.Foreground)));
+    internal void Preview() => window.PreviewPanel();
+    internal static bool OsdHideSupported => WindowsOsd.Supported;
+    internal string DropFolder => window.DropFolder;
+    internal static bool RadarHasToken => MusicRadar.HasToken;
+    internal void SetStartup(bool enable)
+    {
+        if (!IsDemo) Startup.Apply(enable);
+        Update(o => o with { LaunchAtStartup = enable });
+    }
+    internal void SaveRadarToken(string token) { if (token.Trim().Length > 0) MusicRadar.SaveToken(token); Update(o => o); }
+    internal void ClearRadarToken() { MusicRadar.ClearToken(); Update(o => o); }
+    internal void RadarNow() => window.Dispatcher.BeginInvoke(new Action(() =>
+    {
+        window.PreviewPanel();
+        window.RadarButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+    }));
+    internal void Restart()
+    {
+        if (IsDemo || Environment.ProcessPath is not { } exe) return;
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
+        window.Close();
+    }
+    internal void PreviewHeadphones() => window.Dispatcher.BeginInvoke(new Action(() =>
+        window.ShowNotice(Glyphs.Headphones, "Bağlandı · Örnek kulaklık · %76", milliseconds: 3200, battery: 76)));
+    internal void PickDropFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Bırakma alanı klasörünü seç", InitialDirectory = window.DropFolder };
+        if (dialog.ShowDialog() == true) Update(o => o with { DropFolder = dialog.FolderName });
+    }
+
+    internal string CurrentMonitor => (Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName == Preferences.Monitor)
+        ?? Screen.PrimaryScreen ?? Screen.AllScreens[0]).DeviceName;
+
+    internal static string Version =>
+        typeof(SettingsHost).Assembly.GetName().Version is { } version ? $"{version.Major}.{version.Minor}.{version.Build}" : "2.0.0";
+}

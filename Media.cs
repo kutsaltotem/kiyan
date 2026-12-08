@@ -12,7 +12,7 @@ internal enum MediaAction { Previous, Toggle, Next, Stop }
 
 internal record Track(string Title, string Detail, bool Playing = false, bool CanPrevious = false,
     bool CanToggle = false, bool CanNext = false, ImageSource? Artwork = null, double Position = 0, double Duration = 0,
-    bool CanSeek = false, int Sources = 0, bool CanStop = false, bool CanOpenSource = false);
+    bool CanSeek = false, int Sources = 0, bool CanStop = false, bool CanOpenSource = false, string App = "");
 
 internal interface IMedia
 {
@@ -97,7 +97,8 @@ internal sealed class WindowsMedia : IMedia
                 GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ? controls?.IsPauseEnabled == true : controls?.IsPlayEnabled == true),
             controls?.IsNextEnabled == true, artwork, Math.Clamp(offset, 0, duration), duration,
             controls?.IsPlaybackPositionEnabled == true && duration > 0, sessions.Count,
-            controls?.IsStopEnabled == true, !string.IsNullOrWhiteSpace(session.SourceAppUserModelId));
+            controls?.IsStopEnabled == true, !string.IsNullOrWhiteSpace(session.SourceAppUserModelId),
+            MediaSourceApp.ShortName(session.SourceAppUserModelId));
     }
 
     public bool OpenSource() => MediaSourceApp.UseInstalledSource(displayedSession?.SourceAppUserModelId, open: true);
@@ -153,7 +154,7 @@ internal sealed class DemoMedia : IMedia
 
     public Task<Track> ReadAsync() => Task.FromResult(HasSession
         ? new Track(alternate ? "Akşam Sinyali" : Titles[index], "Sentetik demo · Kiyan", playing, true, true, true,
-            Artwork: DemoArtwork, Position: position, Duration: 185, CanSeek: true, Sources: 2, CanStop: true, CanOpenSource: true)
+            Artwork: DemoArtwork, Position: position, Duration: 185, CanSeek: true, Sources: 2, CanStop: true, CanOpenSource: true, App: alternate ? "Radyo" : "Demo")
         : new Track("Etkin medya yok", "Sentetik demo · Kiyan"));
 
     public bool OpenSource()
