@@ -109,6 +109,10 @@ public partial class CapsuleWindow
         ClipList.SelectedItem = selected is null ? null : visible.Find(selected.Matches);
         ClipClear.IsEnabled = shelf.Entries.Count != 0 || (clipboard is WindowsClipboard && File.Exists(ClipboardShelf.LocalPath));
         ClipCount.Text = $"{visible.Count} kayıt" + (filter >= 0 ? $" · {shelf.Entries.Count} toplam" : "");
+        ClipEmpty.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClipEmpty.Text = shelf.Entries.Count > 0 ? Loc.T("Bu filtrede kayıt yok")
+            : preferences.CaptureClipboard ? Loc.T("Henüz kayıt yok · bir şey kopyalayınca burada görünür")
+            : Loc.T("Raf boş · + ile panodan ekle ya da Ayarlar › Pano Yöneticisi'nden otomatik kaydı aç");
         UpdateClipButtons();
     }
 

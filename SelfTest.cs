@@ -183,7 +183,7 @@ internal static class SelfTest
                 "Kapsülün erişilebilir adı ve klavye denetimi");
             ((IInvokeProvider)headerPeer.GetPattern(PatternInterface.Invoke)).Invoke();
             await Task.Delay(320);
-            Require(window.ActualWidth > DockLayout.ExpandedWidth - 15 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
+            Require(window.ActualWidth > window.ExpectedExpandedWidth - 15 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
             Require(AutomationProperties.GetItemStatus(window.Header) == "Genişletildi", "Kapsülün açık durumu");
             Require(window.PeakMeter.IsVisible && window.PeakMeter.Value == 62, "Sentetik sinyal göstergesi");
             Require(window.PeakMeter.Template.FindName("PART_Indicator", window.PeakMeter) is Border { ActualWidth: > 5 },
@@ -506,9 +506,9 @@ internal static class SelfTest
             Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanır");
             motion = false;
             Click(window.Header);
-            Require(window.Width == DockLayout.ExpandedWidth && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
+            Require(window.Width == window.ExpectedExpandedWidth && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
             Click(window.Header);
-            Require(window.Width == 236 && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
+            Require(window.Width == DockLayout.TopWidth && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
             window.ToggleOverlayVisibility();
             Require(!window.IsVisible, "Sallamayla gizlenir");
             window.ToggleOverlayVisibility();
@@ -550,12 +550,12 @@ internal static class SelfTest
             results.Add("Alt+H: Uygulama içi WM_HOTKEY yönlendirme, çakışma, odaksız görünürlük ve kayıt bırakma geçti. Windows'ta fiziksel kısayol kaydedilmedi.");
             window.SetPreferences(new(Shape: TopShape.Notch));
             window.UpdateLayout();
-            Require(window.Width == 236 && window.Height == 42 && window.NotchAccent.IsVisible &&
-                window.Shell.CornerRadius.TopLeft == 0 && window.Shell.CornerRadius.BottomLeft == 24,
+            Require(window.Width == DockLayout.TopWidth && window.Height == DockLayout.NotchHeight && window.NotchAccent.IsVisible &&
+                window.Shell.CornerRadius.TopLeft == 0 && window.Shell.CornerRadius.BottomLeft == 16,
                 "Üst çentik görünümü ve ölçüleri");
             Click(window.Header);
             window.UpdateLayout();
-            Require(window.Width == DockLayout.ExpandedWidth && window.Height == DockLayout.ExpandedHeight && window.Panel.IsVisible && window.NotchAccent.IsVisible,
+            Require(window.Width == window.ExpectedExpandedWidth && window.Height == window.ExpectedExpandedHeight && window.Panel.IsVisible && window.NotchAccent.IsVisible,
                 "Çentik genişleyince panel açık");
             CaptureTheme("kiyan-ust-centik.png");
             Click(window.Header);
@@ -566,7 +566,7 @@ internal static class SelfTest
                 "Solda dikey tutamak");
             CaptureTheme("kiyan-sol-tutamak.png");
             Click(window.Header);
-            Require(window.Width == DockLayout.ExpandedWidth && window.Height == DockLayout.ExpandedHeight && window.TabStrip.IsVisible && window.Panel.IsVisible,
+            Require(window.Width == window.ExpectedExpandedWidth && window.Height == window.ExpectedExpandedHeight && window.TabStrip.IsVisible && window.Panel.IsVisible,
                 "Dikey tutamak paneli açar");
             Click(window.Header);
             window.SetPreferences(new(Edge: DockEdge.Right));
@@ -591,7 +591,13 @@ internal static class SelfTest
             window.UpdateLayout();
             Require(window.CompanionClock.IsVisible && window.CompanionClock.Text == "19:42" &&
                 window.CompanionClock.ActualWidth > 20 && window.HeaderText.Text == "Kıyı Işıkları", "Aktif medya başlığının yanında saat");
+            Require(window.HeaderTrackTime.IsVisible && window.HeaderTrackTime.Text.StartsWith('-')
+                && window.HeaderTrackTime.ActualWidth > 20, "Kapalı kapsülde kalan süre");
             CaptureTheme("kiyan-medya-saati.png");
+            window.SetPreferences(new(ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true, CompactTrackTime: false));
+            window.UpdateLayout();
+            Require(!window.HeaderTrackTime.IsVisible, "Kalan süre kapatılabilir");
+            window.SetPreferences(new(ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true));
             var image = new DrawingGroup();
             image.Children.Add(new GeometryDrawing(Brushes.DarkSlateBlue, null, new RectangleGeometry(new Rect(0, 0, 128, 128))));
             image.Children.Add(new GeometryDrawing(Brushes.Orchid, null, new EllipseGeometry(new Point(82, 66), 56, 50)));
@@ -622,11 +628,20 @@ internal static class SelfTest
             Require(window.HeaderText.IsVisible && window.HeaderText.Text == "19:43" && !window.HeaderClock.IsVisible,
                 "Büyük saatte yerel dakika güncellenir");
             CaptureTheme("kiyan-buyuk-saat.png");
-            results.Add("Görünüm: Sentetik albüm arka planı, yüksek kontrast, kapak temizliği, etkin medya yanında saat, büyük ve noktalı saat geçti.");
+            window.SetPreferences(new(Clock: IdleClockStyle.Bold, IdleInfo: IdleWidget.Cpu));
+            window.UpdateLayout();
+            Require(window.HeaderText.Text.StartsWith("CPU", StringComparison.Ordinal), "Boştaki işlemci bileşeni");
+            window.SetPreferences(new(Clock: IdleClockStyle.Bold, IdleInfo: IdleWidget.Battery));
+            window.UpdateLayout();
+            Require(window.HeaderText.Text.Contains('%') || window.HeaderText.Text == "Pil yok · AC güç", "Boştaki pil bileşeni");
+            CaptureTheme("kiyan-bosta-pil.png");
+            window.SetPreferences(new(Clock: IdleClockStyle.Bold));
+            window.UpdateLayout();
+            results.Add("Görünüm: Sentetik albüm arka planı, yüksek kontrast, kapak temizliği, etkin medya yanında saat ve kalan süre, büyük ve noktalı saat, işlemci ve pil bileşeni geçti.");
             window.SetPreferences(new(Edge: DockEdge.Bottom, Shape: TopShape.Notch, TopOffset: -25, BottomOffset: 35,
                 Clock: IdleClockStyle.Bold));
             window.UpdateLayout();
-            Require(window.Width == 236 && window.Height == 46 && window.WideHeader.IsVisible &&
+            Require(window.Width == DockLayout.TopWidth && window.Height == DockLayout.CapsuleHeight && window.WideHeader.IsVisible &&
                 !window.NotchAccent.IsVisible && window.HeaderText.Text == "19:43", "Alt yerleşimde kapsül ve saat");
             var offsetMenu = window.BuildOffsetMenu(new ContextMenu());
             var offsetControls = (StackPanel)((MenuItem)offsetMenu.Items[0]).Header;
@@ -651,12 +666,12 @@ internal static class SelfTest
                 AutomationProperties.GetHelpText(window.Header) == "İnce şerit", "Erişilebilir, saydam ince şerit");
             CaptureTheme("kiyan-ince-serit.png");
             Click(window.Header);
-            Require(window.Panel.IsVisible && window.Width == DockLayout.ExpandedWidth && !window.ThinHeader.IsVisible,
+            Require(window.Panel.IsVisible && window.Width == window.ExpectedExpandedWidth && !window.ThinHeader.IsVisible,
                 "İnce şeritten tam panel açılır");
             Click(window.Header);
             Require(window.ThinHeader.IsVisible, "Panel kapanınca şeride döner");
             window.Header.HandleLayoutClick(blank: true, clickCount: 2);
-            Require(window.NotchAccent.IsVisible && window.Width == 236 && window.Height == 42,
+            Require(window.NotchAccent.IsVisible && window.Width == DockLayout.TopWidth && window.Height == DockLayout.NotchHeight,
                 "Önceki çentik biçimine geri döner");
             window.SetPreferences(new(Edge: DockEdge.Bottom, ThinLine: true, DoubleClickThinLine: true, BottomOffset: 75));
             Require(window.ThinHeader.IsVisible && window.HorizontalOffset == 75, "Alt şerit yatay ofseti korur");

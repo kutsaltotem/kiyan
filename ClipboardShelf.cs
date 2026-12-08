@@ -45,6 +45,8 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
         _ => "METİN"
     });
     [JsonIgnore] public string Preview => Text?.Trim().Split('\n', 2)[0].TrimEnd() ?? "Pano görseli";
+    /// <summary>Geniş raftaki kart için birkaç satırlık metin; görselde boş.</summary>
+    [JsonIgnore] public string Body => Text is null ? "" : (Text.Length > 320 ? Text[..320] + "…" : Text).Trim();
     [JsonIgnore]
     public BitmapSource? Thumbnail
     {

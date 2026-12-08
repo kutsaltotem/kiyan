@@ -1,0 +1,92 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace Kiyan;
+
+public partial class CapsuleWindow
+{
+    private TrayIcon? tray;
+    private Track? lastTrack;
+
+    internal bool OverlayHidden => hiddenByGesture;
+    internal bool LockedOpen => pinned && expanded;
+    internal bool MediaAvailable => lastTrack is { CanToggle: true } || lastTrack is { Sources: > 0 };
+    internal bool MediaPlaying => isPlaying;
+    internal string CurrentDisplay => Display().DeviceName;
+
+    private void InitializeTray()
+    {
+        Loaded += (_, _) =>
+        {
+            if (IsDemo || tray is not null) return;
+            try { tray = new TrayIcon(this); }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { tray = null; }
+            if (tray is not null && !preferences.TrayHintShown)
+                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                {
+                    tray?.Hint(Loc.T("Kiyan burada"), Loc.T("Ayarlar, gizle/göster ve çıkış için bildirim alanındaki Kiyan simgesini kullan."));
+                    SetPreferences(preferences with { TrayHintShown = true });
+                }));
+        };
+        Closed += (_, _) => { tray?.Dispose(); tray = null; };
+    }
+
+    internal void ToggleLockOpen()
+    {
+        if (LockedOpen) { SetPinned(false); Expand(false); return; }
+        PreviewPanel();
+        SetPinned(true);
+    }
+
+    internal void SendMedia(MediaAction action) => _ = ChangeAsync(() => media.SendAsync(action));
+
+    internal void SetStartup(bool enable)
+    {
+        if (!IsDemo) Startup.Apply(enable);
+        SetPreferences(preferences with { LaunchAtStartup = enable });
+    }
+
+    /// <summary>Kiyan'ı kullanıcı klasörüne kurar, kısayolları oluşturur ve kurulu kopyaya geçer.</summary>
+    internal void InstallApp()
+    {
+        if (IsDemo) return;
+        if (Installer.RunningInstalled)
+        {
+            string? repair = Installer.Install();
+            MessageBox.Show(repair is null ? Loc.T("Başlat menüsü ve masaüstü kısayolları yenilendi.") : repair, "Kiyan",
+                MessageBoxButton.OK, repair is null ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            settingsWindow?.Refresh();
+            return;
+        }
+        string? error = Installer.Install();
+        if (error is not null)
+        {
+            MessageBox.Show(Loc.T("Kurulum tamamlanamadı: ") + error, "Kiyan", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Installer.InstalledExe, "--replace")
+        {
+            UseShellExecute = false, WorkingDirectory = Installer.InstallFolder
+        });
+        Close();
+    }
+
+    internal void UninstallApp()
+    {
+        if (IsDemo) return;
+        var answer = MessageBox.Show(Loc.T("Kiyan bu bilgisayardan kaldırılsın mı? Başlat menüsü ve masaüstü kısayolları, başlangıç girdisi ve kurulum klasörü silinir.\n\nAyarlarını da silmek için Evet, ayarları saklamak için Hayır seç."),
+            "Kiyan", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Cancel) return;
+        Installer.Uninstall(removeSettings: answer == MessageBoxResult.Yes);
+        Close();
+    }
+
+    /// <summary>İkinci kopya açılmak istendiğinde (ör. Başlat menüsünden) ayarları öne getirir.</summary>
+    internal void BringToFront()
+    {
+        if (hiddenByGesture) ToggleOverlayVisibility();
+        OpenSettings();
+    }
+}

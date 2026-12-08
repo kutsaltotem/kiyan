@@ -30,6 +30,7 @@ internal sealed class SettingsWindow : Window
     private static readonly Brush Mint = Freeze(Rgb(0x6F, 0xDD, 0xC0));
     private static readonly Brush MintInk = Freeze(Rgb(0x06, 0x28, 0x1F));
     private static readonly Brush Amber = Freeze(Rgb(0xF3, 0xC1, 0x5B));
+    private static readonly Brush SelectedFill = Freeze(Rgb(0x2A, 0x2F, 0x3D));
 
     private readonly SettingsHost host;
     private readonly StackPanel nav = new();
@@ -53,6 +54,7 @@ internal sealed class SettingsWindow : Window
         FontSize = 13;
         UseLayoutRounding = true;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        AppIdentity.Apply(this);
 
         pages =
         [
@@ -198,12 +200,26 @@ internal sealed class SettingsWindow : Window
                 : "Adanın kenarında yürüyüp uyuyan, tıklayınca zıplayan küçük bir masaüstü arkadaşı.",
             Choices(new[] { ("Kapalı", PetKind.None), ("Kedi", PetKind.Cat), ("Köpek", PetKind.Dog), ("Robot", PetKind.Robot), ("Tavşan", PetKind.Bunny) },
                 p.Pet, value => host.Update(o => o with { Pet = value })), "evcil hayvan pet kedi köpek");
-        yield return Card("Ekran Kenarı Yerleşimi", "Üst Kenar (ada) veya Sol/Sağ (kenar bıçağı) ya da Alt kenar seçin",
-            Choices(new[] { ("Üst", DockEdge.Top), ("Alt", DockEdge.Bottom), ("Sol", DockEdge.Left), ("Sağ", DockEdge.Right) },
-                p.Edge, value => host.Update(o => o with { Edge = value })));
+        // 0 üst, 1 alt, 2 sol, 3 sağ, 4 sol üst köşe, 5 sağ üst köşe (köşeler: üst kenarda en uç yatay konum)
+        int place = p.Edge switch
+        {
+            DockEdge.Top when p.TopOffset <= -100 => 4, DockEdge.Top when p.TopOffset >= 100 => 5,
+            DockEdge.Top => 0, DockEdge.Bottom => 1, DockEdge.Left => 2, _ => 3
+        };
+        yield return Card("Ekran Kenarı Yerleşimi", "Üst Kenar (ada) veya Sol/Sağ (kenar bıçağı), Alt kenar ya da üst köşelerden birini seçin",
+            Dropdown(new[] { ("Üst Kenar (Ada)", 0), ("Alt Kenar (Görev Çubuğunun Üstü)", 1), ("Sol Kenar (Yan Bıçak)", 2),
+                ("Sağ Kenar (Yan Bıçak)", 3), ("Sol Üst Köşe", 4), ("Sağ Üst Köşe", 5) }, place, value => host.Update(o => value switch
+            {
+                1 => o with { Edge = DockEdge.Bottom },
+                2 => o with { Edge = DockEdge.Left },
+                3 => o with { Edge = DockEdge.Right },
+                4 => o with { Edge = DockEdge.Top, TopOffset = -100 },
+                5 => o with { Edge = DockEdge.Top, TopOffset = 100 },
+                _ => o with { Edge = DockEdge.Top, TopOffset = o.TopOffset is <= -100 or >= 100 ? 0 : o.TopOffset }
+            })), "kenar köşe yerleşim üst alt sol sağ");
         int idle = p.ThinLine ? 2 : p.Shape == TopShape.Notch ? 1 : 0;
         yield return Card("Boştaki Görünüm Stili", "İnce Çizgi (2–8 px şerit) yer kaplamaz; Kapsül hap şeklinde kalır; Çentik üst kenara yaslanır",
-            Choices(new[] { ("Yüzen Kapsül", 0), ("Ekran Çentiği", 1), ("İnce Çizgi", 2) }, idle, value => host.Update(o => value switch
+            Dropdown(new[] { ("Yüzen Kapsül Ada", 0), ("Ekran Çerçevesi Çentiği", 1), ("İnce Çizgi (Kenar)", 2) }, idle, value => host.Update(o => value switch
             {
                 0 => o with { ThinLine = false, Shape = TopShape.Capsule },
                 1 => o with { ThinLine = false, Shape = TopShape.Notch },
@@ -329,6 +345,10 @@ internal sealed class SettingsWindow : Window
         yield return Card("İlerleme Çubuğu Stili", "Medya zaman çizgisi için görsel stili seçin: sade düz kaydırıcı veya oynarken hareket eden dalga.",
             Choices(new[] { ("Klasik Çizgi", SeekStyle.Classic), ("Dalgalı", SeekStyle.Wave), ("Ses Dalgası EQ", SeekStyle.Equalizer) },
                 p.Seek, value => host.Update(o => o with { Seek = value })), "zaman çizgisi seek");
+        yield return Card("Geniş Medya Adası", "Üst ve alt kenarda medya panelini tek satırlık geniş adada gösterir: kapak, başlık, ekolayzer, kaynak, hızlı uygulamalar ve denetimler yan yana, zaman çizgisi altta. Kapalıyken kompakt kart kullanılır.",
+            Toggle(p.WideIsland, value => host.Update(o => o with { WideIsland = value })), "geniş yatay düzen ada medya");
+        yield return Card("Kapalı Kapsülde Kalan Süre", "Müzik çalarken küçük kapsülde parçanın bitmesine kalan süreyi gösterir (ör. -2:37).",
+            Toggle(p.CompactTrackTime, value => host.Update(o => o with { CompactTrackTime = value })), "kalan süre bitiş zaman");
         yield return Card("Müzik Radarı", "Bilgisayarınızda çalan müziği tek tıkla tanıyın. Düğmeye bastığınızda sistem sesinden 7 saniyelik örnek audd.io hizmetine gönderilir; başka veri gönderilmez. Anahtarsız günlük sınırlı deneme kullanılır; kendi AudD anahtarınızı eklerseniz sınır kalkar ve anahtar Windows hesabınıza bağlı şifrelenir.",
             Toggle(p.MusicRadarOn, value => host.Update(o => o with { MusicRadarOn = value })), "müzik tanıma radar shazam audd");
         if (p.MusicRadarOn)
@@ -367,6 +387,9 @@ internal sealed class SettingsWindow : Window
     private IEnumerable<FrameworkElement> ClockPage()
     {
         var p = host.Preferences;
+        yield return Card("Boştaki Kapsül Bileşeni", "Medya yokken küçük kapsülün içinde hangi bilginin gösterileceğini seçin.",
+            Choices(new[] { ("Saat", IdleWidget.Clock), ("Pil", IdleWidget.Battery), ("İşlemci", IdleWidget.Cpu), ("Yok", IdleWidget.None) },
+                p.IdleInfo, value => host.Update(o => o with { IdleInfo = value })), "bileşen widget pil cpu işlemci");
         yield return Card("Boştaki Saat Stili", "Medya yokken üst veya alt kapsülde gösterilecek saat.",
             Choices(new[] { ("Kapalı", IdleClockStyle.Off), ("Klasik Kapsül", IdleClockStyle.Classic), ("Kalın Rakamlar", IdleClockStyle.Bold), ("Nokta Matris", IdleClockStyle.Dots) },
                 p.Clock, value => host.Update(o => o with { Clock = value })), "saat kapsül");
@@ -494,9 +517,26 @@ internal sealed class SettingsWindow : Window
         yield return Card("Ana Ses Paneli", "Ses kaydırıcısı, sessize alma ve hoparlör düğmesinin üzerinde fare tekerleğiyle ayar.", Badge("Core Audio"));
         yield return Card("Dört Yerleşim", "Üst ada/çentik, alt kapsül ve sol/sağ kenar bıçağı; her biri için ince çizgi modu.", Badge("Yerleşim"));
         yield return Card("Kısayol Hareketleri", "Kenara gel · tıkla sabitle · kapağa tıkla oynatıcıyı aç · rozete tıkla oturum değiştir · tekerlekle ses · sağ tıkla durdur.", Badge("İpucu"));
+        yield return InstallCard();
         yield return Card("Karşılama Ekranını Tekrarla", "İlk açılıştaki “merhaba” ekranını yeniden gösterir.",
             PillButton("Göster", () => host.Update(o => o with { WelcomeShown = false })));
         yield return Card("Kiyan'ı Kapat", "Kapsülü ve bu pencereyi kapatır.", PillButton("Kapat", host.Quit, danger: true));
+    }
+
+    private FrameworkElement InstallCard()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        if (Installer.RunningInstalled)
+        {
+            row.Children.Add(Badge("Kurulu", Mint, MintInk));
+            row.Children.Add(PillButton("Kısayolları onar", host.InstallApp));
+            row.Children.Add(PillButton("Kaldır", host.UninstallApp, danger: true));
+            return Card("Masaüstü Uygulaması", Loc.T("Kiyan bu kullanıcı için kurulu: Başlat menüsü, masaüstü kısayolu ve Ayarlar › Uygulamalar listesinde görünür.") + " " + Installer.InstallFolder,
+                row, "kur kurulum kaldır başlat menüsü masaüstü kısayol");
+        }
+        row.Children.Add(PillButton("Kur", host.InstallApp));
+        return Card("Masaüstü Uygulaması Olarak Kur", "Kiyan'ı yönetici izni olmadan bu kullanıcıya kurar: Başlat menüsü ve masaüstü kısayolu oluşturur, Ayarlar › Uygulamalar listesine ekler. Kurulu kopya açılır.",
+            row, "kur kurulum başlat menüsü masaüstü kısayol");
     }
 
     // ---------- Yapı taşları ----------
@@ -581,6 +621,74 @@ internal sealed class SettingsWindow : Window
             wrap.Children.Add(chip);
         }
         return wrap;
+    }
+
+    /// <summary>Dynamic Edge'deki gibi açılır liste: seçili değer ve ok; tıklayınca koyu seçenek menüsü.</summary>
+    private FrameworkElement Dropdown<T>((string Label, T Value)[] options, T selected, Action<T> choose)
+    {
+        string current = options.FirstOrDefault(option => EqualityComparer<T>.Default.Equals(option.Value, selected)).Label ?? options[0].Label;
+        var row = new Grid { Width = 214 };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(new TextBlock { Text = Loc.T(current), Foreground = Ink, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        var chevron = Glyph("M 0,0 L 5,5 L 10,0", Muted, 10);
+        chevron.Height = 6;
+        Grid.SetColumn(chevron, 1);
+        row.Children.Add(chevron);
+        var button = new Button
+        {
+            Content = row, Cursor = Cursors.Hand, Template = BoxTemplate(Hover, CardLine), HorizontalAlignment = HorizontalAlignment.Right
+        };
+        AutomationProperties.SetName(button, Loc.T(current));
+        button.Click += (_, _) =>
+        {
+            var list = new StackPanel();
+            var popup = new Popup
+            {
+                PlacementTarget = button, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true,
+                VerticalOffset = 4, PopupAnimation = PopupAnimation.Fade,
+                Child = new Border
+                {
+                    Child = list, Background = Side, BorderBrush = CardLine, BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8), Padding = new Thickness(4), MinWidth = button.ActualWidth
+                }
+            };
+            foreach (var (label, value) in options)
+            {
+                bool on = EqualityComparer<T>.Default.Equals(value, selected);
+                var chosen = value;
+                var text = new TextBlock { Text = Loc.T(label), Foreground = Ink, FontSize = 12.5, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal };
+                var item = new Button { Content = text, Cursor = Cursors.Hand, Template = BoxTemplate(on ? SelectedFill : Brushes.Transparent, Brushes.Transparent, hover: true),
+                    HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 1, 0, 1) };
+                AutomationProperties.SetName(item, Loc.T(label));
+                item.Click += (_, _) => { popup.IsOpen = false; choose(chosen); };
+                list.Children.Add(item);
+            }
+            popup.IsOpen = true;
+        };
+        return button;
+    }
+
+    private static ControlTemplate BoxTemplate(Brush fill, Brush line, bool hover = false)
+    {
+        var template = new ControlTemplate(typeof(Button));
+        var border = new FrameworkElementFactory(typeof(Border), "Plate");
+        border.SetValue(Border.BackgroundProperty, fill);
+        border.SetValue(Border.BorderBrushProperty, line);
+        border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+        border.SetValue(Border.PaddingProperty, new Thickness(12, 7, 12, 7));
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
+        border.AppendChild(presenter);
+        template.VisualTree = border;
+        var over = new Trigger { Property = IsMouseOverProperty, Value = true };
+        over.Setters.Add(hover ? new Setter(Border.BackgroundProperty, Hover, "Plate") : new Setter(Border.BorderBrushProperty, Muted, "Plate"));
+        template.Triggers.Add(over);
+        var focus = new Trigger { Property = IsKeyboardFocusedProperty, Value = true };
+        focus.Setters.Add(new Setter(Border.BorderBrushProperty, Mint, "Plate"));
+        template.Triggers.Add(focus);
+        return template;
     }
 
     private static FrameworkElement Toggle(bool on, Action<bool> change)

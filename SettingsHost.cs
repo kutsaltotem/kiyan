@@ -19,6 +19,8 @@ internal sealed class SettingsHost(CapsuleWindow window)
     internal void RemoveShortcut(int index) => window.UpdateShortcut(index, null);
     internal void ClearClipboard() => window.ClearClipShelf();
     internal void Quit() => window.Close();
+    internal void InstallApp() => window.Dispatcher.BeginInvoke(new Action(window.InstallApp));
+    internal void UninstallApp() => window.Dispatcher.BeginInvoke(new Action(window.UninstallApp));
     internal void KeyboardMode() => window.Dispatcher.BeginInvoke(new Action(() => window.RequestKeyboardMode(Native.Foreground)));
     internal void Preview() => window.PreviewPanel();
     internal static bool OsdHideSupported => WindowsOsd.Supported;

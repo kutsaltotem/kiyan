@@ -33,6 +33,7 @@ public partial class CapsuleWindow
         HeaderPulse.Visibility = artwork is null ? Visibility.Visible : Visibility.Collapsed;
         UpdateArtworkWash();
         UpdateHeaderText();
+        UpdateTicker();
     }
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
@@ -53,8 +54,13 @@ public partial class CapsuleWindow
         bool notice = !expanded && noticeText is not null;
         bool horizontalCompact = !expanded && !notice && !ThinNow && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
         bool showTimer = !expanded && countdownHeader is not null;
-        bool idle = horizontalCompact && !showTimer && !hasMedia && preferences.Clock != IdleClockStyle.Off;
+        string? widget = horizontalCompact && !showTimer && !hasMedia ? IdleWidgetText() : null;
+        bool idle = widget is null && horizontalCompact && !showTimer && !hasMedia && preferences.IdleInfo == IdleWidget.Clock
+            && preferences.Clock != IdleClockStyle.Off;
         bool companion = horizontalCompact && !showTimer && isPlaying && preferences.ClockWhilePlaying;
+        string? trackTime = horizontalCompact && !showTimer ? CompactTrackTime : null;
+        HeaderTrackTime.Text = trackTime ?? "";
+        HeaderTrackTime.Visibility = trackTime is null ? Visibility.Collapsed : Visibility.Visible;
         var moment = wallClock();
         string time = idle || companion ? FormatClock(moment, digitsOnly: idle && preferences.Clock == IdleClockStyle.Dots) : "";
         bool dots = idle && preferences.Clock == IdleClockStyle.Dots;
@@ -63,13 +69,14 @@ public partial class CapsuleWindow
         HeaderText.FontSize = idle && !classic ? 19 : 12;
         string? lyric = !expanded && preferences.LyricsCompact && isPlaying ? CurrentLyric : null;
         HeaderText.Text = notice ? noticeText! : classic ? moment.ToString("ddd d MMM", Turkish) + "  ·  " + time
-            : idle ? time : showTimer ? countdownHeader! : lyric ?? mediaHeader;
+            : idle ? time : showTimer ? countdownHeader! : widget ?? lyric ?? mediaHeader;
         if (notice) { HeaderText.FontSize = 12; }
         HeaderClock.Visibility = dots ? Visibility.Visible : Visibility.Collapsed;
         HeaderClock.Text = dots ? time : "";
         CompanionClock.Visibility = companion ? Visibility.Visible : Visibility.Collapsed;
         CompanionClock.Text = companion ? time : "";
         bool eq = isPlaying && !showTimer && !idle && !notice;
+        HeaderBolt.Visibility = eq && widget is null ? Visibility.Visible : Visibility.Collapsed;
         HeaderEq.Visibility = eq ? Visibility.Visible : Visibility.Collapsed;
         HeaderEq.Level = eq ? 60 : 0;
         HeaderChevron.Visibility = eq || notice ? Visibility.Collapsed : Visibility.Visible;

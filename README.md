@@ -1,12 +1,23 @@
 # Kiyan
 
-Windows 11 için bağımsız, taşınabilir medya kapsülü. Sürüm 2.0, Dynamic Edge tarzı OLED siyah ada tasarımını ve ayrı bir Ayarlar penceresini getirir.
+Windows 11 için bağımsız medya kapsülü. Sürüm 2.1: kendi simgesi, sistem tepsisi menüsü, yönetici izni gerektirmeyen masaüstü kurulumu, kapalı kapsülde kalan süre ve boştaki pil/işlemci bileşeni.
+
+## Kurulum
+
+- `paket\Kiyan.exe --install` (veya tepsi menüsü / Ayarlar › Hakkında › **Kur**) Kiyan'ı `%LOCALAPPDATA%\Programs\Kiyan` klasörüne kurar; Başlat menüsü ve masaüstü kısayolu oluşturur, **Ayarlar › Uygulamalar** listesine ekler. Yönetici izni gerekmez, yalnız geçerli kullanıcıyı etkiler. Masaüstü kısayolu istemezsen `--install --no-desktop`.
+- Kaldırma: Windows **Ayarlar › Uygulamalar › Kiyan › Kaldır** ya da Kiyan Ayarlar › Hakkında › **Kaldır**. Ayarların da silinip silinmeyeceği sorulur.
+- Kiyan tek kopya çalışır; açıkken Başlat menüsünden yeniden açmak Ayarlar penceresini öne getirir.
+
+## Sistem tepsisi
+
+Bildirim alanındaki Kiyan simgesine sol tıklamak Ayarlar'ı açar. Sağ tık menüsü: Kiyan Ayarları, gizle/göster, adayı açık kilitle, oynat/duraklat, sonraki/önceki parça, ekran seçimi, Windows başlangıcında çalıştır, kur (kurulu değilse), tanıtımı tekrarla, çıkış.
 
 ## Ada
 
 - `paket\Kiyan.exe` dosyasını aç. Kapsüle tıklayarak paneli genişlet. Açık panelde üstte **‹ simgeler ›** sekme satırı bulunur: **Medya**, **Zaman**, **Pano**, **Hızlı Başlat**. Sekme satırının boş yerine tıklamak paneli kapatır.
 - **Otomatik geri çekil** açıkken (varsayılan) tıklayarak açtığın panel, imleç ayrılınca kısa bir gecikmeyle kapanır. **Sabitle** (iğne) paneli açık tutar.
-- Kapalı kapsülde albüm kapağı küçük bir halka içinde, çalarken sağda canlı ekolayzer çubukları görünür.
+- Kapalı kapsülde albüm kapağı küçük bir halka içinde, çalarken sağda parçanın bitmesine kalan süre (`-2:37`) ve canlı ekolayzer çubukları görünür. Kalan süre **Ayarlar › Ada Sekmeleri** içinden kapatılabilir.
+- Medya yokken küçük kapsülde saat, pil düzeyi veya işlemci kullanımı gösterilebilir (**Ayarlar › Saat ve Widget › Boştaki Kapsül Bileşeni**).
 
 ## Medya
 

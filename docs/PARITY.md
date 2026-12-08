@@ -8,7 +8,7 @@ Doğrulama: **ÖT** = `--self-test` (ekran dışı, sentetik), **C** = canlı ek
 
 | Dynamic Edge | Kiyan | Doğrulama |
 |---|---|---|
-| OLED siyah ada, ‹ simge sekmeleri ›, yuvarlak kapak, şimşek, kaynak rozeti, EQ, mavi zaman çizgisi, kalan süre, yuvarlak düğmeler, nane oynat | Aynı düzen, 340×206 DIP panel | ÖT, C |
+| OLED siyah ada, ‹ simge sekmeleri ›, yuvarlak kapak, şimşek, kaynak rozeti, EQ, mavi zaman çizgisi, kalan süre, yuvarlak düğmeler, nane oynat | Aynı düzen, 340×228 DIP panel | ÖT, C |
 | Kapağa tıkla → oynatıcı; rozete tıkla → oturum değiştir | Var | ÖT, C (Medya Oynatıcı oturumu ve rozeti okundu; kapağa tıklayınca oynatıcı öne geldi). Rozet: iki gerçek oturum (Medya Oynatıcı + ikinci SMTC kaynağı) arasında her tıklamada geçti |
 | Tıkla sabitle (iğne) | Var | ÖT, C (tarama 15) |
 | Ses düğmesi açılır kaydırıcı, tekerlekle ses | Var | ÖT, C (tarama 14) |
@@ -70,6 +70,30 @@ Doğrulama: **ÖT** = `--self-test` (ekran dışı, sentetik), **C** = canlı ek
 | **Metin** · %85–130 ölçek, canlı önizleme, sıfırla | Var | ÖT, C (tarama 09: %130) |
 | **Dil** | Türkçe / English (yeniden başlatınca) | ÖT, C (tarama 10: English kapsül) |
 | **Hakkında** · Tanıtımı tekrarla | “merhaba” karşılama ekranı | ÖT, C (ilk açılışta göründü, “Kullanmaya Başla” kaydedildi) |
+
+## Uygulama kabuğu (2.1)
+
+| Dynamic Edge | Kiyan | Doğrulama |
+|---|---|---|
+| Sistem tepsisi simgesi; sol tık Ayarlar, sağ tık menüsü (Ayarlar, gizle/göster, adayı açık kilitle, oynat/duraklat, sonraki/önceki, ekran seçimi, tanıtım turu, çıkış) | Var; koyu, yuvarlatılmış menü, ayrıca başlangıçta çalıştır ve kur | Derlendi, simge kuruldu; menü ekran kilitliyken canlı denenemedi |
+| Kendi uygulama simgesi | Özgün Kiyan simgesi (exe, pencereler, tepsi, kısayollar) | C (exe ve kısayollar simgeyle oluştu) |
+| Mağazadan kurulan masaüstü uygulaması | Kullanıcı kurulumu: `%LOCALAPPDATA%\Programs\Kiyan`, Başlat menüsü ve masaüstü kısayolu, Ayarlar › Uygulamalar kaldırma girdisi | C (`--install` kurdu, kurulu kopya açıldı, kayıt girdisi okundu) |
+| Tek kopya; ikinci açılışta ayarları öne getirme | Var | C (ikinci açılış kapandı, “Kiyan Ayarları” açıldı) |
+| Kapalı kapsülde parça süresi | Kalan süre `-m:ss`, saniyelik akış; kapatılabilir | ÖT |
+| Boştaki kapsül bileşeni | Saat / Pil / İşlemci / Yok | ÖT (işlemci, pil) |
+| Açık panel yerleşimi (kart: yan kenar) | Satır aralıkları ve panel yüksekliği açıldı (206 → 228 DIP) | ÖT görüntüsü |
+| Üst/alt kenarda geniş medya adası: ‹ simgeler · “Medya” › başlığı; kapak, şimşek+başlık, EQ, kaynak rozeti, hızlı uygulamalar, önceki/oynat/sonraki, kırmızı durdur, ses, sabitle, ayarlar tek satırda; zaman çizgisi altta | Var, 720×138 DIP; Ayarlar › Ada Sekmeleri › Geniş Medya Adası ile kapatılabilir. Diğer sekmeler kart boyutuna geçer | ÖT, C (8 Aralık 2026, iki ada yan yana: aynı sıra ve oranlar) |
+| İnce kapalı kapsül: şimşek, kapak, başlık, süre, EQ | 224×34 DIP (eskiden 236×46), çalarken şimşek | C (referans ~213×25 ile yan yana) |
+| Oturum varken önceki/sonraki ve kaynak rozeti soluk değil | Var | C |
+| Tepsi simgesi taşma alanında (Windows varsayılanı) | Aynı; ikisi de `NotifyIconSettings` içinde kayıtlı, sabitlenmemiş | C (kayıt okundu); sağ tık menüsü canlı açılmadı |
+
+| Geniş adada zamanlayıcı tek satır (süre · hazır süreler · başlat/sıfırla) | Var, 600×140 DIP | ÖT, C |
+| Geniş adada yatay kartlı pano rafı (tür · zaman üst bilgisi, çok satırlı içerik, tekerlekle yatay kaydırma) | Var, 780×300 DIP; boş rafta yönlendiren metin | ÖT, C (boş raf) |
+| Geniş adada Hızlı Başlat tek sıra | Var, 560×150 DIP | ÖT, C |
+| Yerleşim listesi: Üst, Alt (görev çubuğunun üstü), Sol, Sağ, Sol/Sağ Üst Köşe (PLUS) | Açılır liste; köşeler üst kenarda en uç yatay konumdur | ÖT görüntüsü |
+| Ayarlar'da açılır listeler (kenar, boştaki stil) | Koyu açılır liste | ÖT görüntüsü |
+
+Diğer ayarlar Kiyan'da seçim çipleriyle kalır.
 
 ## Bilinçli farklar
 

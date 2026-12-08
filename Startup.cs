@@ -19,14 +19,14 @@ internal static class Startup
         catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException) { return false; }
     }
 
-    internal static bool Apply(bool enable)
+    internal static bool Apply(bool enable, string? path = null)
     {
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
             if (enable)
             {
-                string? exe = Environment.ProcessPath;
+                string? exe = path ?? (System.IO.File.Exists(Installer.InstalledExe) ? Installer.InstalledExe : Environment.ProcessPath);
                 if (string.IsNullOrEmpty(exe)) return false;
                 key.SetValue(Name, $"\"{exe}\"");
             }

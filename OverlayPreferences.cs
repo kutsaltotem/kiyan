@@ -13,6 +13,7 @@ internal enum SurfaceStyle { Black, Graphite, Glass, Rose, Lavender, Peach, Saku
 internal enum SeekStyle { Classic, Wave, Equalizer }
 internal enum DeskClockStyle { Minimal, Flip, Dots, Editorial }
 internal enum PetKind { None, Cat, Dog, Robot, Bunny }
+internal enum IdleWidget { Clock, Battery, Cpu, None }
 
 internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge.Top, ColorMode Colors = ColorMode.Dark,
     string?[]? ShortcutPaths = null, bool EdgeTrigger = false, bool CaptureClipboard = false,
@@ -35,7 +36,8 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
     DeskColor DeskInk = DeskColor.White, bool DeskGlass = false, string? DropFolder = null, int ClipRetention = 0,
     string ClipExclusions = "", int TextScale = 100, bool WelcomeShown = false,
     uint HotkeyModifiers = OverlayHotkey.Alt, uint HotkeyKey = OverlayHotkey.KeyH, int LaunchSlots = Shortcuts.DefaultSlots,
-    UiLanguage Language = UiLanguage.Turkish, bool MusicRadarOn = true)
+    UiLanguage Language = UiLanguage.Turkish, bool MusicRadarOn = true, bool TrayHintShown = false,
+    bool CompactTrackTime = true, IdleWidget IdleInfo = IdleWidget.Clock, bool WideIsland = true)
 {
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan");
     private static string SettingsFile => Path.Combine(Root, "overlay.json");
@@ -75,7 +77,8 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
                         TextScale = Math.Clamp(value.TextScale, 85, 130),
                         LaunchSlots = Math.Clamp(value.LaunchSlots, 1, Shortcuts.Count),
                         ClipRetention = Math.Clamp(value.ClipRetention, 0, 365),
-                        DeskInk = Enum.IsDefined(value.DeskInk) ? value.DeskInk : DeskColor.White
+                        DeskInk = Enum.IsDefined(value.DeskInk) ? value.DeskInk : DeskColor.White,
+                        IdleInfo = Enum.IsDefined(value.IdleInfo) ? value.IdleInfo : IdleWidget.Clock
                     };
             }
             var old = Path.Combine(Root, "monitor.txt");

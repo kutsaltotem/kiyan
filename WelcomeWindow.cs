@@ -18,6 +18,7 @@ internal sealed class WelcomeWindow : Window
         AllowsTransparency = true;
         Background = Brushes.Transparent;
         ShowInTaskbar = true;
+        AppIdentity.Apply(this);
         Topmost = true;
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;

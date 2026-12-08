@@ -233,5 +233,36 @@ internal static partial class Loc
         ["Demo · Kıyı Işıkları"] = "Demo · Shore Lights",
         ["Kiyan'a hoş geldin"] = "Welcome to Kiyan", ["Bilgisayarınla etkileşimin yeni bir yolu"] = "A new way to interact with your PC",
         ["▷  Kullanmaya Başla"] = "▷  Start Using", ["Kullanmaya Başla"] = "Start Using", ["İpuçlarını Gör"] = "See Hints",
+        // Sistem tepsisi ve kurulum
+        ["Kiyan'ı göster"] = "Show Kiyan", ["Kiyan'ı gizle"] = "Hide Kiyan", ["Adayı açık kilitle"] = "Lock Island Open",
+        ["Medyayı duraklat"] = "Pause Media", ["Medyayı oynat"] = "Play Media", ["Sonraki parça"] = "Next Track", ["Önceki parça"] = "Previous Track",
+        ["Birincil"] = "Primary", ["Windows başlangıcında çalıştır"] = "Run at Windows Startup",
+        ["Başlat menüsüne ve masaüstüne kur…"] = "Install to Start Menu and Desktop…", ["Tanıtımı tekrarla"] = "Replay Welcome",
+        ["Kiyan'dan çık"] = "Exit Kiyan", ["Kiyan burada"] = "Kiyan lives here",
+        ["Ayarlar, gizle/göster ve çıkış için bildirim alanındaki Kiyan simgesini kullan."] = "Use the Kiyan icon in the notification area for settings, show/hide and exit.",
+        ["Başlat menüsü ve masaüstü kısayolları yenilendi."] = "Start menu and desktop shortcuts were refreshed.",
+        ["Kurulum tamamlanamadı: "] = "Installation couldn't finish: ",
+        ["Kiyan bu bilgisayardan kaldırılsın mı? Başlat menüsü ve masaüstü kısayolları, başlangıç girdisi ve kurulum klasörü silinir.\n\nAyarlarını da silmek için Evet, ayarları saklamak için Hayır seç."] =
+            "Remove Kiyan from this PC? The Start menu and desktop shortcuts, the startup entry and the install folder are deleted.\n\nChoose Yes to also delete your settings, No to keep them.",
+        ["Pil yok · AC güç"] = "No battery · AC power", ["Şarjda"] = "Charging", ["Pil"] = "Battery", ["Kalan süre"] = "Time remaining",
+        ["Boştaki Kapsül Bileşeni"] = "Idle Capsule Widget", ["Medya yokken küçük kapsülün içinde hangi bilginin gösterileceğini seçin."] = "Choose what the small capsule shows when no media is playing.",
+        ["Saat"] = "Clock", ["İşlemci"] = "CPU", ["Yok"] = "None",
+        ["Kapalı Kapsülde Kalan Süre"] = "Time Remaining in Compact Capsule",
+        ["Müzik çalarken küçük kapsülde parçanın bitmesine kalan süreyi gösterir (ör. -2:37)."] = "Shows the time left in the track in the small capsule while music plays (e.g. -2:37).",
+        ["Masaüstü Uygulaması"] = "Desktop App", ["Kurulu"] = "Installed", ["Kısayolları onar"] = "Repair shortcuts", ["Kur"] = "Install",
+        ["Kiyan bu kullanıcı için kurulu: Başlat menüsü, masaüstü kısayolu ve Ayarlar › Uygulamalar listesinde görünür."] = "Kiyan is installed for this user: it appears in the Start menu, on the desktop and in Settings › Apps.",
+        ["Masaüstü Uygulaması Olarak Kur"] = "Install as Desktop App",
+        ["Geniş Medya Adası"] = "Wide Media Island",
+        ["Üst Kenar (Ada)"] = "Top Edge (Island)", ["Alt Kenar (Görev Çubuğunun Üstü)"] = "Bottom Edge (Above Taskbar)",
+        ["Sol Kenar (Yan Bıçak)"] = "Left Edge (Side Blade)", ["Sağ Kenar (Yan Bıçak)"] = "Right Edge (Side Blade)",
+        ["Bu filtrede kayıt yok"] = "No items in this filter", ["Henüz kayıt yok · bir şey kopyalayınca burada görünür"] = "No items yet · copied items appear here",
+        ["Raf boş · + ile panodan ekle ya da Ayarlar › Pano Yöneticisi'nden otomatik kaydı aç"] = "Shelf is empty · add from the clipboard with + or turn on auto-save in Settings › Clipboard Manager",
+        ["Sol Üst Köşe"] = "Top Left Corner", ["Sağ Üst Köşe"] = "Top Right Corner",
+        ["Yüzen Kapsül Ada"] = "Floating Capsule Island", ["Ekran Çerçevesi Çentiği"] = "Screen Bezel Notch", ["İnce Çizgi (Kenar)"] = "Thin Line (Edge)",
+        ["Üst Kenar (ada) veya Sol/Sağ (kenar bıçağı), Alt kenar ya da üst köşelerden birini seçin"] = "Choose the Top Edge (island), Left/Right (edge blade), the Bottom edge or one of the top corners",
+        ["Üst ve alt kenarda medya panelini tek satırlık geniş adada gösterir: kapak, başlık, ekolayzer, kaynak, hızlı uygulamalar ve denetimler yan yana, zaman çizgisi altta. Kapalıyken kompakt kart kullanılır."] =
+            "On the top and bottom edges, shows the media panel as a single-row wide island: artwork, title, equalizer, source, quick apps and controls side by side with the timeline below. When off, the compact card is used.",
+        ["Kiyan'ı yönetici izni olmadan bu kullanıcıya kurar: Başlat menüsü ve masaüstü kısayolu oluşturur, Ayarlar › Uygulamalar listesine ekler. Kurulu kopya açılır."] =
+            "Installs Kiyan for this user without admin rights: creates Start menu and desktop shortcuts and adds it to Settings › Apps. The installed copy then opens.",
     };
 }

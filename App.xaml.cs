@@ -98,8 +98,40 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Length >= 1 && e.Args[0] == "--uninstall")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var answer = MessageBox.Show(Loc.T("Kiyan bu bilgisayardan kaldırılsın mı? Başlat menüsü ve masaüstü kısayolları, başlangıç girdisi ve kurulum klasörü silinir.\n\nAyarlarını da silmek için Evet, ayarları saklamak için Hayır seç."),
+                "Kiyan", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Cancel)
+            {
+                SignalRunningCopy(quit: true);
+                Installer.Uninstall(removeSettings: answer == MessageBoxResult.Yes);
+            }
+            Shutdown(0);
+            return;
+        }
+
+        if (e.Args.Length >= 1 && e.Args[0] == "--install")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            SignalRunningCopy(quit: true);
+            string? error = Installer.Install(desktopShortcut: !Array.Exists(e.Args, argument => argument == "--no-desktop"));
+            if (error is null)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Installer.InstalledExe, "--replace")
+                { UseShellExecute = false, WorkingDirectory = Installer.InstallFolder });
+            else MessageBox.Show(Loc.T("Kurulum tamamlanamadı: ") + error, "Kiyan", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Shutdown(error is null ? 0 : 1);
+            return;
+        }
+
         bool empty = Array.Exists(e.Args, argument => argument == "--demo-empty");
         bool demo = empty || Array.Exists(e.Args, argument => argument == "--demo");
+        if (!demo && !TakeSingleInstance(Array.Exists(e.Args, argument => argument == "--replace")))
+        {
+            Shutdown(0);
+            return;
+        }
         var window = new CapsuleWindow(demo ? new DemoMedia { HasSession = !empty } : new WindowsMedia());
         MainWindow = window;
         if (Array.Exists(e.Args, argument => argument == "--keyboard"))
@@ -109,5 +141,54 @@ public partial class App : Application
                 new Action(() => window.RequestKeyboardMode(previous)));
         }
         window.Show();
+        if (!demo) ListenForOtherCopies(window);
+    }
+
+    private const string InstanceName = @"Local\Kiyan.Island";
+    private const string ShowName = @"Local\Kiyan.Island.Show";
+    private const string QuitName = @"Local\Kiyan.Island.Quit";
+    private static System.Threading.Mutex? instance;
+
+    /// <summary>Tek kopya: ikinci açılış çalışan Kiyan'ın ayarlarını öne getirir. --replace yeni kurulan kopyanın eskisini beklemesi içindir.</summary>
+    private static bool TakeSingleInstance(bool replace)
+    {
+        instance = new System.Threading.Mutex(true, InstanceName, out bool created);
+        if (created) return true;
+        if (replace)
+        {
+            SignalRunningCopy(quit: true);
+            try { if (instance.WaitOne(TimeSpan.FromSeconds(10))) return true; }
+            catch (System.Threading.AbandonedMutexException) { return true; }
+            return false;
+        }
+        SignalRunningCopy(quit: false);
+        return false;
+    }
+
+    private static void SignalRunningCopy(bool quit)
+    {
+        if (System.Threading.EventWaitHandle.TryOpenExisting(quit ? QuitName : ShowName, out var signal))
+            using (signal) signal.Set();
+        if (quit) System.Threading.Thread.Sleep(600);
+    }
+
+    private static void ListenForOtherCopies(CapsuleWindow window)
+    {
+        var show = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, ShowName);
+        var quit = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, QuitName);
+        var listener = new System.Threading.Thread(() =>
+        {
+            while (true)
+            {
+                int which = System.Threading.WaitHandle.WaitAny([show, quit]);
+                if (which == 0) window.Dispatcher.BeginInvoke(new Action(window.BringToFront));
+                else { window.Dispatcher.BeginInvoke(new Action(window.Close)); return; }
+            }
+        }) { IsBackground = true, Name = "Kiyan tek kopya" };
+        listener.Start();
+        window.Closed += (_, _) =>
+        {
+            try { instance?.ReleaseMutex(); } catch (ApplicationException) { }
+        };
     }
 }

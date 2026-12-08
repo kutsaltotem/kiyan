@@ -89,6 +89,8 @@ public partial class CapsuleWindow : Window
         InitializeNotices();
         InitializeExtras();
         InitializeRadar();
+        InitializeTray();
+        InitializeTicker();
         SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
         else preferences = OverlayPreferences.Load();
@@ -153,18 +155,20 @@ public partial class CapsuleWindow : Window
         try
         {
             Track track = await media.ReadAsync();
+            lastTrack = track;
             UpdateMediaAppearance(track);
             TrackTitle.Text = Loc.T(track.Title);
             TrackDetail.Text = Loc.T(track.Detail);
-            Previous.IsEnabled = track.CanPrevious;
+            // Dynamic Edge gibi: oturum varken önceki/sonraki her zaman denenebilir; oynatıcı reddederse bilgi satırı söyler.
+            Previous.IsEnabled = track.CanPrevious || track.Sources > 0;
             Play.IsEnabled = track.CanToggle;
-            Next.IsEnabled = track.CanNext;
+            Next.IsEnabled = track.CanNext || track.Sources > 0;
             Stop.IsEnabled = track.CanStop;
             OpenPlayer.IsEnabled = track.CanOpenSource;
             SetPlayVisual(track.Playing);
             PlayingBolt.Visibility = track.Playing ? Visibility.Visible : Visibility.Collapsed;
             trackSources = track.Sources;
-            Source.IsEnabled = track.Sources > 1;
+            Source.IsEnabled = track.Sources > 0;
             Source.Content = track.Sources == 0 ? Loc.T("Oturum yok") : track.App.Length > 0 ? track.App : Loc.T("Kaynak");
             Source.ToolTip = track.Sources > 1 ? (Loc.Language == UiLanguage.English ? $"{track.Sources} media sessions · click for next" : $"{track.Sources} medya oturumu · tıklayınca sonrakine geç") : Loc.T("Windows medya oturumu");
             trackDuration = track.Duration;
@@ -176,6 +180,7 @@ public partial class CapsuleWindow : Window
             Timeline.IsEnabled = track.CanSeek;
             Timeline.Tag = track.Playing;
             UpdateRemaining(Timeline.Value);
+            UpdateTicker();
             NotifyTrackChange(track);
             TrackLyrics(track);
         }
@@ -337,6 +342,7 @@ public partial class CapsuleWindow : Window
         RefreshTimer();
         if (pane == ShortcutsPane) RefreshShortcuts();
         if (pane == ClipboardPane) LoadClips();
+        if (IsInitialized) ResizeForPane();
     }
 
     private void RefreshShortcuts()
@@ -617,7 +623,7 @@ public partial class CapsuleWindow : Window
         if (!IsVisible && IsLoaded) Show();
         Native.Place(handle, AvailableWorkArea(screen), ActualWidth > 0 ? ActualWidth : Width,
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge,
-            DockLayout.For(preferences.Edge, preferences.Shape, expanded, ThinNow, noticeText is not null).Inset * UiScale, HorizontalOffset, test);
+            CurrentLayout().Inset * UiScale, HorizontalOffset, test);
         PlaceCompanions();
     }
 
@@ -914,7 +920,8 @@ public partial class CapsuleWindow : Window
 
     private DockLayout ApplyLayout()
     {
-        var layout = DockLayout.For(preferences.Edge, preferences.Shape, expanded, ThinNow, noticeText is not null);
+        ApplyMediaArrangement();
+        var layout = CurrentLayout();
         Header.DoubleClickToExpand = preferences.DoubleClickToExpand;
         Header.DoubleClickLayout = preferences.DoubleClickThinLine && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
         Header.ToolTip = preferences.DoubleClickToExpand && !expanded ? Loc.T("Çift tıklayarak aç") : null;
@@ -1023,6 +1030,7 @@ public partial class CapsuleWindow : Window
         SavePreferences();
         ApplyOsdHiding();
         ApplyExtras();
+        UpdateTicker();
         settingsWindow?.Refresh();
     }
 

@@ -7,8 +7,12 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Kiyan</AssemblyName>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
+    <ApplicationIcon>Assets\Kiyan.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Kiyan.ico" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="System.Management" Version="8.0.0" />
