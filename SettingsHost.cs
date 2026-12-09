@@ -18,7 +18,34 @@ internal sealed class SettingsHost(CapsuleWindow window)
     internal void AssignShortcut(int index, ShortcutKind kind) => window.AssignShortcut(index, kind);
     internal void RemoveShortcut(int index) => window.UpdateShortcut(index, null);
     internal void ClearClipboard() => window.ClearClipShelf();
-    internal void Quit() => window.Close();
+    internal void Quit() { AppLog.Info("Ayarlar penceresinden kapatıldı"); window.Close(); }
+    internal void BackupSettings()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog { Title = Loc.T("Kiyan ayarlarını yedekle"), FileName = $"kiyan-ayarlar-{DateTime.Now:yyyyMMdd}.json", Filter = "JSON (*.json)|*.json" };
+        if (dialog.ShowDialog() != true) return;
+        try { Preferences.Save(dialog.FileName); AppLog.Info("Ayarlar yedeklendi"); }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException) { System.Windows.MessageBox.Show(error.Message, "Kiyan"); }
+    }
+    internal void RestoreSettings()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = Loc.T("Kiyan ayarlarını geri yükle"), Filter = "JSON (*.json)|*.json" };
+        if (dialog.ShowDialog() != true) return;
+        var restored = OverlayPreferences.Load(dialog.FileName);
+        Set(restored with { WelcomeShown = true, TrayHintShown = true });
+        AppLog.Info("Ayarlar yedekten geri yüklendi");
+    }
+    internal static void OpenLogs()
+    {
+        System.IO.Directory.CreateDirectory(AppLog.Folder);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppLog.Folder) { UseShellExecute = true });
+    }
+    internal static string ResourceUsage()
+    {
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        double minutes = Math.Max(.1, (DateTime.Now - self.StartTime).TotalMinutes);
+        double cpu = self.TotalProcessorTime.TotalMinutes / minutes / Environment.ProcessorCount * 100;
+        return $"RAM {self.WorkingSet64 / 1048576} MB · " + (Loc.Language == UiLanguage.English ? "average CPU" : "ortalama CPU") + $" %{cpu:0.0} · {self.Threads.Count} " + (Loc.Language == UiLanguage.English ? "threads" : "iş parçacığı");
+    }
     internal void InstallApp() => window.Dispatcher.BeginInvoke(new Action(window.InstallApp));
     internal void UninstallApp() => window.Dispatcher.BeginInvoke(new Action(window.UninstallApp));
     internal void KeyboardMode() => window.Dispatcher.BeginInvoke(new Action(() => window.RequestKeyboardMode(Native.Foreground)));

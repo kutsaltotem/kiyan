@@ -673,6 +673,16 @@ internal static class SelfTest
             window.UpdateLayout();
             Require(window.HeaderText.Text.Contains('%') || window.HeaderText.Text == "Pil yok · AC güç", "Boştaki pil bileşeni");
             CaptureTheme("kiyan-bosta-pil.png");
+            window.ApplyDeviceUse(new(true, false, "Discord", null), announce: false);
+            window.UpdateLayout();
+            Require(window.MicDot.IsVisible && !window.CamDot.IsVisible && (window.MicDot.ToolTip as string)?.EndsWith("Discord") == true,
+                "Mikrofon kullanım noktası");
+            window.ApplyDeviceUse(new(false, true, null, "Kamera"), announce: false);
+            Require(!window.MicDot.IsVisible && window.CamDot.Visibility == Visibility.Visible, "Kamera kullanım noktası");
+            window.ApplyDeviceUse(new(false, false, null, null), announce: false);
+            Require(ClipEntry.FromText("#95E1C8")!.ColorText == "rgb(149, 225, 200) · hsl(160, 56%, 73%)"
+                && ClipEntry.FromText("#95E1C8")!.Thumbnail?.PixelWidth == 16, "Renk kaydı RGB/HSL ve renk örneği");
+            Require(CapsuleWindow.QrImage("https://example.org/kiyan").PixelWidth > 100, "Bağlantı için QR kodu");
             window.SetPreferences(new(Clock: IdleClockStyle.Bold));
             window.UpdateLayout();
             results.Add("Görünüm: Sentetik albüm arka planı, yüksek kontrast, kapak temizliği, etkin medya yanında saat ve kalan süre, büyük ve noktalı saat, işlemci ve pil bileşeni geçti.");

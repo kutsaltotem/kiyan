@@ -57,8 +57,9 @@ public partial class CapsuleWindow
 
     internal bool NoticeVisible => noticeText is not null;
 
-    internal void ShowNotice(string icon, string text, double? level = null, int milliseconds = 1800, int? battery = null)
+    internal void ShowNotice(string icon, string text, double? level = null, int milliseconds = 1800, int? battery = null, Action? onClick = null)
     {
+        noticeAction = onClick;
         NoticeBattery.Visibility = battery is null ? Visibility.Collapsed : Visibility.Visible;
         NoticeBattery.Value = battery ?? 0;
         if (expanded || hiddenByGesture || closing) return;
@@ -79,6 +80,7 @@ public partial class CapsuleWindow
     internal void ClearNotice()
     {
         noticeTimer.Stop();
+        noticeAction = null;
         if (noticeText is null) return;
         noticeText = null;
         NoticeIcon.Visibility = Visibility.Collapsed;

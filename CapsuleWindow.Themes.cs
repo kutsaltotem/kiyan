@@ -38,7 +38,8 @@ public partial class CapsuleWindow
         SetBrush("Ink", palette.Ink);
         bool glass = !contrast && preferences.Surface == SurfaceStyle.Glass && palette.Surface.R < 128;
         SetBrush("Surface", glass ? Color.FromArgb(0xD8, palette.Surface.R, palette.Surface.G, palette.Surface.B) : palette.Surface);
-        SetBrush("Seek", palette.Seek);
+        // "Albüm kapağı" vurgusunda zaman çizgisi de kapak rengini alır.
+        SetBrush("Seek", artworkColor is not null && !contrast ? palette.Accent : palette.Seek);
         SetBrush("Selected", palette.Selected);
         SetBrush("SeekTrack", palette.Surface.R < 128 ? Color.FromRgb(0x4A, 0x4B, 0x52) : Color.FromRgb(0xB8, 0xBB, 0xC4));
         SetBrush("Danger", palette.Surface.R < 128 ? Color.FromRgb(0xFF, 0x7A, 0x7A) : Color.FromRgb(0xB4, 0x23, 0x23));

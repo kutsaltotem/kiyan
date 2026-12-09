@@ -46,15 +46,50 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
     });
     [JsonIgnore] public string Preview => Text?.Trim().Split('\n', 2)[0].TrimEnd() ?? "Pano görseli";
     /// <summary>Geniş raftaki kart için birkaç satırlık metin; görselde boş.</summary>
-    [JsonIgnore] public string Body => Text is null ? "" : (Text.Length > 320 ? Text[..320] + "…" : Text).Trim();
+    [JsonIgnore] public string Body => Kind == ClipKind.Color && ColorText is { } converted ? Text!.Trim() + "\n" + converted
+        : Text is null ? "" : (Text.Length > 320 ? Text[..320] + "…" : Text).Trim();
+
+    /// <summary>Renk kaydı için RGB ve HSL karşılığı (ör. “rgb(149, 225, 200) · hsl(161, 59%, 73%)”).</summary>
+    [JsonIgnore] public string? ColorText => ParseColor() is { } c ? $"rgb({c.R}, {c.G}, {c.B}) · {Hsl(c)}" : null;
+
     [JsonIgnore]
     public BitmapSource? Thumbnail
     {
         get
         {
-            try { return ReadImage(); }
+            try { return Kind == ClipKind.Color && ParseColor() is { } color ? Swatch(color) : ReadImage(); }
             catch (Exception error) when (error is FileFormatException or NotSupportedException) { return null; }
         }
+    }
+
+    private Color? ParseColor()
+    {
+        if (Kind != ClipKind.Color || Text is null) return null;
+        try { return (Color)ColorConverter.ConvertFromString(Text.Trim()); }
+        catch (FormatException) { return null; }
+    }
+
+    private static BitmapSource Swatch(Color color)
+    {
+        var pixels = new byte[16 * 16 * 4];
+        for (int i = 0; i < pixels.Length; i += 4) { pixels[i] = color.B; pixels[i + 1] = color.G; pixels[i + 2] = color.R; pixels[i + 3] = 255; }
+        var bitmap = BitmapSource.Create(16, 16, 96, 96, PixelFormats.Bgra32, null, pixels, 16 * 4);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private static string Hsl(Color c)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), l = (max + min) / 2, h = 0, s = 0;
+        if (max != min)
+        {
+            double d = max - min;
+            s = l > .5 ? d / (2 - max - min) : d / (max + min);
+            h = max == r ? (g - b) / d + (g < b ? 6 : 0) : max == g ? (b - r) / d + 2 : (r - g) / d + 4;
+            h *= 60;
+        }
+        return $"hsl({Math.Round(h)}, {Math.Round(s * 100)}%, {Math.Round(l * 100)}%)";
     }
 
     internal static ClipEntry? FromText(string? text)

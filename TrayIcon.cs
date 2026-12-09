@@ -56,6 +56,8 @@ internal sealed class TrayIcon : IDisposable
         Add(window.MediaPlaying ? Loc.T("Medyayı duraklat") : Loc.T("Medyayı oynat"), () => window.SendMedia(MediaAction.Toggle), enabled: window.MediaAvailable);
         Add(Loc.T("Sonraki parça"), () => window.SendMedia(MediaAction.Next), enabled: window.MediaAvailable);
         Add(Loc.T("Önceki parça"), () => window.SendMedia(MediaAction.Previous), enabled: window.MediaAvailable);
+        Add(window.MicrophoneMuted == true ? Loc.T("Mikrofonu aç") : Loc.T("Mikrofonu sessize al"), window.ToggleMicrophoneFromMenu,
+            enabled: window.MicrophoneMuted is not null);
         menu.Items.Add(new ToolStripSeparator());
         var displays = new ToolStripMenuItem(Loc.T("Ekran")) { ForeColor = DarkRenderer.Ink };
         int number = 1;
@@ -77,7 +79,7 @@ internal sealed class TrayIcon : IDisposable
             Add(Loc.T("Başlat menüsüne ve masaüstüne kur…"), window.InstallApp);
         Add(Loc.T("Tanıtımı tekrarla"), () => window.SetPreferences(window.Preferences with { WelcomeShown = false }));
         menu.Items.Add(new ToolStripSeparator());
-        Add(Loc.T("Kiyan'dan çık"), window.Close);
+        Add(Loc.T("Kiyan'dan çık"), () => { AppLog.Info("Tepsi menüsünden çıkıldı"); window.Close(); });
     }
 
     private void Add(string text, Action click, bool check = false, bool enabled = true, bool bold = false)

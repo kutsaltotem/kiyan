@@ -122,6 +122,10 @@ public partial class CapsuleWindow
     {
         if (ClipCopy is null || ClipRemove is null) return;
         ClipCopy.IsEnabled = ClipRemove.IsEnabled = ClipPin.IsEnabled = ClipList.SelectedItem is ClipEntry;
+        ClipOcr.Visibility = ClipList.SelectedItem is ClipEntry { Kind: ClipKind.Image } ? Visibility.Visible : Visibility.Collapsed;
+        ClipOcr.IsEnabled = true;
+        ClipQr.Visibility = ClipList.SelectedItem is ClipEntry { Kind: ClipKind.Link } ? Visibility.Visible : Visibility.Collapsed;
+        ClipQrView.Visibility = Visibility.Collapsed;
         bool pinnedSelection = ClipList.SelectedItem is ClipEntry { Pinned: true };
         ClipPin.SetResourceReference(BackgroundProperty, pinnedSelection ? "Accent" : "ControlFill");
         ClipPin.SetResourceReference(ForegroundProperty, pinnedSelection ? "AccentInk" : "Ink");

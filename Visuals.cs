@@ -55,7 +55,10 @@ public sealed class EqBars : FrameworkElement
             double wave = .35 + .65 * Math.Abs(Math.Sin(time * Speeds[i] + Phases[i]));
             double h = level <= 0 ? Math.Min(3, height) : Math.Max(3, height * Math.Min(1, .25 + level * 1.1) * wave);
             double x = i * (bar + gap);
+            // Yükseklikle artan opaklık (%60 → %100): küçük boyutta çubuklar blok gibi değil, hareketli görünür.
+            drawing.PushOpacity(.6 + .4 * Math.Clamp(h / height, 0, 1));
             drawing.DrawRoundedRectangle(BarBrush, null, new Rect(x, height - h, bar, h), bar / 2, bar / 2);
+            drawing.Pop();
         }
     }
 }
@@ -184,6 +187,18 @@ internal static class Glyphs
     internal const string Bolt = "M 11,1 L 4,11 H 9.5 L 8.5,19 L 16,8.5 H 10.5 Z";
     internal const string Pulse = "M 1,10 L 4,10 L 6,3 L 10,16 L 13,7 L 16,10 L 19,10";
     internal const string Headphones = "M 3,13 V 10 A 7,7 0 0 1 17,10 V 13 M 3,12 H 6 V 18 H 3 Z M 14,12 H 17 V 18 H 14 Z";
+    internal const string Mic = "M 7.5,3.5 A 2.5,2.5 0 0 1 12.5,3.5 V 10 A 2.5,2.5 0 0 1 7.5,10 Z M 4.5,9 A 5.5,5.5 0 0 0 15.5,9 M 10,14.5 V 18 M 7,18 H 13";
+    internal const string MicOff = "M 7.5,3.5 A 2.5,2.5 0 0 1 12.5,3.5 V 10 A 2.5,2.5 0 0 1 7.5,10 Z M 4.5,9 A 5.5,5.5 0 0 0 15.5,9 M 10,14.5 V 18 M 3,3 L 17,17";
+    internal const string Camera = "M 2,6 H 13 V 15 H 2 Z M 13,9 L 18,6 V 15 L 13,12";
+    internal const string Keyboard = "M 2,5 H 18 V 15 H 2 Z M 5,8 H 6 M 8,8 H 9 M 11,8 H 12 M 14,8 H 15 M 5,11 H 6 M 14,11 H 15 M 8,12 H 12";
+    internal const string Plug = "M 7,2 V 6 M 13,2 V 6 M 5,6 H 15 V 9 A 5,5 0 0 1 5,9 Z M 10,14 V 18";
+    internal const string Battery = "M 2,6 H 16 V 14 H 2 Z M 16,8.5 H 18 V 11.5 H 16";
+    internal const string Download = "M 10,2 V 13 M 5.5,8.5 L 10,13 L 14.5,8.5 M 3,17 H 17";
+    internal const string Record = "M 10,4 A 6,6 0 1 1 9.99,4";
+    internal const string Network = "M 1.5,8 A 12,12 0 0 1 18.5,8 M 4.5,11 A 8,8 0 0 1 15.5,11 M 7.5,14 A 4,4 0 0 1 12.5,14 M 10,17 V 17.1";
+    internal const string Usb = "M 10,2 V 15 M 10,15 A 1.8,1.8 0 1 0 10.01,15 M 10,7 L 6,10 V 12 M 10,9 L 14,11 V 12.5 M 12.5,12.5 H 15.5 V 15 H 12.5 Z";
+    internal const string Moon = "M 15,13 A 7,7 0 1 1 8,3 A 5.5,5.5 0 0 0 15,13 Z";
+    internal const string Server = "M 3,3 H 17 V 8 H 3 Z M 3,11 H 17 V 16 H 3 Z M 6,5.5 H 6.1 M 6,13.5 H 6.1";
     internal const string Lyrics = "M 3,5 H 17 M 3,10 H 13 M 3,15 H 9 M 15,17 A 2,2 0 1 1 14.99,17 M 17,17 V 11 L 19,10.5";
     internal const string Sun = "M 10,6.5 A 3.5,3.5 0 1 1 9.99,6.5 M 10,1 V 3 M 10,17 V 19 M 1,10 H 3 M 17,10 H 19 M 3.6,3.6 L 5,5 M 15,15 L 16.4,16.4 M 3.6,16.4 L 5,15 M 15,5 L 16.4,3.6";
     internal const string Edit = "M 3,17 L 4,13 L 13,4 L 16,7 L 7,16 Z M 11.5,5.5 L 14.5,8.5";

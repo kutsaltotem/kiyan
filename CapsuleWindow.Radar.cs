@@ -56,6 +56,7 @@ public partial class CapsuleWindow
             LyricText.Text = RadarMessage;
             var result = await MusicRadar.RecognizeAsync(sample, token);
             ShowRadarMessage((result.Found ? "♪ " : "") + result.Message);
+            if (result.Found) RadarHistory.Add(result.Artist ?? "", result.Title ?? "");
             if (result.Found && !expanded) ShowNotice(Glyphs.Music, result.Message, milliseconds: 5000);
         }
         catch (Exception error) when (error is COMException or InvalidOperationException or TimeoutException or UnauthorizedAccessException)

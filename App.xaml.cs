@@ -90,6 +90,16 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Length == 3 && e.Args[0] == "--ocr")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var read = await TextRecognition.ReadAsync(System.IO.File.ReadAllBytes(e.Args[1]));
+            System.IO.File.WriteAllText(e.Args[2], read is null ? "dil yok: " + TextRecognition.AvailableLanguages
+                : $"{read.Language}|{read.Lines}|{read.Text}");
+            Shutdown(0);
+            return;
+        }
+
         if (e.Args.Length == 2 && e.Args[0] == "--loc-dump")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -132,6 +142,7 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
+        if (!demo) AppLog.Start(this, SettingsHost.Version);
         var window = new CapsuleWindow(demo ? new DemoMedia { HasSession = !empty } : new WindowsMedia());
         MainWindow = window;
         if (Array.Exists(e.Args, argument => argument == "--keyboard"))
@@ -182,7 +193,7 @@ public partial class App : Application
             {
                 int which = System.Threading.WaitHandle.WaitAny([show, quit]);
                 if (which == 0) window.Dispatcher.BeginInvoke(new Action(window.BringToFront));
-                else { window.Dispatcher.BeginInvoke(new Action(window.Close)); return; }
+                else { AppLog.Info("Yeni kurulan ya da kaldırılan kopya kapatma istedi"); window.Dispatcher.BeginInvoke(new Action(window.Close)); return; }
             }
         }) { IsBackground = true, Name = "Kiyan tek kopya" };
         listener.Start();

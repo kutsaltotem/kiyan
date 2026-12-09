@@ -91,6 +91,9 @@ public partial class CapsuleWindow : Window
         InitializeRadar();
         InitializeTray();
         InitializeTicker();
+        InitializeScreenshots();
+        InitializePrivacy();
+        InitializeSignals();
         SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
         else preferences = OverlayPreferences.Load();
@@ -168,7 +171,11 @@ public partial class CapsuleWindow : Window
             SetPlayVisual(track.Playing);
             PlayingBolt.Visibility = track.Playing ? Visibility.Visible : Visibility.Collapsed;
             trackSources = track.Sources;
+            // Rozet soluk görünmez (Dynamic Edge gibi) ama yalnız birden fazla oturum varken tıklanabilir görünür.
             Source.IsEnabled = track.Sources > 0;
+            Source.Cursor = track.Sources > 1 ? Cursors.Hand : Cursors.Arrow;
+            Source.Focusable = track.Sources > 1;
+            AutomationProperties.SetHelpText(Source, track.Sources > 1 ? Loc.T("Tıklayınca sonraki medya oturumuna geçer") : "");
             Source.Content = track.Sources == 0 ? Loc.T("Oturum yok") : track.App.Length > 0 ? track.App : Loc.T("Kaynak");
             Source.ToolTip = track.Sources > 1 ? (Loc.Language == UiLanguage.English ? $"{track.Sources} media sessions · click for next" : $"{track.Sources} medya oturumu · tıklayınca sonrakine geç") : Loc.T("Windows medya oturumu");
             trackDuration = track.Duration;
@@ -303,6 +310,7 @@ public partial class CapsuleWindow : Window
         AudioPane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         VolumeButton.SetResourceReference(BackgroundProperty, open ? "Selected" : "ControlFill");
         audioTimer.IsEnabled = expanded && open;
+        if (open) RefreshMicButton();
         if (open) RefreshAudio();
     }
 
@@ -519,7 +527,11 @@ public partial class CapsuleWindow : Window
     private void TogglePanel(object sender, RoutedEventArgs e)
     {
         edgeHover.Reset(waitForExit: true);
+        // Bildirim görünürken tıklama, bildirimin kendi eylemini de çalıştırır (ör. ekran görüntüsünü rafa al).
+        var action = !expanded && noticeText is not null ? noticeAction : null;
+        noticeAction = null;
         Expand(!expanded);
+        action?.Invoke();
     }
 
     private void TogglePin(object sender, RoutedEventArgs e) => SetPinned(!pinned);
@@ -574,7 +586,10 @@ public partial class CapsuleWindow : Window
         }, stagger ? new BackEase { Amplitude = .32, EasingMode = EasingMode.EaseOut } : null);
         if (animationsEnabled())
             Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(open ? 180 : 95))
-            { BeginTime = TimeSpan.FromMilliseconds(stagger ? 150 : 0) });
+            {
+                BeginTime = TimeSpan.FromMilliseconds(stagger ? 150 : 0),
+                EasingFunction = new CubicEase { EasingMode = open ? EasingMode.EaseOut : EasingMode.EaseIn }
+            });
         else
         {
             Panel.BeginAnimation(OpacityProperty, null);
@@ -1032,6 +1047,9 @@ public partial class CapsuleWindow : Window
         ApplyOsdHiding();
         ApplyExtras();
         UpdateTicker();
+        UpdateScreenshotWatcher();
+        UpdatePrivacyTimer();
+        UpdateKeyboardTimer();
         settingsWindow?.Refresh();
     }
 

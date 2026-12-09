@@ -369,6 +369,21 @@ internal sealed class SettingsWindow : Window
                 radarRow.Children.Add(key);
                 radarRow.Children.Add(PillButton("Kaydet", () => host.SaveRadarToken(key.Password)));
             }
+            var hits = RadarHistory.Load();
+            if (hits.Count > 0)
+            {
+                var list = new StackPanel { MinWidth = 260 };
+                foreach (var hit in hits.Take(5))
+                {
+                    var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2), HorizontalAlignment = HorizontalAlignment.Right };
+                    line.Children.Add(new TextBlock { Text = hit.Label, Foreground = Ink, FontSize = 12, MaxWidth = 210, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+                    string label = hit.Label;
+                    line.Children.Add(PillButton("Kopyala", () => { try { Clipboard.SetText(label); } catch (System.Runtime.InteropServices.COMException) { } }));
+                    list.Children.Add(line);
+                }
+                list.Children.Add(PillButton("Geçmişi temizle", () => { RadarHistory.Clear(); Refresh(); }, danger: true));
+                yield return Card("Son Tanınan Şarkılar", Loc.T("Müzik Radarı'nın tanıdığı son şarkılar; yalnız bu bilgisayarda tutulur.") + $" ({hits.Count})", list, "radar geçmiş şarkı");
+            }
             yield return Card("AudD API Anahtarı (isteğe bağlı)", "Anahtarsız deneme günde birkaç tanımayla sınırlıdır. Daha fazlası için audd.io'dan anahtar alıp buraya yapıştırın.", radarRow, "api anahtar token");
         }
         yield return Card("Canlı Senkron Şarkı Sözleri", "Çalan parçanın sözlerini zamanına göre gösterir. Açıkken sanatçı adı, parça adı ve süre herkese açık LRCLIB hizmetine (lrclib.net) gönderilir; başka veri gönderilmez.",
@@ -394,6 +409,8 @@ internal sealed class SettingsWindow : Window
         yield return Card("Boştaki Saat Stili", "Medya yokken üst veya alt kapsülde gösterilecek saat.",
             Choices(new[] { ("Kapalı", IdleClockStyle.Off), ("Klasik Kapsül", IdleClockStyle.Classic), ("Kalın Rakamlar", IdleClockStyle.Bold), ("Nokta Matris", IdleClockStyle.Dots) },
                 p.Clock, value => host.Update(o => o with { Clock = value })), "saat kapsül");
+        yield return Card("Müzik Çalarken Bileşeni Göster", "Pil veya İşlemci bileşeni seçiliyse müzik çalarken de parça adının yanında gösterir.",
+            Toggle(p.WidgetWhilePlaying, value => host.Update(o => o with { WidgetWhilePlaying = value })), "bileşen pil cpu müzik");
         yield return Card("Müzik Çalarken Saati Göster", "Kompakt hap görünümünde müzik bilgilerinin yanında saati de göster.",
             Toggle(p.ClockWhilePlaying, value => host.Update(o => o with { ClockWhilePlaying = value })));
         yield return Card("Saat Biçimi", "Kapsül, görev çubuğu ve masaüstü saati için.",
@@ -456,6 +473,14 @@ internal sealed class SettingsWindow : Window
         if (host.CanCaptureClipboard)
             yield return Card("Panoyu Otomatik Kaydet", "Kiyan açık olduğu sürece yeni kopyaları rafa ekler. Windows pano geçmişinden hariç tutulan içerik atlanır.",
                 Toggle(p.CaptureClipboard, value => host.Update(o => o with { CaptureClipboard = value })), "pano geçmişi");
+        yield return Card("Klavye ve Caps Lock Bildirimi", "Klavye düzeni (ör. Türkçe Q ↔ English) veya Caps Lock değişince kapsülde kısa bildirim gösterir.",
+            Toggle(p.KeyboardNotice, value => host.Update(o => o with { KeyboardNotice = value })), "klavye dil caps lock");
+        yield return Card("Şarj ve Pil Bildirimi", "Şarj takılınca / çıkarılınca ve pil %20'nin altına düşünce kısa bildirim gösterir.",
+            Toggle(p.BatteryNotice, value => host.Update(o => o with { BatteryNotice = value })), "şarj pil batarya");
+        yield return Card("Mikrofon ve Kamera Göstergesi", "Bir uygulama mikrofonu veya kamerayı kullanırken kapsülde turuncu / yeşil nokta ve kısa bildirim gösterir. Bilgi Windows'un kendi gizlilik kaydından okunur; hiçbir şey kaydedilmez.",
+            Toggle(p.PrivacyDots, value => host.Update(o => o with { PrivacyDots = value })), "mikrofon kamera gizlilik nokta");
+        yield return Card("Ekran Görüntüsü Bildirimi", "Ekran görüntüsü alınınca (Win+Shift+S, Ekran görüntüleri klasörüne kaydedilenler) kapsülde kısa bildirim gösterir; tıklayınca görsel rafa alınır. Görsel kartındaki “Metni kopyala” Windows'un çevrimdışı OCR'ını kullanır.",
+            Toggle(p.ScreenshotNotice, value => host.Update(o => o with { ScreenshotNotice = value })), "ekran görüntüsü ocr metin");
         yield return Card("En Fazla Kayıt Sayısı", "En eski kayıtlar silinmeden önce saklanabilecek en fazla geçmiş kaydı. Kayıtlar Windows hesabınıza bağlı olarak şifrelenir.",
             Choices(ClipboardShelf.Limits.Select(limit => ($"{limit}", limit)).ToArray(), p.ClipLimit,
                 value => host.Update(o => o with { ClipLimit = value })), "sınır limit");
@@ -519,6 +544,13 @@ internal sealed class SettingsWindow : Window
         yield return Card("Dört Yerleşim", "Üst ada/çentik, alt kapsül ve sol/sağ kenar bıçağı; her biri için ince çizgi modu.", Badge("Yerleşim"));
         yield return Card("Kısayol Hareketleri", "Kenara gel · tıkla sabitle · kapağa tıkla oynatıcıyı aç · rozete tıkla oturum değiştir · tekerlekle ses · sağ tıkla durdur.", Badge("İpucu"));
         yield return InstallCard();
+        var backup = new StackPanel { Orientation = Orientation.Horizontal };
+        backup.Children.Add(PillButton("Yedekle…", host.BackupSettings));
+        backup.Children.Add(PillButton("Geri yükle…", host.RestoreSettings));
+        yield return Card("Ayar Yedeği", "Tüm Kiyan ayarlarını tek bir JSON dosyasına kaydeder ya da yedekten geri yükler. Pano kayıtları ve AudD anahtarı dahil değildir.",
+            backup, "yedek dışa aktar içe aktar json");
+        yield return Card("Kaynak Kullanımı ve Günlük", SettingsHost.ResourceUsage() + " · " + Loc.T("Günlük yalnız bu bilgisayarda tutulur (son 5 gün)."),
+            PillButton("Günlük klasörü", SettingsHost.OpenLogs), "log günlük hata ram cpu bellek");
         yield return Card("Karşılama Ekranını Tekrarla", "İlk açılıştaki “merhaba” ekranını yeniden gösterir.",
             PillButton("Göster", () => host.Update(o => o with { WelcomeShown = false })));
         yield return Card("Kiyan'ı Kapat", "Kapsülü ve bu pencereyi kapatır.", PillButton("Kapat", host.Quit, danger: true));

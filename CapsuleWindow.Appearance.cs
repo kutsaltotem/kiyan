@@ -108,7 +108,10 @@ public partial class CapsuleWindow
         string? widget = horizontalCompact && !showTimer && !hasMedia ? IdleWidgetText() : null;
         bool idle = widget is null && horizontalCompact && !showTimer && !hasMedia && preferences.IdleInfo == IdleWidget.Clock
             && preferences.Clock != IdleClockStyle.Off;
-        bool companion = horizontalCompact && !showTimer && isPlaying && preferences.ClockWhilePlaying;
+        // Müzik çalarken de pil / CPU bileşeni (Dynamic Edge: "Show Modular Widgets While Playing").
+        bool widgetCompanion = horizontalCompact && !showTimer && isPlaying && preferences.WidgetWhilePlaying
+            && preferences.IdleInfo is IdleWidget.Battery or IdleWidget.Cpu;
+        bool companion = horizontalCompact && !showTimer && isPlaying && (preferences.ClockWhilePlaying || widgetCompanion);
         string? trackTime = horizontalCompact && !showTimer ? CompactTrackTime : null;
         HeaderTrackTime.Text = trackTime ?? "";
         HeaderTrackTime.Visibility = trackTime is null ? Visibility.Collapsed : Visibility.Visible;
@@ -125,7 +128,7 @@ public partial class CapsuleWindow
         HeaderClock.Visibility = dots ? Visibility.Visible : Visibility.Collapsed;
         HeaderClock.Text = dots ? time : "";
         CompanionClock.Visibility = companion ? Visibility.Visible : Visibility.Collapsed;
-        CompanionClock.Text = companion ? time : "";
+        CompanionClock.Text = !companion ? "" : widgetCompanion ? IdleWidgetText() ?? time : time;
         bool eq = isPlaying && !showTimer && !idle && !notice;
         HeaderBolt.Visibility = eq && widget is null ? Visibility.Visible : Visibility.Collapsed;
         HeaderEq.Visibility = eq ? Visibility.Visible : Visibility.Collapsed;

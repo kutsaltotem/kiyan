@@ -315,8 +315,14 @@
                        AutomationProperties.Name="Ses düzeyi göstergesi"/>
           <TextBlock x:Name="CompanionClock" Grid.Column="2" Foreground="{DynamicResource MutedInk}" FontSize="12"
                      Margin="6,0,6,0" VerticalAlignment="Center" Visibility="Collapsed"/>
-          <TextBlock x:Name="HeaderTrackTime" Grid.Column="3" Foreground="{DynamicResource MutedInk}" FontSize="11.5" FontWeight="SemiBold"
-                     Margin="6,0,2,0" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="Kalan süre"/>
+          <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+            <Ellipse x:Name="MicDot" Width="6" Height="6" Fill="#FF9F0A" Margin="5,0,0,0" Visibility="Collapsed" VerticalAlignment="Center"
+                     AutomationProperties.Name="Mikrofon kullanımda"/>
+            <Ellipse x:Name="CamDot" Width="6" Height="6" Fill="#30D158" Margin="4,0,0,0" Visibility="Collapsed" VerticalAlignment="Center"
+                     AutomationProperties.Name="Kamera kullanımda"/>
+            <TextBlock x:Name="HeaderTrackTime" Foreground="{DynamicResource MutedInk}" FontSize="11.5" FontWeight="SemiBold"
+                       Margin="6,0,2,0" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="Kalan süre"/>
+          </StackPanel>
           <Border x:Name="EmptyHeaderSpace" Grid.Column="4" Width="32" Background="Transparent" Visibility="Collapsed"
                   ToolTip="Çift tıklayarak ince şeride geç"/>
           <Grid Grid.Column="5" Width="18" VerticalAlignment="Center" Margin="4,0,0,0">
@@ -433,7 +439,8 @@
             <TextBlock x:Name="TimeCurrent" Text="0:00" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center"/>
             <local:AccessibleSlider x:Name="Timeline" Grid.Column="1" Maximum="1" IsMoveToPointEnabled="True" IsEnabled="False"
                     Style="{StaticResource SeekClassic}" VerticalAlignment="Center" AutomationProperties.Name="Parça konumu"
-                    PreviewMouseLeftButtonUp="SeekByMouse" PreviewKeyUp="SeekByKey" ValueChanged="PositionChanged"/>
+                    PreviewMouseLeftButtonUp="SeekByMouse" PreviewKeyUp="SeekByKey" ValueChanged="PositionChanged"
+                    PreviewMouseWheel="SeekByWheel" ToolTip="Tekerlekle 5 saniye ileri / geri sar"/>
             <TextBlock x:Name="TimeTotal" Grid.Column="2" Text="0:00" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
           </Grid>
 
@@ -476,7 +483,10 @@
                   Background="{DynamicResource ControlFill}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                   CornerRadius="16" Padding="8,0,12,0" Margin="0,3,0,3" MouseLeave="AudioPaneLeave">
             <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <Button x:Name="MicButton" Grid.Column="3" Style="{StaticResource Round}" Background="Transparent" Content="Mikrofon" Padding="7"
+                      Click="ToggleMicrophone" local:Ui.Icon="M 7.5,3.5 A 2.5,2.5 0 0 1 12.5,3.5 V 10 A 2.5,2.5 0 0 1 7.5,10 Z M 4.5,9 A 5.5,5.5 0 0 0 15.5,9 M 10,14.5 V 18 M 7,18 H 13"
+                      AutomationProperties.Name="Mikrofonu sessize al veya aç" ToolTip="Mikrofonu sessize al / aç" Margin="4,0,0,0"/>
               <Button x:Name="Mute" Style="{StaticResource Round}" Background="Transparent" Content="Sessize al" Padding="7" Click="ToggleMute"
                       local:Ui.Icon="M 2,7 H 6 L 10,3 V 17 L 6,13 H 2 Z M 13,7 Q 16,10 13,13 M 15,4 Q 21,10 15,16"
                       AutomationProperties.Name="Varsayılan ses aygıtını sustur veya sesini aç"/>
@@ -609,6 +619,14 @@
                       Click="AddClip" local:Ui.Icon="M 10,3 V 17 M 3,10 H 17" ToolTip="Panodan ekle" Foreground="{DynamicResource Accent}"/>
               <Button x:Name="ClipCopy" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="Kopyala"
                       Click="CopyClip" local:Ui.Icon="M 7,7 H 17 V 18 H 7 Z M 4,13 V 3 H 13" ToolTip="Seçiliyi kopyala"/>
+              <Button x:Name="ClipOcr" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="Metni kopyala"
+                      Click="CopyClipText" Visibility="Collapsed" Foreground="{DynamicResource Accent}"
+                      local:Ui.Icon="M 2,6 V 2 H 6 M 14,2 H 18 V 6 M 18,14 V 18 H 14 M 6,18 H 2 V 14 M 6,7 H 14 M 10,7 V 14"
+                      ToolTip="Görseldeki metni kopyala (OCR, çevrimdışı)"/>
+              <Button x:Name="ClipQr" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="QR kodu"
+                      Click="ShowClipQr" Visibility="Collapsed" Foreground="{DynamicResource Accent}"
+                      local:Ui.Icon="M 2,2 H 8 V 8 H 2 Z M 12,2 H 18 V 8 H 12 Z M 2,12 H 8 V 18 H 2 Z M 12,12 H 14 V 14 H 12 Z M 16,16 H 18 V 18 H 16 Z M 16,12 H 18 M 12,16 V 18"
+                      ToolTip="Bağlantıyı QR kodu olarak göster (telefonla okut)"/>
               <Button x:Name="ClipRemove" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="Sil"
                       Click="RemoveClip" local:Ui.Icon="M 3,5 H 17 M 8,5 V 3 H 12 V 5 M 5,5 L 6,18 H 14 L 15,5 M 8.5,8.5 V 15 M 11.5,8.5 V 15"
                       ToolTip="Seçiliyi sil"/>
@@ -659,6 +677,17 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+          <Border x:Name="ClipQrView" Grid.Row="2" Background="{DynamicResource Surface}" Visibility="Collapsed" Cursor="Hand"
+                  MouseLeftButtonUp="HideClipQr" ToolTip="Kapatmak için tıkla">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Border Background="White" CornerRadius="8" Padding="6" HorizontalAlignment="Center">
+                <Image x:Name="ClipQrImage" Width="132" Height="132" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                       AutomationProperties.Name="Bağlantının QR kodu"/>
+              </Border>
+              <TextBlock x:Name="ClipQrText" Margin="0,6,0,0" FontSize="10.5" Foreground="{DynamicResource MutedInk}"
+                         TextTrimming="CharacterEllipsis" MaxWidth="280" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
           <TextBlock x:Name="ClipEmpty" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
                      TextWrapping="Wrap" Margin="16,0" FontSize="11.5" Foreground="{DynamicResource MutedInk}" Visibility="Collapsed"
                      IsHitTestVisible="False"/>
