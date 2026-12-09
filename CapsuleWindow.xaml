@@ -17,6 +17,7 @@
     <SolidColorBrush x:Key="SeekTrack" Color="#4A4B52"/>
     <SolidColorBrush x:Key="Selected" Color="#2A2F3D"/>
     <SolidColorBrush x:Key="Danger" Color="#FF7A7A"/>
+    <SolidColorBrush x:Key="Warning" Color="#FFB547"/>
     <SolidColorBrush x:Key="DangerFill" Color="#3A1618"/>
     <SolidColorBrush x:Key="ButtonOutline" Color="Transparent"/>
     <Style x:Key="KiyanFocus">
@@ -316,6 +317,15 @@
           <TextBlock x:Name="CompanionClock" Grid.Column="2" Foreground="{DynamicResource MutedInk}" FontSize="12"
                      Margin="6,0,6,0" VerticalAlignment="Center" Visibility="Collapsed"/>
           <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+            <Border x:Name="ActivityChip" Background="{DynamicResource ControlFill}" CornerRadius="8" Padding="5,1,6,1" Margin="5,0,0,0"
+                    Visibility="Collapsed" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <Path x:Name="ActivityIcon" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.6" Stroke="{DynamicResource Accent}"
+                      StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ActivityText" FontSize="10.5" FontWeight="SemiBold" Margin="4,0,0,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Accent}"/>
+              </StackPanel>
+            </Border>
             <Ellipse x:Name="MicDot" Width="6" Height="6" Fill="#FF9F0A" Margin="5,0,0,0" Visibility="Collapsed" VerticalAlignment="Center"
                      AutomationProperties.Name="Mikrofon kullanımda"/>
             <Ellipse x:Name="CamDot" Width="6" Height="6" Fill="#30D158" Margin="4,0,0,0" Visibility="Collapsed" VerticalAlignment="Center"

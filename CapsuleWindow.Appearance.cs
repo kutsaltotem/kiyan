@@ -105,8 +105,10 @@ public partial class CapsuleWindow
         bool notice = !expanded && noticeText is not null;
         bool horizontalCompact = !expanded && !notice && !ThinNow && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
         bool showTimer = !expanded && countdownHeader is not null;
-        string? widget = horizontalCompact && !showTimer && !hasMedia ? IdleWidgetText() : null;
-        bool idle = widget is null && horizontalCompact && !showTimer && !hasMedia && preferences.IdleInfo == IdleWidget.Clock
+        // Medya ve zamanlayıcı yokken en öncelikli canlı etkinlik başlık satırını kullanır.
+        var activity = horizontalCompact && !showTimer && !hasMedia ? TopActivity : null;
+        string? widget = horizontalCompact && !showTimer && !hasMedia && activity is null ? IdleWidgetText() : null;
+        bool idle = widget is null && activity is null && horizontalCompact && !showTimer && !hasMedia && preferences.IdleInfo == IdleWidget.Clock
             && preferences.Clock != IdleClockStyle.Off;
         // Müzik çalarken de pil / CPU bileşeni (Dynamic Edge: "Show Modular Widgets While Playing").
         bool widgetCompanion = horizontalCompact && !showTimer && isPlaying && preferences.WidgetWhilePlaying
@@ -123,15 +125,15 @@ public partial class CapsuleWindow
         HeaderText.FontSize = idle && !classic ? 19 : 12;
         string? lyric = !expanded && preferences.LyricsCompact && isPlaying ? CurrentLyric : null;
         HeaderText.Text = notice ? noticeText! : classic ? moment.ToString("ddd d MMM", Turkish) + "  ·  " + time
-            : idle ? time : showTimer ? countdownHeader! : widget ?? lyric ?? mediaHeader;
+            : idle ? time : showTimer ? countdownHeader! : activity?.Detail ?? widget ?? lyric ?? mediaHeader;
+        RenderActivityChip(horizontalCompact, hasMedia || showTimer);
         if (notice) { HeaderText.FontSize = 12; }
         HeaderClock.Visibility = dots ? Visibility.Visible : Visibility.Collapsed;
         HeaderClock.Text = dots ? time : "";
         CompanionClock.Visibility = companion ? Visibility.Visible : Visibility.Collapsed;
         CompanionClock.Text = !companion ? "" : widgetCompanion ? IdleWidgetText() ?? time : time;
         bool eq = isPlaying && !showTimer && !idle && !notice;
-        HeaderBolt.Visibility = eq && widget is null ? Visibility.Visible : Visibility.Collapsed;
-        HeaderEq.Visibility = eq ? Visibility.Visible : Visibility.Collapsed;
+        HeaderBolt.Visibility = eq && widget is null ? Visibility.Visible : Visibility.Collapsed;        HeaderEq.Visibility = eq ? Visibility.Visible : Visibility.Collapsed;
         HeaderEq.Level = eq ? 60 : 0;
         HeaderChevron.Visibility = eq || notice ? Visibility.Collapsed : Visibility.Visible;
         AutomationProperties.SetHelpText(Header, ThinHeader.Visibility == Visibility.Visible ? Loc.T("İnce şerit")

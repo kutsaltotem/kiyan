@@ -1,0 +1,53 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+
+namespace Kiyan;
+
+internal enum ActivityTone { Accent, Warning, Danger }
+
+/// <summary>Başı ve sonu olan canlı iş (iOS Live Activity benzeri): ağ, kayıt, indirme, servis durumu…</summary>
+internal sealed record LiveActivity(string Id, string Icon, string Short, string Detail, int Priority = 0,
+    ActivityTone Tone = ActivityTone.Accent, Action? Click = null);
+
+/// <summary>
+/// Etkinlik altyapısı. Medya veya zamanlayıcı varken en öncelikli etkinlik kompakt kapsülde ikinci bir küçük çip olarak
+/// yanda durur (iOS minimal görünümü gibi iki etkinlik yan yana); başka bir şey yokken başlık satırını kullanır.
+/// </summary>
+public partial class CapsuleWindow
+{
+    private readonly Dictionary<string, LiveActivity> activities = new();
+
+    internal IReadOnlyCollection<LiveActivity> Activities => activities.Values;
+    internal LiveActivity? TopActivity => activities.Values.OrderByDescending(a => a.Priority).ThenBy(a => a.Id).FirstOrDefault();
+
+    internal void SetActivity(LiveActivity activity)
+    {
+        if (activities.TryGetValue(activity.Id, out var existing) && existing == activity) return;
+        activities[activity.Id] = activity;
+        UpdateHeaderText();
+    }
+
+    internal void ClearActivity(string id)
+    {
+        if (activities.Remove(id)) UpdateHeaderText();
+    }
+
+    /// <summary>UpdateHeaderText'ten çağrılır: çipi ve erişilebilir metni ayarlar.</summary>
+    private void RenderActivityChip(bool horizontalCompact, bool headerBusy)
+    {
+        var top = TopActivity;
+        bool chip = top is not null && horizontalCompact && headerBusy;
+        ActivityChip.Visibility = chip ? Visibility.Visible : Visibility.Collapsed;
+        if (top is null) { ActivityChip.ToolTip = null; return; }
+        ActivityIcon.Data = Glyphs.Parse(top.Icon);
+        ActivityText.Text = top.Short + (activities.Count > 1 ? $" +{activities.Count - 1}" : "");
+        string brush = top.Tone switch { ActivityTone.Danger => "Danger", ActivityTone.Warning => "Warning", _ => "Accent" };
+        ActivityIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brush);
+        ActivityText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, brush);
+        ActivityChip.ToolTip = string.Join("\n", activities.Values.OrderByDescending(a => a.Priority).Select(a => a.Detail));
+        AutomationProperties.SetName(ActivityChip, ActivityChip.ToolTip as string ?? "");
+    }
+}

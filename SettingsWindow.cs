@@ -67,6 +67,8 @@ internal sealed class SettingsWindow : Window
                 Glyphs.Palette, Rgb(0xFF, 0x8F, 0xB1).Color, AppearancePage),
             new("tabs", "Ada Sekmeleri", "Sekme gezinme stilini ve medya ilerleme çubuğunun görünümünü seçin.",
                 Glyphs.Apps, Rgb(0x7C, 0xC4, 0xFF).Color, TabsPage),
+            new("live", "Canlı Etkinlikler", "Ağ, NVIDIA kaydı, Steam indirmeleri ve servis durumunu kapsülde canlı gösterin.",
+                Glyphs.Network, Rgb(0xFF, 0x9F, 0x0A).Color, LivePage),
             new("clock", "Saat ve Widget", "Boştaki saat kapsülünün stilini ve müzik çalarken saati ayarlayın.",
                 Glyphs.Timer, Rgb(0xF3, 0xC1, 0x5B).Color, ClockPage),
             new("taskbar", "Görev Çubuğu", "İsteğe bağlı Kiyan görev çubuğu: açık pencereler, canlı önizleme, medya ve saat.",
@@ -398,6 +400,19 @@ internal sealed class SettingsWindow : Window
             Toggle(p.ClipboardTabOn, value => host.Update(o => o with { ClipboardTabOn = value })));
         yield return Card("Hızlı Başlat ve Mini Uygulamalar Sekmesi", "Sık kullandığınız uygulamalar ve klasörler için üç hızlı erişim yuvası.",
             Toggle(p.LaunchTabOn, value => host.Update(o => o with { LaunchTabOn = value })));
+    }
+
+    private IEnumerable<FrameworkElement> LivePage()
+    {
+        var p = host.Preferences;
+        yield return Card("Ağ ve Gecikme", "Modeme (varsayılan ağ geçidi) hafif ping ile Wi-Fi gecikmesini, seyrek olarak 1.1.1.1 ile internet erişimini izler. Kesinti veya 150 ms üstü gecikmede kapsülde uyarı gösterir. Başka veri gönderilmez.",
+            Toggle(p.NetworkWatch, value => host.Update(o => o with { NetworkWatch = value })), "ağ internet ping gecikme wifi");
+        yield return Card("NVIDIA Kayıt ve Anlık Tekrar", Loc.T("Alt+F10 ile kaydedilen anlık tekrarı ve Alt+F9 kaydını bildirir; kayıt sürerken süreyi gösterir. Klasör") + ": "
+            + (NvidiaCaptureWatch.CaptureFolder() ?? Loc.T("bulunamadı")),
+            Toggle(p.NvidiaWatch, value => host.Update(o => o with { NvidiaWatch = value })), "nvidia shadowplay alt f10 kayıt klip");
+        yield return Card("Steam İndirmeleri", Loc.T("Steam oyun indirme ve güncellemelerinin ilerlemesini gösterir, bitince bildirir. Kütüphaneler") + ": "
+            + (SteamWatch.Libraries() is { Count: > 0 } libraries ? string.Join(", ", libraries.Select(System.IO.Path.GetDirectoryName)) : Loc.T("bulunamadı")),
+            Toggle(p.SteamWatch, value => host.Update(o => o with { SteamWatch = value })), "steam indirme güncelleme oyun");
     }
 
     private IEnumerable<FrameworkElement> ClockPage()

@@ -683,6 +683,22 @@ internal static class SelfTest
             Require(ClipEntry.FromText("#95E1C8")!.ColorText == "rgb(149, 225, 200) · hsl(160, 56%, 73%)"
                 && ClipEntry.FromText("#95E1C8")!.Thumbnail?.PixelWidth == 16, "Renk kaydı RGB/HSL ve renk örneği");
             Require(CapsuleWindow.QrImage("https://example.org/kiyan").PixelWidth > 100, "Bağlantı için QR kodu");
+            // Etkinlikler: boşta başlık satırını kullanır, medya varken yanda çip olur.
+            window.ApplyNetwork(internetOk: true, latency: 220);
+            window.UpdateLayout();
+            Require(window.TopActivity is { Id: "network", Tone: ActivityTone.Warning } && window.HeaderText.Text.Contains("220 ms"),
+                "Boşta ağ gecikmesi etkinliği başlıkta");
+            window.ApplySteamJob(new("1", "Deneme Oyunu", 3L << 30, 6L << 30, true));
+            Require(window.Activities.Count == 2 && window.TopActivity?.Id == "network", "İki etkinlik ve öncelik");
+            window.ApplyNetwork(internetOk: true, latency: 12);
+            window.ClearActivity("steam:1");
+            window.ClearNotice();
+            Require(window.Activities.Count == 0 && !window.ActivityChip.IsVisible, "Etkinlikler temizlenir");
+            var steamFile = Path.Combine(folder, "appmanifest_1.acf");
+            File.WriteAllText(steamFile, "\"AppState\"\n{\n\"appid\"\t\t\"1\"\n\"name\"\t\t\"Deneme\"\n\"StateFlags\"\t\t\"1026\"\n\"BytesToDownload\"\t\t\"1000\"\n\"BytesDownloaded\"\t\t\"250\"\n}");
+            Require(SteamWatch.Parse(steamFile) is { Percent: 25, Updating: false, Name: "Deneme" }, "Steam appmanifest okuma");
+            Require(NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.DVR.mp4")
+                && !NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.mp4"), "NVIDIA anlık tekrar adı");
             window.SetPreferences(new(Clock: IdleClockStyle.Bold));
             window.UpdateLayout();
             results.Add("Görünüm: Sentetik albüm arka planı, yüksek kontrast, kapak temizliği, etkin medya yanında saat ve kalan süre, büyük ve noktalı saat, işlemci ve pil bileşeni geçti.");
