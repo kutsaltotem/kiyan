@@ -302,6 +302,16 @@ internal static partial class Loc
         ["Ağ gecikmesi yüksek"] = "High network latency", ["İnternet bağlantısı kesildi"] = "Internet connection lost", ["İnternet geri geldi"] = "Internet is back",
         ["Güncelleme bitti"] = "Update finished", ["İndirme bitti"] = "Download finished", ["Steam güncelliyor"] = "Steam updating", ["Steam indiriyor"] = "Steam downloading",
         ["Kayıt sürüyor"] = "Recording", ["Anlık tekrar kaydedildi"] = "Instant replay saved", ["Kayıt kaydedildi"] = "Recording saved", [" · tıkla: klasörü aç"] = " · click: open folder",
+        ["DDC/CI ile monitörün kendi parlaklığı. Kaydırıcıyı bırakınca uygulanır."] = "The monitor's own brightness via DDC/CI. Applied when you release the slider.",
+        ["Raspberry Pi Servis Sağlığı"] = "Raspberry Pi Service Health", ["Pi Sunucusu"] = "Pi Host", ["SSH yapılandırmandaki takma ad."] = "Alias from your SSH configuration.",
+        ["Otomatik"] = "Automatic", ["~/.ssh/config içinde bulunamadı"] = "not found in ~/.ssh/config",
+        ["Dakikada bir SSH ile (kendi anahtarınla, salt okunur) Docker konteynerlerini ve systemd birimlerini kontrol eder; duran veya sağlıksız servis olursa uyarır. Sunucu"] =
+            "Every minute, checks Docker containers and systemd units over SSH (your own key, read-only) and warns if a service stops or turns unhealthy. Host",
+        ["sleepytoken Gece Raporu"] = "sleepytoken Night Report",
+        ["Yarım saatte bir Mac mini'deki en yeni sleepytoken raporuna bakar; yeni rapor varsa kapsülde gösterir, tıklayınca açar. Sunucu"] =
+            "Every half hour, looks for the newest sleepytoken report on the Mac mini; shows new reports in the capsule and opens them on click. Host",
+        ["Raspberry Pi'ye ulaşılamıyor"] = "Can't reach the Raspberry Pi", ["Raspberry Pi"] = "Raspberry Pi", ["sorun"] = "issues",
+        ["Raspberry Pi servisleri yeniden sağlıklı"] = "Raspberry Pi services are healthy again", ["sleepytoken raporu hazır · tıkla: aç"] = "sleepytoken report ready · click to open",
         ["Sol Üst Köşe"] = "Top Left Corner", ["Sağ Üst Köşe"] = "Top Right Corner",
         ["Yüzen Kapsül Ada"] = "Floating Capsule Island", ["Ekran Çerçevesi Çentiği"] = "Screen Bezel Notch", ["İnce Çizgi (Kenar)"] = "Thin Line (Edge)",
         ["Üst Kenar (ada) veya Sol/Sağ (kenar bıçağı), Alt kenar ya da üst köşelerden birini seçin"] = "Choose the Top Edge (island), Left/Right (edge blade), the Bottom edge or one of the top corners",

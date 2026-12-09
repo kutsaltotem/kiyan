@@ -71,6 +71,21 @@ internal sealed class TrayIcon : IDisposable
                 window.SetPreferences(window.Preferences with { Monitor = screenRef.DeviceName })));
             displays.DropDownItems.Add(item);
         }
+        foreach (var monitor in SettingsWindow.CachedMonitors())
+        {
+            var brightness = new ToolStripMenuItem(Loc.T("Parlaklık") + " · " + monitor.Name) { ForeColor = DarkRenderer.Ink };
+            foreach (int level in new[] { 10, 25, 50, 75, 100 })
+            {
+                var item = new ToolStripMenuItem($"%{level}") { Checked = Math.Abs(monitor.Percent - level) < 3, ForeColor = DarkRenderer.Ink };
+                var chosen = monitor;
+                item.Click += (_, _) => window.Dispatcher.BeginInvoke(new Action(async () =>
+                    await window.SetMonitorBrightnessAsync(chosen.Index, chosen.Name, level)));
+                brightness.DropDownItems.Add(item);
+            }
+            brightness.DropDown.BackColor = DarkRenderer.Back;
+            brightness.DropDown.HandleCreated += (_, _) => Round(brightness.DropDown.Handle);
+            menu.Items.Add(brightness);
+        }
         displays.DropDown.BackColor = DarkRenderer.Back;
         displays.DropDown.HandleCreated += (_, _) => Round(displays.DropDown.Handle);
         menu.Items.Add(displays);

@@ -258,6 +258,14 @@ internal sealed class SettingsWindow : Window
     {
         yield return Card("İmleci Takip Et", "Adayı fare imlecinin o an bulunduğu monitöre otomatik olarak taşır.",
             Toggle(host.Preferences.FollowCursor, value => host.Update(o => o with { FollowCursor = value })), "monitör imleç");
+        foreach (var monitor in CachedMonitors())
+        {
+            int ddcIndex = monitor.Index;
+            string name = monitor.Name;
+            yield return Card(Loc.T("Parlaklık") + " · " + name, Loc.T("DDC/CI ile monitörün kendi parlaklığı. Kaydırıcıyı bırakınca uygulanır."),
+                SliderControl(0, 100, monitor.Percent, value => $"%{value}", value => host.SetMonitorBrightness(ddcIndex, name, value)),
+                "parlaklık monitör ddc ekran");
+        }
         string selected = host.CurrentMonitor;
         int index = 0;
         foreach (var screen in Screen.AllScreens.OrderByDescending(s => s.Primary))
@@ -273,6 +281,22 @@ internal sealed class SettingsWindow : Window
             yield return card;
         }
     }
+
+    private static IReadOnlyList<ExternalMonitor> monitorCache = [];
+    private static DateTime monitorCacheTime;
+
+    /// <summary>DDC çağrıları yavaş; ayar sayfası her yenilendiğinde değil, en fazla 30 sn'de bir okunur.</summary>
+    internal static IReadOnlyList<ExternalMonitor> CachedMonitors()
+    {
+        if (DateTime.Now - monitorCacheTime > TimeSpan.FromSeconds(30))
+        {
+            monitorCache = MonitorBrightness.List();
+            monitorCacheTime = DateTime.Now;
+        }
+        return monitorCache;
+    }
+
+    internal static void ForgetMonitors() => monitorCacheTime = DateTime.MinValue;
 
     private IEnumerable<FrameworkElement> InteractionPage()
     {
@@ -413,6 +437,16 @@ internal sealed class SettingsWindow : Window
         yield return Card("Steam İndirmeleri", Loc.T("Steam oyun indirme ve güncellemelerinin ilerlemesini gösterir, bitince bildirir. Kütüphaneler") + ": "
             + (SteamWatch.Libraries() is { Count: > 0 } libraries ? string.Join(", ", libraries.Select(System.IO.Path.GetDirectoryName)) : Loc.T("bulunamadı")),
             Toggle(p.SteamWatch, value => host.Update(o => o with { SteamWatch = value })), "steam indirme güncelleme oyun");
+        var hosts = Ssh.Hosts();
+        yield return Card("Raspberry Pi Servis Sağlığı", Loc.T("Dakikada bir SSH ile (kendi anahtarınla, salt okunur) Docker konteynerlerini ve systemd birimlerini kontrol eder; duran veya sağlıksız servis olursa uyarır. Sunucu") + ": "
+            + (host.PiHost ?? Loc.T("~/.ssh/config içinde bulunamadı")),
+            Toggle(p.PiWatch, value => host.Update(o => o with { PiWatch = value })), "pi raspberry docker servis sağlık ssh");
+        if (hosts.Count > 0)
+            yield return Card("Pi Sunucusu", "SSH yapılandırmandaki takma ad.",
+                Dropdown(hosts.Prepend("").Select(h => (h.Length == 0 ? "Otomatik" : h, h)).ToArray(), p.PiHost, value => host.Update(o => o with { PiHost = value })), "pi ssh sunucu");
+        yield return Card("sleepytoken Gece Raporu", Loc.T("Yarım saatte bir Mac mini'deki en yeni sleepytoken raporuna bakar; yeni rapor varsa kapsülde gösterir, tıklayınca açar. Sunucu") + ": "
+            + (host.SleepyHost ?? Loc.T("~/.ssh/config içinde bulunamadı")),
+            Toggle(p.SleepyWatch, value => host.Update(o => o with { SleepyWatch = value })), "sleepytoken mac gece rapor");
     }
 
     private IEnumerable<FrameworkElement> ClockPage()

@@ -699,6 +699,11 @@ internal static class SelfTest
             Require(SteamWatch.Parse(steamFile) is { Percent: 25, Updating: false, Name: "Deneme" }, "Steam appmanifest okuma");
             Require(NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.DVR.mp4")
                 && !NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.mp4"), "NVIDIA anlık tekrar adı");
+            var piOutput = "jellyfin|Up 3 days (healthy)\nradarr|Exited (1) 2 minutes ago\neski|Exited (0) 3 months ago\nbot|Up 2 days (unhealthy)\nFAILED:1";
+            var pi = PiHealth.Parse(piOutput, new HashSet<string> { "jellyfin", "radarr", "bot" });
+            Require(pi.Reachable && pi.Running == 2 && pi.Problems.Count == 3 && !pi.Problems.Any(p => p.StartsWith("eski")),
+                "Pi sağlığı: duran, sağlıksız ve systemd; eski durdurulmuşlar sayılmaz");
+            Require(SleepyTokenReport.Summary("# Kiyan gece çalışması\n\nKaynak: e763f3b") == "Kiyan gece çalışması", "sleepytoken rapor özeti");
             window.SetPreferences(new(Clock: IdleClockStyle.Bold));
             window.UpdateLayout();
             results.Add("Görünüm: Sentetik albüm arka planı, yüksek kontrast, kapak temizliği, etkin medya yanında saat ve kalan süre, büyük ve noktalı saat, işlemci ve pil bileşeni geçti.");

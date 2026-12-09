@@ -22,6 +22,114 @@ public partial class CapsuleWindow
 
     internal NetworkWatch Network => network;
 
+    private readonly DispatcherTimer piTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(60) };
+    private readonly DispatcherTimer sleepyTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(30) };
+    private HashSet<string>? piBaseline;
+    private int piMisses;
+    private string piProblems = "";
+
+    internal string? PiHost => preferences.PiHost is { Length: > 0 } chosen ? chosen
+        : Ssh.Hosts().FirstOrDefault(host => host is "super-pi-nb" or "super-pi");
+    internal string? SleepyHost => preferences.SleepyHost is { Length: > 0 } chosen ? chosen
+        : Ssh.Hosts().FirstOrDefault(host => host == "mac-mini");
+
+    private void InitializeRemoteSources()
+    {
+        piTimer.Tick += async (_, _) => await SamplePiAsync();
+        sleepyTimer.Tick += async (_, _) => await CheckSleepyAsync();
+        Loaded += (_, _) =>
+        {
+            UpdateRemoteSources();
+            // Açılıştan kısa süre sonra bir kez bak; sonra periyodik.
+            if (!IsDemo) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(async () =>
+            {
+                await Task.Delay(15000);
+                if (piTimer.IsEnabled) await SamplePiAsync();
+                if (sleepyTimer.IsEnabled) await CheckSleepyAsync();
+            }));
+        };
+        Closed += (_, _) => { piTimer.Stop(); sleepyTimer.Stop(); };
+    }
+
+    private void UpdateRemoteSources()
+    {
+        if (IsDemo) return;
+        piTimer.IsEnabled = preferences.PiWatch && PiHost is not null;
+        if (!piTimer.IsEnabled) ClearActivity("pi");
+        sleepyTimer.IsEnabled = preferences.SleepyWatch && SleepyHost is not null;
+        if (!sleepyTimer.IsEnabled) ClearActivity("sleepy");
+    }
+
+    private bool piBusy;
+
+    private async Task SamplePiAsync()
+    {
+        if (piBusy || PiHost is not { } host) return;
+        piBusy = true;
+        try
+        {
+            string? output = await Ssh.RunAsync(host, PiHealth.Command);
+            if (output is null)
+            {
+                if (++piMisses >= 3)
+                    SetActivity(new("pi", Glyphs.Server, "Pi ?", Loc.T("Raspberry Pi'ye ulaşılamıyor") + $" ({host})", 20, ActivityTone.Warning));
+                return;
+            }
+            piMisses = 0;
+            piBaseline ??= PiHealth.RunningNames(output);
+            ApplyPiReport(PiHealth.Parse(output, piBaseline));
+            piBaseline.UnionWith(PiHealth.RunningNames(output));
+        }
+        finally { piBusy = false; }
+    }
+
+    internal void ApplyPiReport(ServiceReport report)
+    {
+        string problems = string.Join("\n", report.Problems);
+        if (report.Problems.Count == 0) ClearActivity("pi");
+        else SetActivity(new("pi", Glyphs.Server, $"Pi {report.Problems.Count}",
+            Loc.T("Raspberry Pi") + $" · {report.Problems.Count} " + Loc.T("sorun") + "\n" + problems, 35, ActivityTone.Danger));
+        if (report.Problems.Count > 0 && problems != piProblems)
+            ShowNotice(Glyphs.Server, Loc.T("Raspberry Pi") + " · " + report.Problems[0], milliseconds: 4500);
+        else if (report.Problems.Count == 0 && piProblems.Length > 0)
+            ShowNotice(Glyphs.Server, Loc.T("Raspberry Pi servisleri yeniden sağlıklı"), milliseconds: 3000);
+        piProblems = problems;
+    }
+
+    private bool sleepyBusy;
+
+    private async Task CheckSleepyAsync()
+    {
+        if (sleepyBusy || SleepyHost is not { } host) return;
+        sleepyBusy = true;
+        try
+        {
+            var report = await SleepyTokenReport.ReadAsync(host);
+            if (report is null || report.Modified <= preferences.SleepySeen) return;
+            string summary = SleepyTokenReport.Summary(report.Text);
+            SetActivity(new("sleepy", Glyphs.Moon, "sleepy", "sleepytoken · " + summary, 5));
+            ShowNotice(Glyphs.Moon, Loc.T("sleepytoken raporu hazır · tıkla: aç"), milliseconds: 6000, onClick: () => OpenSleepyReport(report));
+        }
+        finally { sleepyBusy = false; }
+    }
+
+    private void OpenSleepyReport(SleepyReport report)
+    {
+        try
+        {
+            string file = Path.Combine(Path.GetTempPath(), "kiyan-sleepytoken-raporu.md");
+            File.WriteAllText(file, $"<!-- {report.Path} -->\n" + report.Text);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", $"\"{file}\"") { UseShellExecute = false });
+        }
+        catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        {
+            AppLog.Error("sleepytoken raporu açılamadı", error);
+        }
+        ClearActivity("sleepy");
+        SetPreferences(preferences with { SleepySeen = report.Modified });
+        Expand(false);
+    }
+
     private void InitializeLiveSources()
     {
         networkTimer.Tick += async (_, _) => await SampleNetworkAsync();

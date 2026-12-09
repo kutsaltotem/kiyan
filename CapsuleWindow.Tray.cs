@@ -42,6 +42,15 @@ public partial class CapsuleWindow
 
     internal void SendMedia(MediaAction action) => _ = ChangeAsync(() => media.SendAsync(action));
 
+    /// <summary>Harici monitör parlaklığı (DDC/CI) ve Kiyan parlaklık göstergesi.</summary>
+    internal async System.Threading.Tasks.Task SetMonitorBrightnessAsync(int index, string name, int percent)
+    {
+        bool done = await MonitorBrightness.SetAsync(index, percent);
+        SettingsWindow.ForgetMonitors();
+        if (!done) { AppLog.Info($"DDC/CI parlaklık ayarlanamadı: {name}"); return; }
+        if (preferences.BrightnessOsd && !expanded) ShowNotice(Glyphs.Sun, Loc.T("Parlaklık") + $"  %{percent}", percent);
+    }
+
     internal void SetStartup(bool enable)
     {
         if (!IsDemo) Startup.Apply(enable);

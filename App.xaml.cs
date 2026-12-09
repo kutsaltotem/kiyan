@@ -90,6 +90,16 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Length == 2 && e.Args[0] == "--ddc-list")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var monitors = await MonitorBrightness.ListAsync();
+            System.IO.File.WriteAllLines(e.Args[1], monitors.Count == 0 ? ["DDC/CI monitör yok"]
+                : System.Linq.Enumerable.Select(monitors, m => $"{m.Index}|{m.Name}|{m.Device}|{m.Minimum}-{m.Maximum}|{m.Current}|%{m.Percent}"));
+            Shutdown(0);
+            return;
+        }
+
         if (e.Args.Length == 3 && e.Args[0] == "--ocr")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
