@@ -125,7 +125,8 @@ public partial class CapsuleWindow
         HeaderText.FontSize = idle && !classic ? 19 : 12;
         string? lyric = !expanded && preferences.LyricsCompact && isPlaying ? CurrentLyric : null;
         HeaderText.Text = notice ? noticeText! : classic ? moment.ToString("ddd d MMM", Turkish) + "  ·  " + time
-            : idle ? time : showTimer ? countdownHeader! : activity?.Detail ?? widget ?? lyric ?? mediaHeader;
+            : idle ? time : showTimer ? countdownHeader! : activity is not null ? FirstLine(activity.Detail) + (Activities.Count > 1 ? $"  +{Activities.Count - 1}" : "")
+            : widget ?? lyric ?? mediaHeader;
         RenderActivityChip(horizontalCompact, hasMedia || showTimer);
         if (notice) { HeaderText.FontSize = 12; }
         HeaderClock.Visibility = dots ? Visibility.Visible : Visibility.Collapsed;

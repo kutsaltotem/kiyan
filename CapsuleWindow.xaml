@@ -622,7 +622,13 @@
               <Grid>
                 <TextBlock x:Name="ClipMode" Text="Otomatik kayıt kapalı" FontSize="10" Foreground="{DynamicResource MutedInk}"/>
                 <TextBlock x:Name="ClipStatus" FontSize="10" Background="{DynamicResource Surface}" Foreground="{DynamicResource Accent}"
-                           AutomationProperties.LiveSetting="Polite" HorizontalAlignment="Left"/>
+                           AutomationProperties.LiveSetting="Polite" HorizontalAlignment="Stretch">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
               </Grid>
             </StackPanel>
             <TextBox x:Name="ClipSearch" Visibility="Collapsed" Margin="0,0,138,0" Height="24" VerticalContentAlignment="Center"
@@ -630,6 +636,14 @@
                      CaretBrush="{DynamicResource Ink}" FontSize="11.5" Padding="6,0" TextChanged="SearchClips"
                      AutomationProperties.Name="Pano kayıtlarında ara"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <Button x:Name="ClipOcr" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="Metni kopyala"
+                      Click="CopyClipText" Visibility="Collapsed" Foreground="{DynamicResource Accent}"
+                      local:Ui.Icon="M 2,6 V 2 H 6 M 14,2 H 18 V 6 M 18,14 V 18 H 14 M 6,18 H 2 V 14 M 6,7 H 14 M 10,7 V 14"
+                      ToolTip="Görseldeki metni kopyala (OCR, çevrimdışı)"/>
+              <Button x:Name="ClipQr" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="QR kodu"
+                      Click="ShowClipQr" Visibility="Collapsed" Foreground="{DynamicResource Accent}"
+                      local:Ui.Icon="M 2,2 H 8 V 8 H 2 Z M 12,2 H 18 V 8 H 12 Z M 2,12 H 8 V 18 H 2 Z M 12,12 H 14 V 14 H 12 Z M 16,16 H 18 V 18 H 16 Z M 16,12 H 18 M 12,16 V 18"
+                      ToolTip="Bağlantıyı QR kodu olarak göster (telefonla okut)"/>
               <Button x:Name="ClipSearchToggle" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="Ara"
                       Click="ToggleClipSearch" local:Ui.Icon="M 8.5,2.5 A 6,6 0 1 1 8.49,2.5 M 13,13 L 18,18" ToolTip="Kayıtlarda ara"/>
               <Button x:Name="ClipPin" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="Sabitle"
@@ -639,14 +653,6 @@
                       Click="AddClip" local:Ui.Icon="M 10,3 V 17 M 3,10 H 17" ToolTip="Panodan ekle" Foreground="{DynamicResource Accent}"/>
               <Button x:Name="ClipCopy" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="Kopyala"
                       Click="CopyClip" local:Ui.Icon="M 7,7 H 17 V 18 H 7 Z M 4,13 V 3 H 13" ToolTip="Seçiliyi kopyala"/>
-              <Button x:Name="ClipOcr" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="Metni kopyala"
-                      Click="CopyClipText" Visibility="Collapsed" Foreground="{DynamicResource Accent}"
-                      local:Ui.Icon="M 2,6 V 2 H 6 M 14,2 H 18 V 6 M 18,14 V 18 H 14 M 6,18 H 2 V 14 M 6,7 H 14 M 10,7 V 14"
-                      ToolTip="Görseldeki metni kopyala (OCR, çevrimdışı)"/>
-              <Button x:Name="ClipQr" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="QR kodu"
-                      Click="ShowClipQr" Visibility="Collapsed" Foreground="{DynamicResource Accent}"
-                      local:Ui.Icon="M 2,2 H 8 V 8 H 2 Z M 12,2 H 18 V 8 H 12 Z M 2,12 H 8 V 18 H 2 Z M 12,12 H 14 V 14 H 12 Z M 16,16 H 18 V 18 H 16 Z M 16,12 H 18 M 12,16 V 18"
-                      ToolTip="Bağlantıyı QR kodu olarak göster (telefonla okut)"/>
               <Button x:Name="ClipRemove" Style="{StaticResource Round}" Width="24" Height="24" Padding="6" Margin="0,0,4,0" Content="Sil"
                       Click="RemoveClip" local:Ui.Icon="M 3,5 H 17 M 8,5 V 3 H 12 V 5 M 5,5 L 6,18 H 14 L 15,5 M 8.5,8.5 V 15 M 11.5,8.5 V 15"
                       ToolTip="Seçiliyi sil"/>

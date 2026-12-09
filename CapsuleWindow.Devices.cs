@@ -107,11 +107,14 @@ public partial class CapsuleWindow
         ApplyFocusState(state);
     }
 
-    /// <summary>2 meşgul, 4 sunum modu, 6 sessiz saatler / Rahatsız Etmeyin. 3 (tam ekran D3D) oyun içindir, sayılmaz.</summary>
+    /// <summary>
+    /// 4 sunum modu, 6 sessiz saatler / Rahatsız Etmeyin. 2 (“meşgul”) ve 3 (tam ekran D3D) yalnızca tam ekran pencere
+    /// (oyun, video, NVIDIA katmanı) anlamına gelir; Rahatsız Etmeyin sayılmaz.
+    /// </summary>
     internal void ApplyFocusState(int state)
     {
-        bool quiet = state is 2 or 4 or 6;
-        bool wasQuiet = lastFocusState is 2 or 4 or 6;
+        bool quiet = state is 4 or 6;
+        bool wasQuiet = lastFocusState is 4 or 6;
         lastFocusState = state;
         if (quiet) SetActivity(new("focus", Glyphs.Moon, "DND", state == 4 ? Loc.T("Sunum modu") : Loc.T("Rahatsız Etmeyin açık"), 1));
         else ClearActivity("focus");

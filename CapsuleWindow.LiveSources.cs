@@ -29,7 +29,7 @@ public partial class CapsuleWindow
     private string piProblems = "";
 
     internal string? PiHost => preferences.PiHost is { Length: > 0 } chosen ? chosen
-        : Ssh.Hosts().FirstOrDefault(host => host is "super-pi-nb" or "super-pi");
+        : Ssh.Hosts() is var hosts && hosts.Contains("super-pi-nb") ? "super-pi-nb" : hosts.FirstOrDefault(host => host == "super-pi");
     internal string? SleepyHost => preferences.SleepyHost is { Length: > 0 } chosen ? chosen
         : Ssh.Hosts().FirstOrDefault(host => host == "mac-mini");
 

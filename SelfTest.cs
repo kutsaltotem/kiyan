@@ -830,7 +830,7 @@ internal static class SelfTest
             Require(window.Width == 148 && window.ThinHeader.IsVisible, "Bildirim öncesi ince çizgi");
             window.ShowNotice(Glyphs.Speaker, "Ses  %40", 40);
             window.UpdateLayout();
-            Require(window.NoticeVisible && window.Width == DockLayout.TopWidth && window.HeaderText.Text == "Ses  %40"
+            Require(window.NoticeVisible && window.Width == DockLayout.NoticeWidth && window.HeaderText.Text == "Ses  %40"
                 && window.NoticeMeter.IsVisible && window.NoticeMeter.Value == 40 && window.WideHeader.IsVisible,
                 "Ses göstergesi ince çizgiden kapsüle açılır");
             CaptureTheme("kiyan-ses-gostergesi.png");

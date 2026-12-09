@@ -30,6 +30,8 @@ public partial class CapsuleWindow
         UpdateHeaderText();
     }
 
+    private static string FirstLine(string text) => text.Split('\n', 2)[0];
+
     internal void ClearActivity(string id)
     {
         if (activities.Remove(id)) UpdateHeaderText();

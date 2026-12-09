@@ -88,6 +88,10 @@ internal static class Native
         SetWindowPos(window, Topmost, x, y, 0, 0, NoSize | NoActivate);
     }
 
+    /// <summary>Konumu ve sırayı değiştirmeden yalnız fiziksel boyutu ayarlar.</summary>
+    internal static void Resize(IntPtr window, int width, int height) =>
+        SetWindowPos(window, IntPtr.Zero, 0, 0, width, height, 0x0002 | 0x0004 | NoActivate);
+
     internal static (int X, int Y) Anchor(int left, int top, int right, int bottom,
         int width, int height, int inset, DockEdge edge, int offset = 0)
     {
@@ -123,6 +127,10 @@ internal static class Native
     {
         var front = GetForegroundWindow();
         if (front == IntPtr.Zero || front == own || front == GetShellWindow() || IsIconic(front)) return false;
+        // Ekranı kaplayan şeffaf katmanlar (NVIDIA GeForce Overlay, oyun içi FPS katmanları) tam ekran uygulama değildir:
+        // tıklamayı geçiren (WS_EX_TRANSPARENT) ya da katmanlı araç penceresi (LAYERED + TOOLWINDOW) olanları say.
+        int extended = GetWindowLongW(front, -20);
+        if ((extended & 0x20) != 0 || (extended & 0x80080) == 0x80080) return false;
         if ((GetWindowLongW(front, -16) & Caption) == Caption && IsZoomed(front)) return false;
         if (DwmGetWindowAttribute(front, 9, out var window, Marshal.SizeOf<Rect>()) != 0 &&
             !GetWindowRect(front, out window)) return false;

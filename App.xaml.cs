@@ -90,6 +90,19 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Length == 2 && e.Args[0] == "--remote-check")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var lines = new System.Collections.Generic.List<string> { "ssh takma adları: " + string.Join(", ", Ssh.Hosts()) };
+            var sleepy = await SleepyTokenReport.ReadAsync("mac-mini");
+            lines.Add(sleepy is null ? "sleepytoken: okunamadı" : $"sleepytoken: {sleepy.Modified} · {sleepy.Path} · {SleepyTokenReport.Summary(sleepy.Text)}");
+            var pi = await PiHealth.ReadAsync("super-pi-nb", new System.Collections.Generic.HashSet<string>());
+            lines.Add($"pi: erişim {pi.Reachable} · çalışan {pi.Running} · sorun {string.Join(" | ", pi.Problems)}");
+            System.IO.File.WriteAllLines(e.Args[1], lines);
+            Shutdown(0);
+            return;
+        }
+
         if (e.Args.Length == 2 && e.Args[0] == "--audio-list")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;

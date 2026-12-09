@@ -320,7 +320,8 @@ public partial class CapsuleWindow : Window
 
     private void AudioPaneLeave(object sender, MouseEventArgs e)
     {
-        if (AudioSlider.IsMouseCaptureWithin || VolumeButton.IsMouseOver) return;
+        // Çıkış / karıştırıcı menüsü açıkken fare menüye geçer; paneli kapatma.
+        if (AudioSlider.IsMouseCaptureWithin || VolumeButton.IsMouseOver || openMenus > 0) return;
         AudioPane.Visibility = Visibility.Collapsed;
         VolumeButton.SetResourceReference(BackgroundProperty, "ControlFill");
         audioTimer.IsEnabled = false;
@@ -554,6 +555,9 @@ public partial class CapsuleWindow : Window
 
     private void Expand(bool open)
     {
+        if (DiagnoseExpand && !test)
+            AppLog.Info($"Expand({open}) ← " + string.Join(" ← ", new System.Diagnostics.StackTrace().GetFrames().Skip(1).Take(4)
+                .Select(f => f.GetMethod()?.Name)));
         expanded = open;
         seenInside = false;
         leftPanelAt = null;
@@ -612,10 +616,24 @@ public partial class CapsuleWindow : Window
             finished?.Invoke();
             return;
         }
+        animationsSettleAt = Math.Max(animationsSettleAt, Environment.TickCount64 + milliseconds + 250);
         var start = (double)GetValue(property);
         var animation = new DoubleAnimation(start, to, TimeSpan.FromMilliseconds(milliseconds))
         { EasingFunction = easing ?? new CubicEase { EasingMode = EasingMode.EaseOut } };
+        // Bitince animasyonu bırakıp değeri kalıcı yap ve gerçek pencere boyutunu eşitle: WPF, pencerenin genişliği ve
+        // yüksekliği aynı anda canlandırılınca yükseklik değişikliğini bazen pencereye iletmiyor (yarı açık çentik).
+        animation.Completed += (_, _) =>
+        {
+            BeginAnimation(property, null);
+            SetValue(property, to);
+            Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(SyncWindowSize));
+        };
         if (finished is not null) animation.Completed += (_, _) => finished();
+        if (DiagnoseExpand && !test)
+        {
+            AppLog.Info($"Animate {property.Name} {start:0}→{to:0} {milliseconds}ms (Actual {ActualWidth:0}×{ActualHeight:0})");
+            animation.Completed += (_, _) => AppLog.Info($"Bitti {property.Name} → {GetValue(property):0} (Actual {ActualWidth:0}×{ActualHeight:0})");
+        }
         BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
@@ -637,15 +655,61 @@ public partial class CapsuleWindow : Window
         {
             EndKeyboardMode();
             ResetHover();
-            if (IsVisible) Hide();
+            if (IsVisible)
+            {
+                if (expanded && !pinned) Expand(false);
+                Hide();
+                SnapToLayout();
+            }
             PlaceCompanions();
             return;
         }
-        if (!IsVisible && IsLoaded) Show();
+        if (!IsVisible && IsLoaded) { SnapToLayout(); Show(); }
+        else if (!expanded && Environment.TickCount64 > animationsSettleAt) EnsureCompactSize();
         Native.Place(handle, AvailableWorkArea(screen), ActualWidth > 0 ? ActualWidth : Width,
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge,
             CurrentLayout().Inset * UiScale, HorizontalOffset, test);
         PlaceCompanions();
+    }
+
+    /// <summary>WPF boyut özelliği ile gerçek pencere boyutu ayrıştıysa pencereyi özelliğe göre yeniden boyutlandırır.</summary>
+    private void SyncWindowSize()
+    {
+        if (handle == IntPtr.Zero || test || HasAnimatedProperties) return;
+        if (Math.Abs(ActualWidth - Width) < 1 && Math.Abs(ActualHeight - Height) < 1) return;
+        double scale = Native.DpiScale(handle);
+        AppLog.Info($"Pencere boyutu eşitlendi: {ActualWidth:0}×{ActualHeight:0} → {Width:0}×{Height:0}");
+        Native.Resize(handle, (int)Math.Round(Width * scale), (int)Math.Round(Height * scale));
+        PlaceAndCheck();
+    }
+
+    private long animationsSettleAt;
+    private static readonly bool DiagnoseExpand = Environment.GetEnvironmentVariable("KIYAN_DIAG") == "1";
+
+    /// <summary>Animasyonları bırakıp pencereyi geçerli düzenin son boyutuna oturtur (gizlenirken / yeniden gösterilirken).</summary>
+    private void SnapToLayout()
+    {
+        var layout = ApplyLayout();
+        BeginAnimation(WidthProperty, null);
+        BeginAnimation(HeightProperty, null);
+        Width = layout.Width;
+        Height = layout.Height;
+        Panel.BeginAnimation(OpacityProperty, null);
+        Panel.Opacity = expanded ? 1 : 0;
+        Panel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        animationsSettleAt = 0;
+    }
+
+    /// <summary>
+    /// Güvenlik ağı: kapalıyken boyut düzenle uyuşmuyorsa (yarım kalmış animasyon) düzelt ve günlüğe yaz.
+    /// </summary>
+    private void EnsureCompactSize()
+    {
+        var target = CurrentLayout();
+        double scale = UiScale;
+        if (Math.Abs(ActualWidth - target.Width * scale) < 1.5 && Math.Abs(ActualHeight - target.Height * scale) < 1.5) return;
+        AppLog.Info($"Kapsül boyutu düzeltildi: {ActualWidth:0}×{ActualHeight:0} (özellik {Width:0}×{Height:0}) → {target.Width * scale:0}×{target.Height * scale:0}");
+        SnapToLayout();
     }
 
     private void ResetHover()

@@ -104,9 +104,11 @@ internal sealed record SleepyReport(long Modified, string Path, string Text);
 /// <summary>Mac mini'deki sleepytoken gece raporunun en yenisi (yalnız okunur).</summary>
 internal static class SleepyTokenReport
 {
+    // Kalıp (glob) yerine find: macOS'un varsayılan kabuğu zsh, eşleşmeyen kalıpta komutu tümden iptal ediyor.
     internal const string Command =
-        "f=$(ls -t ~/sleepytoken/*/REPORT.md ~/sleepytoken-inputs/*/*/REPORT.md ~/sleepytoken-inputs/*/*/out/*/REPORT.md 2>/dev/null | head -1); " +
-        "[ -n \"$f\" ] && { stat -f %m \"$f\" 2>/dev/null || stat -c %Y \"$f\"; echo \"$f\"; head -c 6000 \"$f\"; }";
+        "f=$(find ~/sleepytoken ~/sleepytoken-inputs -maxdepth 5 -name REPORT.md -type f 2>/dev/null " +
+        "| xargs -I{} stat -f \"%m {}\" {} 2>/dev/null | sort -rn | head -1 | cut -d\" \" -f2-); " +
+        "[ -n \"$f\" ] && { stat -f %m \"$f\"; echo \"$f\"; head -c 6000 \"$f\"; }";
 
     internal static async Task<SleepyReport?> ReadAsync(string host)
     {
