@@ -30,10 +30,12 @@ internal static class SelfTest
             foreach (ColorMode mode in new[] { ColorMode.Dark, ColorMode.Light })
                 foreach (var accent in Enum.GetValues<AccentChoice>())
                 {
-                    Color[] candidates = accent == AccentChoice.Windows ? [Colors.White, Colors.Black, Colors.Red, Colors.Yellow] : [Colors.Transparent];
+                    Color[] candidates = (accent is AccentChoice.Windows or AccentChoice.Artwork)
+                        ? [Colors.White, Colors.Black, Colors.Red, Colors.Yellow, Colors.Navy] : [Colors.Transparent];
                     foreach (var candidate in candidates)
                     {
-                        var palette = OverlayPalette.Create(mode, accent, false, systemAccent: candidate);
+                        var palette = OverlayPalette.Create(mode, accent, false, systemAccent: candidate,
+                            artworkAccent: accent == AccentChoice.Artwork ? candidate : null);
                         Require(OverlayPalette.Contrast(palette.Ink, palette.Surface) >= 4.5 &&
                             OverlayPalette.Contrast(palette.MutedInk, palette.Surface) >= 4.5 &&
                             OverlayPalette.Contrast(palette.Accent, palette.Surface) >= 4.5 &&
@@ -46,6 +48,19 @@ internal static class SelfTest
                 OverlayPalette.Create(ColorMode.Light, AccentChoice.Mint, false).Surface &&
                 OverlayPalette.Create(ColorMode.Windows, AccentChoice.Mint, false, Colors.Black).Surface ==
                 OverlayPalette.Create(ColorMode.Dark, AccentChoice.Mint, false).Surface, "Windows temasını izleme");
+            foreach (ColorMode mode in new[] { ColorMode.Dark, ColorMode.Light })
+                Require(OverlayPalette.Create(mode, AccentChoice.Artwork, false).Accent == OverlayPalette.Create(mode, AccentChoice.Mint, false).Accent,
+                    $"Kapaksız albüm vurgusu Nane'ye düşer ({mode})");
+            Require(OverlayPalette.Create(ColorMode.Dark, AccentChoice.Artwork, true, artworkAccent: Colors.Red).Accent == SystemColors.HighlightColor,
+                "Yüksek kontrastta albüm vurgusu sistem rengidir");
+            byte[] Pixels(byte b, byte g, byte r)
+            {
+                var data = new byte[12 * 12 * 4];
+                for (int i = 0; i < data.Length; i += 4) { data[i] = b; data[i + 1] = g; data[i + 2] = r; data[i + 3] = 255; }
+                return data;
+            }
+            Require(ArtworkAccent.Pick(Pixels(128, 128, 128)) is null && ArtworkAccent.Pick(Pixels(8, 8, 8)) is null
+                && ArtworkAccent.Pick(Pixels(20, 30, 220)) is { R: > 200, G: < 60, B: < 60 }, "Kapak tonu seçimi: gri ve karanlıkta varsayılan");
             var windowsTheme = new Windows.UI.ViewManagement.UISettings();
             var systemAccent = windowsTheme.GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
             Require(systemAccent.A > 0, "Windows vurgu rengi salt okunur erişilebilir");
@@ -610,12 +625,35 @@ internal static class SelfTest
                 (window.ArtWash.Background as ImageBrush)?.ImageSource == demoMedia.DemoArtwork,
                 "Kapak arka planı görünür");
             CaptureTheme("kiyan-album-arka-plani.png");
+            var mintAccent = OverlayPalette.Create(ColorMode.Dark, AccentChoice.Mint, SystemParameters.HighContrast).Accent;
+            window.SetPreferences(window.Preferences with { Accent = AccentChoice.Artwork });
+            var coverTone = ArtworkAccent.Sample(demoMedia.DemoArtwork);
+            Require(coverTone is not null && ArtworkAccent.Sample(demoMedia.DemoArtwork) == coverTone
+                && ((SolidColorBrush)window.Resources["Accent"]).Color ==
+                    OverlayPalette.Create(ColorMode.Dark, AccentChoice.Artwork, SystemParameters.HighContrast, artworkAccent: coverTone).Accent,
+                "Albüm kapağı vurgusu kapaktan alınır ve önbellekten okunur");
+            // Gerçek parça değişiminde kapak ve başlık yumuşak belirir; azaltılmış harekette animasyon olmaz.
+            motion = true;
+            await demoMedia.SendAsync(MediaAction.Next);
+            await window.RefreshAsync();
+            Require(window.TitleBlock.HasAnimatedProperties && window.Cover.HasAnimatedProperties && window.HeaderText.HasAnimatedProperties,
+                "Parça değişince kapak ve başlık geçişi");
+            motion = false;
+            await demoMedia.SendAsync(MediaAction.Previous);
+            await window.RefreshAsync();
+            Require(!window.TitleBlock.HasAnimatedProperties && !window.Cover.HasAnimatedProperties && window.TitleBlock.Opacity == 1
+                && window.TrackTitle.Text == "Kıyı Işıkları", "Azaltılmış harekette parça geçişi anında");
             window.ApplyPalette(ColorMode.Dark, highContrast: true);
             Require(!window.ArtWash.IsVisible && window.Cover.IsVisible, "Yüksek kontrastta arka plan kapanır");
+            Require(((SolidColorBrush)window.Resources["Accent"]).Color == SystemColors.HighlightColor,
+                "Yüksek kontrastta kapak vurgusu yerine sistem rengi");
             window.ApplyPalette(ColorMode.Dark, highContrast: false);
             demoMedia.HasSession = false;
             await window.RefreshAsync();
             Require(!window.ArtWash.IsVisible && !window.Cover.IsVisible, "Oturum bittiğinde kapak temizlenir");
+            Require(SystemParameters.HighContrast || ((SolidColorBrush)window.Resources["Accent"]).Color == mintAccent,
+                "Kapak yokken albüm vurgusu Nane'ye döner");
+            window.SetPreferences(window.Preferences with { Accent = AccentChoice.Mint });
             Click(window.Header);
             window.UpdateLayout();
             Require(window.HeaderClock.IsVisible && window.HeaderClock.Text == "19:42" &&

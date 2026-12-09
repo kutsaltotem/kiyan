@@ -31,8 +31,10 @@ public partial class CapsuleWindow
             }
             catch (Exception error) when (error is COMException or UnauthorizedAccessException or InvalidOperationException) { }
         }
+        // Yüksek kontrastta kapak hiç okunmaz; sistem renkleri geçerlidir.
+        Color? artworkColor = !contrast && selection == AccentChoice.Artwork ? ArtworkAccentColor() : null;
 
-        var palette = OverlayPalette.Create(mode, selection, contrast, background, accentColor, preferences.Surface);
+        var palette = OverlayPalette.Create(mode, selection, contrast, background, accentColor, preferences.Surface, artworkColor);
         SetBrush("Ink", palette.Ink);
         bool glass = !contrast && preferences.Surface == SurfaceStyle.Glass && palette.Surface.R < 128;
         SetBrush("Surface", glass ? Color.FromArgb(0xD8, palette.Surface.R, palette.Surface.G, palette.Surface.B) : palette.Surface);
@@ -50,6 +52,29 @@ public partial class CapsuleWindow
         Foreground = (Brush)Resources["Ink"];
         UpdateArtworkWash();
         PaletteChanged?.Invoke();
+    }
+
+    private ImageSource? accentArtworkSource;
+    private Color? accentArtworkColor;
+
+    /// <summary>Geçerli kapağın vurgu tonu; yalnızca kapak nesnesi değişince örneklenir.</summary>
+    private Color? ArtworkAccentColor()
+    {
+        if (!ReferenceEquals(accentArtworkSource, mediaArtwork))
+        {
+            accentArtworkSource = mediaArtwork;
+            accentArtworkColor = ArtworkAccent.Sample(mediaArtwork);
+        }
+        return accentArtworkColor;
+    }
+
+    /// <summary>Kapak değiştiğinde "Albüm kapağı" vurgusu seçiliyse ve ton gerçekten değiştiyse paleti yeniler.</summary>
+    private void RefreshArtworkAccent()
+    {
+        if (preferences.Accent != AccentChoice.Artwork || highContrastAppearance) return;
+        Color? applied = accentArtworkColor;
+        bool sampledBefore = ReferenceEquals(accentArtworkSource, mediaArtwork);
+        if (!sampledBefore && ArtworkAccentColor() != applied) ApplyPalette(preferences.Colors);
     }
 
     private void SetBrush(string key, Color color)

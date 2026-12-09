@@ -1,10 +1,15 @@
 using System;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Kiyan;
 
-internal enum AccentChoice { Mint, Blue, Violet, Amber, Rose, Windows }
+// Yeni seçenekler yalnızca sona eklenir: tercihler JSON'da sayı olarak saklanır.
+internal enum AccentChoice { Mint, Blue, Violet, Amber, Rose, Windows, Artwork }
 
 internal sealed record OverlayPalette(Color Ink, Color Surface, Color Outline, Color ControlFill,
     Color MutedInk, Color Accent, Color AccentInk)
@@ -13,7 +18,8 @@ internal sealed record OverlayPalette(Color Ink, Color Surface, Color Outline, C
     internal Color Selected { get; init; } = Color.FromRgb(0x2A, 0x2F, 0x3D);
 
     internal static OverlayPalette Create(ColorMode mode, AccentChoice accent, bool highContrast,
-        Color? systemBackground = null, Color? systemAccent = null, SurfaceStyle surface = SurfaceStyle.Black)
+        Color? systemBackground = null, Color? systemAccent = null, SurfaceStyle surface = SurfaceStyle.Black,
+        Color? artworkAccent = null)
     {
         if (highContrast)
             return new(SystemColors.WindowTextColor, SystemColors.WindowColor, SystemColors.WindowTextColor,
@@ -47,6 +53,8 @@ internal sealed record OverlayPalette(Color Ink, Color Surface, Color Outline, C
             AccentChoice.Amber => Hex(light ? "#854908" : "#F6CF84"),
             AccentChoice.Rose => Hex(light ? "#993F61" : "#F5AECA"),
             AccentChoice.Windows when systemAccent is { } requested => Color.FromRgb(requested.R, requested.G, requested.B),
+            // Kapak yoksa veya kapakta belirgin renk yoksa varsayılan Nane kullanılır; kontrast aşağıda yine zorlanır.
+            AccentChoice.Artwork when artworkAccent is { } sampled => Color.FromRgb(sampled.R, sampled.G, sampled.B),
             _ => baseColors.Accent
         };
         Color tone = AdjustForSurface(desired, baseColors.Surface, baseColors.ControlFill, light);
@@ -85,4 +93,70 @@ internal sealed record OverlayPalette(Color Ink, Color Surface, Color Outline, C
     }
 
     private static Color Hex(string value) => (Color)ColorConverter.ConvertFromString(value);
+}
+
+/// <summary>
+/// Albüm kapağından tek bir vurgu tonu çıkarır. Kapak 12×12 piksele küçültülüp bir kez okunur;
+/// sonuç resim nesnesine bağlı zayıf önbellekte tutulur, aynı kapak tekrar çözülmez.
+/// </summary>
+internal static class ArtworkAccent
+{
+    private const int Size = 12;
+    private const int Buckets = 12;
+    private static readonly ConditionalWeakTable<ImageSource, object> Cache = new();
+    private static readonly object NoColor = new();
+
+    internal static Color? Sample(ImageSource? artwork)
+    {
+        if (artwork is null) return null;
+        if (Cache.TryGetValue(artwork, out var known)) return known is Color cached ? cached : null;
+        Color? result = null;
+        try { result = Pick(Read(artwork)); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException
+            or IOException or COMException or OutOfMemoryException) { }
+        Cache.AddOrUpdate(artwork, result is { } color ? color : NoColor);
+        return result;
+    }
+
+    private static byte[] Read(ImageSource artwork)
+    {
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+            context.DrawImage(artwork, new Rect(0, 0, Size, Size));
+        var target = new RenderTargetBitmap(Size, Size, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        var pixels = new byte[Size * Size * 4];
+        target.CopyPixels(pixels, Size * 4, 0);
+        return pixels;
+    }
+
+    /// <summary>Doygun ve çok karanlık olmayan piksellerden en baskın renk tonu grubunun ortalaması; gri kapakta null.</summary>
+    internal static Color? Pick(byte[] pixels)
+    {
+        var weight = new double[Buckets];
+        var red = new double[Buckets];
+        var green = new double[Buckets];
+        var blue = new double[Buckets];
+        for (int i = 0; i + 3 < pixels.Length; i += 4)
+        {
+            byte alpha = pixels[i + 3];
+            if (alpha < 128) continue;
+            double b = pixels[i] * 255.0 / alpha, g = pixels[i + 1] * 255.0 / alpha, r = pixels[i + 2] * 255.0 / alpha;
+            double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+            if (max < 30) continue;
+            double saturation = (max - min) / max;
+            if (saturation < .22) continue;
+            double hue = max == min ? 0 : max == r ? (g - b) / (max - min) : max == g ? 2 + (b - r) / (max - min) : 4 + (r - g) / (max - min);
+            int bucket = (int)((hue < 0 ? hue + 6 : hue) / 6 * Buckets) % Buckets;
+            double w = saturation * (.35 + max / 255);
+            weight[bucket] += w;
+            red[bucket] += r * w; green[bucket] += g * w; blue[bucket] += b * w;
+        }
+        int best = 0;
+        for (int i = 1; i < Buckets; i++) if (weight[i] > weight[best]) best = i;
+        // Belirgin renk taşıyan piksel sayısı çok azsa kapak "renksiz" sayılır.
+        if (weight[best] < 2.5) return null;
+        static byte Channel(double value) => (byte)Math.Round(Math.Clamp(value, 0, 255));
+        return Color.FromRgb(Channel(red[best] / weight[best]), Channel(green[best] / weight[best]), Channel(blue[best] / weight[best]));
+    }
 }

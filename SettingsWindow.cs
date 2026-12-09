@@ -327,10 +327,11 @@ internal sealed class SettingsWindow : Window
             Choices(new[] { ("Siyah / Düz", SurfaceStyle.Black), ("Grafit", SurfaceStyle.Graphite), ("Cam", SurfaceStyle.Glass),
                 ("Rosé", SurfaceStyle.Rose), ("Lavanta", SurfaceStyle.Lavender), ("Şeftali", SurfaceStyle.Peach), ("Sakura", SurfaceStyle.Sakura) },
                 p.Surface, value => host.Update(o => o with { Surface = value })), "renk arka plan");
-        yield return Card("Vurgu Parıltı Rengi", "Oynatma düğmesi, sekme vurguları ve saat için kullanılan renk.",
+        yield return Card("Vurgu Parıltı Rengi", "Oynatma düğmesi, sekme vurguları ve saat için kullanılan renk. Albüm kapağı seçilirse renk çalan parçanın kapağından alınır; kapak yoksa Nane kullanılır.",
             Choices(new[] { ("Nane", AccentChoice.Mint), ("Mavi", AccentChoice.Blue), ("Mor", AccentChoice.Violet),
-                ("Kehribar", AccentChoice.Amber), ("Gül", AccentChoice.Rose), ("Windows vurgusu", AccentChoice.Windows) },
-                p.Accent, value => host.Update(o => o with { Accent = value })), "vurgu rengi");
+                ("Kehribar", AccentChoice.Amber), ("Gül", AccentChoice.Rose), ("Windows vurgusu", AccentChoice.Windows),
+                ("Albüm kapağı", AccentChoice.Artwork) },
+                p.Accent, value => host.Update(o => o with { Accent = value })), "vurgu rengi kapak albüm");
         yield return Card("Albüm Kapağı Ortam Arka Planı", "Çalan şarkının kapak renklerini panel boyunca bulanık bir ortam parıltısı olarak yayar.",
             Toggle(p.ArtworkAmbience, value => host.Update(o => o with { ArtworkAmbience = value })));
         yield return Card("Önizleme", "Paneli açıp değişiklikleri canlı görün.", PillButton("Paneli aç", host.Preview));

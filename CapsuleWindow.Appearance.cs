@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Kiyan;
 
@@ -21,8 +22,16 @@ public partial class CapsuleWindow
         isPlaying = track is { Playing: true };
         if (thinBefore != ThinNow && !expanded) Dispatcher.BeginInvoke(new Action(ApplyNoticeLayout));
         mediaHeader = track is { CanToggle: true } or { Playing: true } ? track.Title : Loc.T("Kiyan · Medya");
+        // Gerçek parça değişimi: oturum varken kimlik (uygulama, başlık, sanatçı) değişti. İlk açılışta ve oturum
+        // gelip giderken geçiş yapılmaz; aynı parçanın periyodik okumaları kimliği değiştirmez.
+        string? identity = track is { Sources: > 0 } ? track.App + "\n" + track.Title + "\n" + track.Detail : null;
+        bool trackChanged = shownTrackIdentity is not null && identity is not null && identity != shownTrackIdentity;
+        shownTrackIdentity = identity;
+        long now = Environment.TickCount64;
+        if (trackChanged) trackChangedAt = now;
         ImageSource? artwork = track?.Artwork;
-        if (mediaArtwork != artwork)
+        bool artworkChanged = mediaArtwork != artwork;
+        if (artworkChanged)
         {
             mediaArtwork = artwork;
             var brush = artwork is null ? null : new ImageBrush(artwork) { Stretch = Stretch.UniformToFill };
@@ -32,8 +41,50 @@ public partial class CapsuleWindow
         HeaderArt.Visibility = Cover.Visibility;
         HeaderPulse.Visibility = artwork is null ? Visibility.Visible : Visibility.Collapsed;
         UpdateArtworkWash();
+        if (artworkChanged) RefreshArtworkAccent();
         UpdateHeaderText();
         UpdateTicker();
+        if (trackChanged) FadeInTrackVisuals(includeTitle: true);
+        // Windows kapağı çoğu zaman parçadan bir okuma sonra gelir; bu gecikmeli kapak da yumuşak belirsin.
+        else if (artworkChanged && artwork is not null && now - trackChangedAt < LateArtworkWindow) FadeInTrackVisuals(includeTitle: false);
+    }
+
+    private const long LateArtworkWindow = 3000;
+    private static readonly Duration TrackFade = new(TimeSpan.FromMilliseconds(200));
+    private string? shownTrackIdentity;
+    private long trackChangedAt = long.MinValue / 2;
+
+    /// <summary>
+    /// Parça değişince yeni kapak ve başlığı ~200 ms'de belirtir. İçerik anında değişir, yalnızca opaklık
+    /// 0'dan öğenin kendi değerine çıkar (ortam arka planı .16'ya). Hızlı art arda değişimlerde animasyon
+    /// baştan başlar ve her zaman son değişimden en geç 200 ms sonra tam görünür. Azaltılmış harekette
+    /// ya da pencere görünmezken animasyon yapılmaz, varsa yarım kalanı temizlenir.
+    /// </summary>
+    private void FadeInTrackVisuals(bool includeTitle)
+    {
+        bool motion = IsVisible && animationsEnabled();
+        Fade(Cover);
+        Fade(HeaderArt);
+        Fade(ArtWash);
+        if (includeTitle)
+        {
+            Fade(TitleBlock);
+            Fade(HeaderText);
+        }
+
+        void Fade(UIElement element)
+        {
+            if (!motion)
+            {
+                element.BeginAnimation(OpacityProperty, null);
+                return;
+            }
+            // Yalnızca From: hedef öğenin XAML'deki temel opaklığıdır; FillBehavior.Stop ile bitince temel değere döner.
+            var animation = new DoubleAnimation { From = 0, Duration = TrackFade, FillBehavior = FillBehavior.Stop,
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            animation.Freeze();
+            element.BeginAnimation(OpacityProperty, animation, HandoffBehavior.SnapshotAndReplace);
+        }
     }
 
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");

@@ -855,6 +855,7 @@ public partial class CapsuleWindow : Window
         accents.Items.Add(AccentMenuItem("Kehribar", AccentChoice.Amber));
         accents.Items.Add(AccentMenuItem("Gül", AccentChoice.Rose));
         accents.Items.Add(AccentMenuItem("Windows vurgu rengini izle", AccentChoice.Windows));
+        accents.Items.Add(AccentMenuItem("Albüm kapağı", AccentChoice.Artwork));
         appearance.Items.Add(accents);
         var shape = new MenuItem { Header = Loc.T("Üst kenar biçimi") };
         shape.Items.Add(Choice(Loc.T("Kapsül"), preferences.Shape == TopShape.Capsule,
