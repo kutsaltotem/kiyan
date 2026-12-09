@@ -111,6 +111,85 @@ internal sealed class NvidiaCaptureWatch : IDisposable
     public void Dispose() => watcher?.Dispose();
 }
 
+internal enum NvidiaEvent { ReplayOn, ReplayOff, ReplaySaved, RecordStart, RecordStop }
+
+/// <summary>
+/// NVIDIA'nın kendi günlüğünü (CaptureCore.log) kuyruktan okur: anlık tekrar açıldı/kapandı (Alt+Shift+F10),
+/// kayıt başladı/bitti (Alt+F9), anlık tekrar kaydedildi. Yalnız okunur; dosya NVIDIA'nındır.
+/// </summary>
+internal sealed class NvidiaLogWatch
+{
+    internal static string LogPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "NVIDIA Corporation", "ShadowPlay", "CaptureCore.log");
+    private long offset = -1;
+    internal bool ReplayActive { get; private set; }
+    internal bool Recording { get; private set; }
+
+    /// <summary>Günlükteki yeni satırları okuyup olayları döndürür. İlk çağrıda yalnız son durumu öğrenir.</summary>
+    internal IReadOnlyList<NvidiaEvent> Poll()
+    {
+        var events = new List<NvidiaEvent>();
+        try
+        {
+            if (!File.Exists(LogPath)) return events;
+            using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            bool first = offset < 0;
+            if (first || stream.Length < offset) offset = Math.Max(0, stream.Length - 262144);
+            stream.Seek(offset, SeekOrigin.Begin);
+            using var reader = new StreamReader(stream);
+            string text = reader.ReadToEnd();
+            offset = stream.Length;
+            foreach (var line in text.Split('\n'))
+            {
+                NvidiaEvent? found = Parse(line);
+                if (found is not { } e) continue;
+                ReplayActive = e switch { NvidiaEvent.ReplayOn => true, NvidiaEvent.ReplayOff => false, _ => ReplayActive };
+                Recording = e switch { NvidiaEvent.RecordStart => true, NvidiaEvent.RecordStop => false, _ => Recording };
+                if (!first) events.Add(e);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        return events;
+    }
+
+    internal static NvidiaEvent? Parse(string line)
+    {
+        if (line.Contains("DVR Active = true", StringComparison.Ordinal)) return NvidiaEvent.ReplayOn;
+        if (line.Contains("DVR Active = false", StringComparison.Ordinal)) return NvidiaEvent.ReplayOff;
+        int cmd = line.IndexOf("cmd: (", StringComparison.Ordinal);
+        if (cmd < 0) return null;
+        string command = line[(cmd + 6)..].Split(')')[0];
+        return command switch
+        {
+            "START_MANUAL" => NvidiaEvent.RecordStart,
+            "STOP_AND_SAVE_MANUAL" or "STOP_MANUAL" or "CANCEL_MANUAL" => NvidiaEvent.RecordStop,
+            "IR_SAVE" => NvidiaEvent.ReplaySaved,
+            _ when command.Contains("DVR", StringComparison.Ordinal) && command.Contains("SAVE", StringComparison.Ordinal) => NvidiaEvent.ReplaySaved,
+            _ => null
+        };
+    }
+
+    /// <summary>NVIDIA ayarlarındaki kısayol (ör. DVRHKey → “Ctrl+Alt+F10”); kayıt defterinden okunur.</summary>
+    internal static string? Hotkey(string name)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS");
+            if (key?.GetValue(name + "Count") is not byte[] countRaw || countRaw.Length < 1) return null;
+            var parts = new List<string>();
+            for (int i = 0; i < countRaw[0]; i++)
+                if (key.GetValue(name + i) is byte[] raw && raw.Length > 0)
+                    parts.Add(raw[0] switch
+                    {
+                        0x10 => "Shift", 0x11 => "Ctrl", 0x12 => "Alt", >= 0x70 and <= 0x87 => "F" + (raw[0] - 0x6F),
+                        >= 0x30 and <= 0x5A => ((char)raw[0]).ToString(), _ => $"0x{raw[0]:X2}"
+                    });
+            return parts.Count == 0 ? null : string.Join("+", parts);
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or IOException) { return null; }
+    }
+}
+
 internal sealed record SteamJob(string AppId, string Name, long Done, long Total, bool Updating)
 {
     internal int Percent => Total <= 0 ? 0 : (int)Math.Clamp(Done * 100 / Total, 0, 100);

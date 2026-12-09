@@ -100,7 +100,8 @@ internal sealed class SettingsWindow : Window
 
         search = new TextBox
         {
-            Margin = new Thickness(14, 4, 14, 12), Padding = new Thickness(30, 7, 8, 7), Background = Hover, Foreground = Ink,
+            Margin = new Thickness(14, 4, 14, 12), Padding = new Thickness(30, 0, 8, 0), Height = 34, VerticalContentAlignment = VerticalAlignment.Center,
+            Background = Hover, Foreground = Ink,
             CaretBrush = Ink, BorderBrush = CardLine, BorderThickness = new Thickness(1), FontSize = 12.5
         };
         search.Template = RoundedTextBox();
@@ -938,6 +939,8 @@ internal sealed class SettingsWindow : Window
         border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
         var host = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
         host.SetValue(MarginProperty, new TemplateBindingExtension(PaddingProperty));
+        // Metin alanı kutunun içinde dikeyde ortalı: imleç ve yer tutucu yazı aynı hizada başlar.
+        host.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
         border.AppendChild(host);
         template.VisualTree = border;
         return template;

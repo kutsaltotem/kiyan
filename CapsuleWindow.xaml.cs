@@ -96,6 +96,7 @@ public partial class CapsuleWindow : Window
         InitializeSignals();
         InitializeLiveSources();
         InitializeRemoteSources();
+        InitializeNvidiaLog();
         InitializeDevices();
         InitializeDownloads();
         SelectPane(MediaPane);
@@ -1122,6 +1123,7 @@ public partial class CapsuleWindow : Window
         UpdateKeyboardTimer();
         UpdateLiveSources();
         UpdateRemoteSources();
+        UpdateNvidiaLog();
         UpdateDeviceWatchers();
         UpdateDownloadWatcher();
         settingsWindow?.Refresh();

@@ -712,6 +712,18 @@ internal static class SelfTest
             window.ApplyFocusState(5);
             window.ClearNotice();
             Require(!window.Activities.Any(a => a.Id == "focus"), "Rahatsız Etmeyin kapanınca etkinlik kalkar");
+            var unitReport = PiHealth.Parse("jellyfin|Up 3 days\nUNIT|acilis-radari.service|Açılış Radarı veri hattı|3\nFAILED:1", new HashSet<string>());
+            Require(unitReport.Problems.Count == 1 && unitReport.Problems[0] == "acilis-radari · Açılış Radarı veri hattı · çıkış 3",
+                "Pi: başarısız birimin adı, açıklaması ve çıkış kodu");
+            Require(NvidiaLogWatch.Parse("[..][R] DVR Active = true") == NvidiaEvent.ReplayOn
+                && NvidiaLogWatch.Parse("[..][R] DVR Active = false") == NvidiaEvent.ReplayOff
+                && NvidiaLogWatch.Parse("CaptureSessionControl: IN pArgs[0X7] hSession(0X1) cmd: (START_MANUAL) controller: (OSCUI)") == NvidiaEvent.RecordStart
+                && NvidiaLogWatch.Parse("cmd: (STOP_AND_SAVE_MANUAL) controller: (OSCUI)") == NvidiaEvent.RecordStop
+                && NvidiaLogWatch.Parse("cmd: (IR_SAVE) controller: (OSCUI)") == NvidiaEvent.ReplaySaved
+                && NvidiaLogWatch.Parse("başka satır") is null, "NVIDIA günlüğü: anlık tekrar, kayıt, kaydetme");
+            window.ShowNvidiaState(replay: true, recording: false);
+            Require(window.Activities.Any(a => a.Id == "replay"), "Anlık tekrar açık etkinliği");
+            window.ShowNvidiaState(replay: false, recording: false);
             Require(SleepyTokenReport.Summary("# Kiyan gece çalışması\n\nKaynak: e763f3b") == "Kiyan gece çalışması", "sleepytoken rapor özeti");
             window.SetPreferences(new(Clock: IdleClockStyle.Bold));
             window.UpdateLayout();

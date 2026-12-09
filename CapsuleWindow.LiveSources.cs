@@ -22,6 +22,69 @@ public partial class CapsuleWindow
 
     internal NetworkWatch Network => network;
 
+    private readonly DispatcherTimer nvidiaLogTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+    private readonly NvidiaLogWatch nvidiaLog = new();
+    private DateTime recordingSince;
+
+    private void InitializeNvidiaLog()
+    {
+        nvidiaLogTimer.Tick += (_, _) => PollNvidiaLog();
+        Loaded += (_, _) => UpdateNvidiaLog();
+        Closed += (_, _) => nvidiaLogTimer.Stop();
+    }
+
+    private void UpdateNvidiaLog()
+    {
+        if (IsDemo) return;
+        nvidiaLogTimer.IsEnabled = preferences.NvidiaWatch && File.Exists(NvidiaLogWatch.LogPath);
+        if (!nvidiaLogTimer.IsEnabled) { ClearActivity("replay"); ClearActivity("capture"); return; }
+        PollNvidiaLog();
+    }
+
+    private void PollNvidiaLog()
+    {
+        foreach (var e in nvidiaLog.Poll()) ApplyNvidiaEvent(e);
+        ShowNvidiaState(nvidiaLog.ReplayActive, nvidiaLog.Recording);
+    }
+
+    /// <summary>Kalıcı durum: anlık tekrar açıkken küçük “IR” etkinliği, kayıt sürerken süre sayacı.</summary>
+    internal void ShowNvidiaState(bool replay, bool recording)
+    {
+        if (replay)
+        {
+            string save = NvidiaLogWatch.Hotkey("DVRHKey") ?? "Alt+F10";
+            SetActivity(new("replay", Glyphs.Record, "IR", Loc.T("Anlık tekrar açık") + " · " + save + Loc.T(" ile son anları kaydet"), 3));
+        }
+        else ClearActivity("replay");
+        if (recording)
+        {
+            if (recordingSince == default) recordingSince = DateTime.Now;
+            var elapsed = DateTime.Now - recordingSince;
+            SetActivity(new("capture", Glyphs.Record, $"● {elapsed:m\\:ss}", Loc.T("Kayıt sürüyor") + $" · {elapsed:m\\:ss}", 40, ActivityTone.Danger));
+        }
+        else { recordingSince = default; ClearActivity("capture"); }
+    }
+
+    internal void ApplyNvidiaEvent(NvidiaEvent e)
+    {
+        switch (e)
+        {
+            case NvidiaEvent.ReplayOn:
+                ShowNotice(Glyphs.Record, Loc.T("Anlık tekrar açıldı") + " · " + (NvidiaLogWatch.Hotkey("DVRHKey") ?? "Alt+F10") + Loc.T(" ile kaydet"), milliseconds: 3500);
+                break;
+            case NvidiaEvent.ReplayOff:
+                ShowNotice(Glyphs.Record, Loc.T("Anlık tekrar kapandı"), milliseconds: 2500);
+                break;
+            case NvidiaEvent.RecordStart:
+                recordingSince = DateTime.Now;
+                ShowNotice(Glyphs.Record, Loc.T("Kayıt başladı") + " · " + (NvidiaLogWatch.Hotkey("ManualHKey") ?? "Alt+F9") + Loc.T(" ile durdur"), milliseconds: 3000);
+                break;
+            case NvidiaEvent.ReplaySaved:
+                ShowNotice(Glyphs.Record, Loc.T("Anlık tekrar kaydediliyor…"), milliseconds: 2500);
+                break;
+        }
+    }
+
     private readonly DispatcherTimer piTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(60) };
     private readonly DispatcherTimer sleepyTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(30) };
     private HashSet<string>? piBaseline;
@@ -204,26 +267,25 @@ public partial class CapsuleWindow
             + (job.Total > 0 ? $" ({job.Done / 1048576d / 1024:0.0}/{job.Total / 1048576d / 1024:0.0} GB)" : ""), 10));
     }
 
-    /// <summary>Yeni NVIDIA dosyası: boyutu büyümeye devam ederse kayıt sürüyor, durunca kaydedildi bildirimi.</summary>
+    /// <summary>
+    /// Yeni NVIDIA dosyası: yazma bitip boyut sabitlenince “kaydedildi” bildirimi. Kayıt sürüyor durumu artık
+    /// NVIDIA günlüğünden (CaptureCore.log) gelir.
+    /// </summary>
     internal async Task TrackCaptureAsync(string path)
     {
         bool replay = NvidiaCaptureWatch.IsReplay(path);
         string game = NvidiaCaptureWatch.GameOf(path);
         long last = -1;
-        var started = DateTime.Now;
         for (int i = 0; i < 7200; i++)
         {
             long size;
             try { size = new FileInfo(path).Length; }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { size = last; }
             if (size == last && i > 2) break;
-            if (i >= 3 && !replay)
-                SetActivity(new("capture", Glyphs.Record, $"● {DateTime.Now - started:m\\:ss}", Loc.T("Kayıt sürüyor") + " · " + game, 40, ActivityTone.Danger));
             last = size;
             await Task.Delay(1500);
         }
-        ClearActivity("capture");
-        if (!File.Exists(path)) return;
+        if (!File.Exists(path) || last <= 0) return;
         string folder = Path.GetDirectoryName(path)!;
         ShowNotice(replay ? Glyphs.Record : Glyphs.Record,
             (replay ? Loc.T("Anlık tekrar kaydedildi") : Loc.T("Kayıt kaydedildi")) + (game.Length > 0 ? " · " + game : "") + Loc.T(" · tıkla: klasörü aç"),

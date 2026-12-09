@@ -64,7 +64,10 @@ internal sealed record ServiceReport(bool Reachable, IReadOnlyList<string> Probl
 internal static class PiHealth
 {
     internal const string Command =
-        "docker ps -a --format '{{.Names}}|{{.Status}}'; echo \"FAILED:$(systemctl --failed --no-legend --plain | wc -l)\"";
+        "docker ps -a --format '{{.Names}}|{{.Status}}'; " +
+        "for u in $(systemctl --failed --no-legend --plain | awk '{print $1}'); do " +
+        "echo \"UNIT|$u|$(systemctl show -p Description --value $u)|$(systemctl show -p ExecMainStatus --value $u)\"; done; " +
+        "echo \"FAILED:$(systemctl --failed --no-legend --plain | wc -l)\"";
 
     internal static async Task<ServiceReport> ReadAsync(string host, IReadOnlySet<string> knownRunning)
     {
@@ -76,11 +79,22 @@ internal static class PiHealth
     internal static ServiceReport Parse(string output, IReadOnlySet<string> knownRunning)
     {
         var problems = new List<string>();
+        var units = new List<string>();
         int running = 0, failed = 0;
         foreach (var raw in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             string line = raw.Trim();
             if (line.StartsWith("FAILED:", StringComparison.Ordinal)) { int.TryParse(line[7..], out failed); continue; }
+            if (line.StartsWith("UNIT|", StringComparison.Ordinal))
+            {
+                // Başarısız systemd birimi: adı, açıklaması ve çıkış kodu (ör. acilis-radari · Açılış Radarı veri hattı · çıkış 3)
+                var unit = line.Split('|');
+                string name0 = unit.Length > 1 ? unit[1].Replace(".service", "") : "?";
+                string description = unit.Length > 2 && unit[2].Length > 0 ? " · " + unit[2] : "";
+                string code = unit.Length > 3 && unit[3].Length > 0 && unit[3] != "0" ? " · çıkış " + unit[3] : "";
+                units.Add(name0 + description + code);
+                continue;
+            }
             var parts = line.Split('|', 2);
             if (parts.Length != 2) continue;
             string name = parts[0], status = parts[1];
@@ -90,7 +104,8 @@ internal static class PiHealth
             else if (status.StartsWith("Restarting", StringComparison.Ordinal)) problems.Add(name + " · yeniden başlıyor");
             else if (!up && knownRunning.Contains(name)) problems.Add(name + " · durdu");
         }
-        if (failed > 0) problems.Add($"systemd · {failed} başarısız birim");
+        if (units.Count > 0) problems.AddRange(units);
+        else if (failed > 0) problems.Add($"systemd · {failed} başarısız birim");
         return new(true, problems, running, failed);
     }
 
