@@ -164,6 +164,17 @@ public partial class CapsuleWindow
         string? line = Lyrics.At(lyricLines, position);
         if (line == currentLyric) return;
         currentLyric = line;
+        if (preferences.LyricsExpanded && expanded)
+        {
+            // Genişletilmiş adada akan söz: sanatçı satırında o anki satır (vurgulu), ortada sıradaki satır (soluk).
+            TrackDetail.Text = line ?? "";
+            TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Accent");
+            if (RadarMessage is null) LyricText.Text = Lyrics.Next(lyricLines, position) ?? "";
+            LyricText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
+            return;
+        }
+        TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
+        LyricText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Accent");
         if (RadarMessage is null) LyricText.Text = line ?? "";
         if (preferences.LyricsCompact && !expanded) UpdateHeaderText();
     }

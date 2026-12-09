@@ -112,7 +112,7 @@ public partial class CapsuleWindow
             && preferences.Clock != IdleClockStyle.Off;
         // Müzik çalarken de pil / CPU bileşeni (Dynamic Edge: "Show Modular Widgets While Playing").
         bool widgetCompanion = horizontalCompact && !showTimer && isPlaying && preferences.WidgetWhilePlaying
-            && preferences.IdleInfo is IdleWidget.Battery or IdleWidget.Cpu;
+            && preferences.IdleInfo is IdleWidget.Battery or IdleWidget.Cpu or IdleWidget.Memory;
         bool companion = horizontalCompact && !showTimer && isPlaying && (preferences.ClockWhilePlaying || widgetCompanion);
         string? trackTime = horizontalCompact && !showTimer ? CompactTrackTime : null;
         HeaderTrackTime.Text = trackTime ?? "";

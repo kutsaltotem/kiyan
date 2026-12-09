@@ -52,6 +52,7 @@ internal sealed class TrayIcon : IDisposable
         Add((window.OverlayHidden ? Loc.T("Kiyan'ı göster") : Loc.T("Kiyan'ı gizle")) + (p.VisibilityHotkey ? $"  ({chord})" : ""),
             window.ToggleOverlayVisibility);
         Add(Loc.T("Adayı açık kilitle"), window.ToggleLockOpen, check: window.LockedOpen);
+        Add(Loc.T("Kamera aynası"), window.ToggleMirror, check: window.MirrorOpen);
         menu.Items.Add(new ToolStripSeparator());
         Add(window.MediaPlaying ? Loc.T("Medyayı duraklat") : Loc.T("Medyayı oynat"), () => window.SendMedia(MediaAction.Toggle), enabled: window.MediaAvailable);
         Add(Loc.T("Sonraki parça"), () => window.SendMedia(MediaAction.Next), enabled: window.MediaAvailable);

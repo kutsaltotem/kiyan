@@ -19,7 +19,7 @@ public partial class CapsuleWindow
     }
 
     private void UpdateTicker() => ticker.IsEnabled = !test && IsVisible &&
-        (isPlaying && trackDuration > 0 || preferences.IdleInfo is IdleWidget.Battery or IdleWidget.Cpu && !hasMedia);
+        (isPlaying && trackDuration > 0 || preferences.IdleInfo is IdleWidget.Battery or IdleWidget.Cpu or IdleWidget.Memory && !hasMedia);
 
     private void Tick()
     {
@@ -49,6 +49,9 @@ public partial class CapsuleWindow
             case IdleWidget.Cpu:
                 if (cpuPercent < 0) SampleCpu();
                 return cpuPercent < 0 ? "CPU" : $"CPU  %{cpuPercent}";
+            case IdleWidget.Memory:
+                var status = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
+                return GlobalMemoryStatusEx(ref status) ? $"RAM  %{status.Load} · {(status.Total - status.Available) / 1073741824d:0.#}/{status.Total / 1073741824d:0} GB" : "RAM";
             default:
                 return null;
         }
@@ -66,6 +69,15 @@ public partial class CapsuleWindow
 
     [StructLayout(LayoutKind.Sequential)]
     private struct FileTime { public uint Low; public uint High; public readonly long Value => (long)High << 32 | Low; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatus
+    {
+        public uint Length, Load;
+        public ulong Total, Available, TotalPage, AvailablePage, TotalVirtual, AvailableVirtual, AvailableExtended;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetSystemTimes(out FileTime idle, out FileTime kernel, out FileTime user);

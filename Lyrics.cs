@@ -74,6 +74,13 @@ internal static class Lyrics
         return lines;
     }
 
+    /// <summary>Şu anki satırdan sonra gelen ilk boş olmayan satır.</summary>
+    internal static string? Next(IReadOnlyList<LyricLine> lines, double seconds)
+    {
+        foreach (var line in lines)
+            if (line.Seconds > seconds + .15 && line.Text.Trim().Length > 0) return line.Text;
+        return null;
+    }
     internal static string? At(IReadOnlyList<LyricLine> lines, double seconds)
     {
         string? current = null;

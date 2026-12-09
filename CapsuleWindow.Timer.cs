@@ -13,6 +13,7 @@ public partial class CapsuleWindow
 
     private void Preset(object sender, RoutedEventArgs e)
     {
+        pomodoro = 0;
         if (sender is Button { Tag: string minutes } && int.TryParse(minutes, out var length))
         {
             lastCountdown = TimeSpan.FromMinutes(length);
@@ -24,13 +25,39 @@ public partial class CapsuleWindow
     private TimeSpan lastCountdown = TimeSpan.FromMinutes(5);
     private bool completionAnnounced;
 
-    private void StartStopwatchMode(object sender, RoutedEventArgs e) { timer.SetMode(null); RefreshTimer(); }
+    private void StartStopwatchMode(object sender, RoutedEventArgs e) { pomodoro = 0; timer.SetMode(null); RefreshTimer(); }
     private void StartCountdownMode(object sender, RoutedEventArgs e)
     {
         if (timer.Target is null) timer.SetMode(lastCountdown);
         RefreshTimer();
     }
-    private void ResetTimer(object sender, RoutedEventArgs e) { timer.Reset(); RefreshTimer(); }
+    private void ResetTimer(object sender, RoutedEventArgs e) { pomodoro = 0; timer.Reset(); RefreshTimer(); }
+
+    // Pomodoro: 0 kapalı; tek sayılar odak, çift sayılar mola. 8. adım (4 odak sonrası) uzun mola.
+    private int pomodoro;
+    internal int PomodoroStep => pomodoro;
+    internal bool PomodoroBreak => pomodoro > 0 && pomodoro % 2 == 0;
+
+    private void StartPomodoro(object sender, RoutedEventArgs e) => BeginPomodoroStep(1);
+
+    internal void BeginPomodoroStep(int step)
+    {
+        pomodoro = step;
+        var length = step % 2 == 1 ? TimeSpan.FromMinutes(25) : step % 8 == 0 ? TimeSpan.FromMinutes(15) : TimeSpan.FromMinutes(5);
+        lastCountdown = length;
+        timer.SetMode(length);
+        timer.Toggle();
+        RefreshTimer();
+    }
+
+    /// <summary>Bir pomodoro adımı bitince sıradakine geçer ve bildirir.</summary>
+    private void AdvancePomodoro()
+    {
+        int next = pomodoro + 1;
+        bool rest = next % 2 == 0;
+        if (!expanded) ShowNotice(Glyphs.Timer, rest ? (next % 8 == 0 ? Loc.T("Uzun mola · 15 dk") : Loc.T("Mola zamanı · 5 dk")) : Loc.T("Odak zamanı · 25 dk"), milliseconds: 4000);
+        BeginPomodoroStep(next);
+    }
     private void ToggleTimer(object sender, RoutedEventArgs e) { timer.Toggle(); RefreshTimer(); }
     private void AddLap(object sender, RoutedEventArgs e) { timer.Lap(); RefreshTimer(); }
 
@@ -44,12 +71,14 @@ public partial class CapsuleWindow
         bool started = timer.Elapsed > TimeSpan.Zero;
         string display = countdown ? FormatTime(Math.Ceiling(value.TotalSeconds)) : FormatStopwatch(value);
 
-        countdownHeader = !countdown ? null : complete ? Loc.T("Zaman · Süre doldu")
-            : timer.Running || started ? $"Zaman · {display}" : null;
+        string label = pomodoro == 0 ? "Zaman" : PomodoroBreak ? Loc.T("Mola") : Loc.T("Odak");
+        countdownHeader = !countdown ? null : complete && pomodoro == 0 ? Loc.T("Zaman · Süre doldu")
+            : timer.Running || started ? $"{label} · {display}" : null;
         if (complete && !completionAnnounced)
         {
             completionAnnounced = true;
             if (preferences.TimerSound && !test) System.Media.SystemSounds.Asterisk.Play();
+            if (pomodoro > 0) { Dispatcher.BeginInvoke(new Action(AdvancePomodoro)); return; }
         }
         else if (!complete) completionAnnounced = false;
         UpdateHeaderText();

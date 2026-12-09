@@ -50,6 +50,15 @@ internal static class Installer
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     File.Copy(file, destination, overwrite: true);
                 }
+                // Eski çok dosyalı kurulumdan kalan, yeni pakette olmayan çalışma zamanı dosyalarını kaldır (yalnız bu kurulum klasöründe).
+                var fresh = Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories)
+                    .Select(file => Path.GetRelativePath(source, file)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var stale in Directory.EnumerateFiles(target, "*", SearchOption.AllDirectories)
+                    .Where(file => Path.GetExtension(file).ToLowerInvariant() is ".dll" or ".json" or ".pdb" or ".exe"
+                        && !fresh.Contains(Path.GetRelativePath(target, file))).ToList())
+                {
+                    try { File.Delete(stale); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                }
             }
             WriteShortcut(StartMenuShortcut);
             if (desktopShortcut) WriteShortcut(DesktopShortcut);

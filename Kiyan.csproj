@@ -7,8 +7,12 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Kiyan</AssemblyName>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <ApplicationIcon>Assets\Kiyan.ico</ApplicationIcon>
+    <!-- Tek dosya + sıkıştırma: paket ~185 MB yerine ~75 MB. Yerel kütüphaneler ilk açılışta geçici klasöre açılır. -->
+    <PublishSingleFile Condition="'$(RuntimeIdentifier)' != ''">true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\Kiyan.ico" />

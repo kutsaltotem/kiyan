@@ -97,6 +97,7 @@ public partial class CapsuleWindow : Window
         InitializeLiveSources();
         InitializeRemoteSources();
         InitializeDevices();
+        InitializeDownloads();
         SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
         else preferences = OverlayPreferences.Load();
@@ -581,12 +582,14 @@ public partial class CapsuleWindow : Window
         var layout = ApplyLayout();
         AutomationProperties.SetItemStatus(Header, open ? Loc.T("Genişletildi") : Loc.T("Daraltıldı"));
         bool stagger = preferences.StaggeredMotion && open;
-        IEasingFunction? spring = stagger ? new BackEase { Amplitude = .32, EasingMode = EasingMode.EaseOut } : null;
+        // Açılışta hafif yaylı (Dynamic Edge / iOS hissi), kapanışta yumuşak hızlanma.
+        IEasingFunction spring = open ? new BackEase { Amplitude = stagger ? .32 : .16, EasingMode = EasingMode.EaseOut }
+            : new CubicEase { EasingMode = EasingMode.EaseIn };
         Animate(WidthProperty, layout.Width, stagger ? 360 : 230, easing: spring);
         Animate(HeightProperty, layout.Height, stagger ? 360 : 230, () =>
         {
             if (!expanded) Panel.Visibility = Visibility.Collapsed;
-        }, stagger ? new BackEase { Amplitude = .32, EasingMode = EasingMode.EaseOut } : null);
+        }, spring);
         if (animationsEnabled())
             Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(open ? 180 : 95))
             {
@@ -1056,6 +1059,7 @@ public partial class CapsuleWindow : Window
         UpdateLiveSources();
         UpdateRemoteSources();
         UpdateDeviceWatchers();
+        UpdateDownloadWatcher();
         settingsWindow?.Refresh();
     }
 

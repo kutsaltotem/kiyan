@@ -542,6 +542,8 @@
                   <Button Style="{StaticResource Chip}" Height="22" Margin="0,0,5,0" Content="5 dk" Tag="5" Click="Preset"/>
                   <Button Style="{StaticResource Chip}" Height="22" Margin="0,0,5,0" Content="15 dk" Tag="15" Click="Preset"/>
                   <Button x:Name="FocusPreset" Style="{StaticResource Chip}" Height="22" Content="25 dk" Tag="25" Click="Preset"/>
+                  <Button x:Name="PomodoroPreset" Style="{StaticResource Chip}" Height="22" Margin="5,0,0,0" Content="Pomodoro" Click="StartPomodoro"
+                          ToolTip="25 dk odak, 5 dk mola; dört turdan sonra 15 dk uzun mola. Kendiliğinden döner."/>
                 </StackPanel>
                 <ProgressBar x:Name="CountdownMeter" Style="{StaticResource Meter}" VerticalAlignment="Bottom" Margin="30,0,30,0"
                              AutomationProperties.Name="Geri sayım ilerlemesi"/>

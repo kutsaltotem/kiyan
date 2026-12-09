@@ -417,6 +417,9 @@ internal sealed class SettingsWindow : Window
         if (p.Lyrics)
             yield return Card("Küçük Adada Göster", "Kapalı kapsülde parça adı yerine o anki söz satırını gösterir.",
                 Toggle(p.LyricsCompact, value => host.Update(o => o with { LyricsCompact = value })), "söz lyrics");
+        if (p.Lyrics)
+            yield return Card("Genişletilmiş Adada Göster", "Açık panelde o anki satırı sanatçı satırında vurgulu, sıradaki satırı soluk gösterir.",
+                Toggle(p.LyricsExpanded, value => host.Update(o => o with { LyricsExpanded = value })), "söz lyrics genişletilmiş");
         yield return Card("Medya Sekmesi", "Kapak, parça bilgisi, kaynak rozeti, ekolayzer, zaman çizgisi ve oynatma denetimleri. Kapağa tıklamak oynatıcıyı öne getirir; rozete tıklamak oturumlar arasında geçer.", Badge("Her zaman"));
         yield return Card("Zamanlayıcı ve Kronometre Sekmesi", "Hızlı geri sayım zamanlayıcıları ve 50 tura kadar milisaniye hassasiyetinde kronometre.",
             Toggle(p.TimerTabOn, value => host.Update(o => o with { TimerTabOn = value })));
@@ -437,6 +440,8 @@ internal sealed class SettingsWindow : Window
         yield return Card("Steam İndirmeleri", Loc.T("Steam oyun indirme ve güncellemelerinin ilerlemesini gösterir, bitince bildirir. Kütüphaneler") + ": "
             + (SteamWatch.Libraries() is { Count: > 0 } libraries ? string.Join(", ", libraries.Select(System.IO.Path.GetDirectoryName)) : Loc.T("bulunamadı")),
             Toggle(p.SteamWatch, value => host.Update(o => o with { SteamWatch = value })), "steam indirme güncelleme oyun");
+        yield return Card("Tarayıcı İndirmeleri", "İndirilenler klasöründeki Edge / Chrome / Firefox indirmelerinin boyutunu ve hızını gösterir; bitince bildirir.",
+            Toggle(p.BrowserDownloads, value => host.Update(o => o with { BrowserDownloads = value })), "indirme tarayıcı edge chrome");
         yield return Card("USB ve Sürücüler", "USB bellek veya disk takılınca / çıkarılınca kısa bildirim gösterir; tıklayınca sürücüyü açar. Tepsi menüsünde “Güvenli çıkar” bulunur.",
             Toggle(p.UsbNotice, value => host.Update(o => o with { UsbNotice = value })), "usb sürücü bellek çıkar");
         yield return Card("Rahatsız Etmeyin", "Windows'ta Rahatsız Etmeyin veya sunum modu açıkken kapsülde küçük bir ay simgesi gösterir.",
@@ -457,7 +462,7 @@ internal sealed class SettingsWindow : Window
     {
         var p = host.Preferences;
         yield return Card("Boştaki Kapsül Bileşeni", "Medya yokken küçük kapsülün içinde hangi bilginin gösterileceğini seçin.",
-            Choices(new[] { ("Saat", IdleWidget.Clock), ("Pil", IdleWidget.Battery), ("İşlemci", IdleWidget.Cpu), ("Yok", IdleWidget.None) },
+            Choices(new[] { ("Saat", IdleWidget.Clock), ("Pil", IdleWidget.Battery), ("İşlemci", IdleWidget.Cpu), ("Bellek", IdleWidget.Memory), ("Yok", IdleWidget.None) },
                 p.IdleInfo, value => host.Update(o => o with { IdleInfo = value })), "bileşen widget pil cpu işlemci");
         yield return Card("Boştaki Saat Stili", "Medya yokken üst veya alt kapsülde gösterilecek saat.",
             Choices(new[] { ("Kapalı", IdleClockStyle.Off), ("Klasik Kapsül", IdleClockStyle.Classic), ("Kalın Rakamlar", IdleClockStyle.Bold), ("Nokta Matris", IdleClockStyle.Dots) },
