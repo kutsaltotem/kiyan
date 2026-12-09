@@ -26,7 +26,7 @@ public partial class CapsuleWindow
     private static readonly (string Label, string Icon)[] clipCategories =
     [
         ("Tümü", Glyphs.All), ("Metin", Glyphs.Text), ("Bağlantı", Glyphs.Link),
-        ("Kod", Glyphs.Code), ("Renk", Glyphs.Palette), ("Görsel", Glyphs.Image)
+        ("Kod", Glyphs.Code), ("Renk", Glyphs.Palette), ("Görsel", Glyphs.Image), ("Dosya", Glyphs.Folder)
     ];
 
     private void InitializeClipChips()

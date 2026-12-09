@@ -437,6 +437,10 @@ internal sealed class SettingsWindow : Window
         yield return Card("Steam İndirmeleri", Loc.T("Steam oyun indirme ve güncellemelerinin ilerlemesini gösterir, bitince bildirir. Kütüphaneler") + ": "
             + (SteamWatch.Libraries() is { Count: > 0 } libraries ? string.Join(", ", libraries.Select(System.IO.Path.GetDirectoryName)) : Loc.T("bulunamadı")),
             Toggle(p.SteamWatch, value => host.Update(o => o with { SteamWatch = value })), "steam indirme güncelleme oyun");
+        yield return Card("USB ve Sürücüler", "USB bellek veya disk takılınca / çıkarılınca kısa bildirim gösterir; tıklayınca sürücüyü açar. Tepsi menüsünde “Güvenli çıkar” bulunur.",
+            Toggle(p.UsbNotice, value => host.Update(o => o with { UsbNotice = value })), "usb sürücü bellek çıkar");
+        yield return Card("Rahatsız Etmeyin", "Windows'ta Rahatsız Etmeyin veya sunum modu açıkken kapsülde küçük bir ay simgesi gösterir.",
+            Toggle(p.FocusNotice, value => host.Update(o => o with { FocusNotice = value })), "odak rahatsız etmeyin dnd sessiz");
         var hosts = Ssh.Hosts();
         yield return Card("Raspberry Pi Servis Sağlığı", Loc.T("Dakikada bir SSH ile (kendi anahtarınla, salt okunur) Docker konteynerlerini ve systemd birimlerini kontrol eder; duran veya sağlıksız servis olursa uyarır. Sunucu") + ": "
             + (host.PiHost ?? Loc.T("~/.ssh/config içinde bulunamadı")),
@@ -547,6 +551,8 @@ internal sealed class SettingsWindow : Window
         yield return Card("Yuva Sayısı", "Genişletilmiş adadaki hızlı başlatma yuvası sayısı (1–8).",
             Choices(Enumerable.Range(1, Shortcuts.Count).Select(n => ($"{n}", n)).ToArray(), host.Preferences.LaunchSlots,
                 value => host.Update(o => o with { LaunchSlots = value })), "kısayol yuvası ekle");
+        yield return Card("Dosya Tepsisi", "Açıkken adaya bırakılan dosyalar kopyalanmaz, pano rafında “Dosya” olarak tutulur; oradan başka bir uygulamaya sürükleyebilir ya da panoya kopyalayabilirsiniz. Kapalıyken aşağıdaki klasöre kopyalanır.",
+            Toggle(host.Preferences.DropToTray, value => host.Update(o => o with { DropToTray = value })), "dosya tepsi sürükle bırak");
         var drop = new StackPanel { Orientation = Orientation.Horizontal };
         drop.Children.Add(PillButton("Klasör seç…", host.PickDropFolder));
         if (host.Preferences.DropFolder is not null) drop.Children.Add(PillButton("Belgeler'e dön", () => host.Update(o => o with { DropFolder = null })));

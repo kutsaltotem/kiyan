@@ -38,7 +38,7 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
     uint HotkeyModifiers = OverlayHotkey.Alt, uint HotkeyKey = OverlayHotkey.KeyH, int LaunchSlots = Shortcuts.DefaultSlots,
     UiLanguage Language = UiLanguage.Turkish, bool MusicRadarOn = true, bool TrayHintShown = false,
     bool CompactTrackTime = true, IdleWidget IdleInfo = IdleWidget.Clock, bool WideIsland = true, bool ScreenshotNotice = true, bool PrivacyDots = true, bool KeyboardNotice = true, bool BatteryNotice = true, bool WidgetWhilePlaying = false, bool NetworkWatch = true, bool SteamWatch = true, bool NvidiaWatch = true, bool PiWatch = true, string PiHost = "", bool SleepyWatch = true,
-    string SleepyHost = "", long SleepySeen = 0)
+    string SleepyHost = "", long SleepySeen = 0, bool DropToTray = true, bool UsbNotice = true, bool FocusNotice = true)
 {
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiyan");
     private static string SettingsFile => Path.Combine(Root, "overlay.json");

@@ -11,7 +11,7 @@ using System.Windows.Media.Imaging;
 
 namespace Kiyan;
 
-internal enum ClipKind { Text, Link, Code, Color, Image }
+internal enum ClipKind { Text, Link, Code, Color, Image, File }
 
 internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
 {
@@ -42,9 +42,15 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
         ClipKind.Code => "KOD",
         ClipKind.Color => "RENK",
         ClipKind.Image => "GÖRSEL",
+        ClipKind.File => "DOSYA",
         _ => "METİN"
     });
-    [JsonIgnore] public string Preview => Text?.Trim().Split('\n', 2)[0].TrimEnd() ?? "Pano görseli";
+    [JsonIgnore] public string Preview => Kind == ClipKind.File && Text is { } file ? System.IO.Path.GetFileName(file.TrimEnd('\\'))
+        : Text?.Trim().Split('\n', 2)[0].TrimEnd() ?? "Pano görseli";
+
+    /// <summary>Dosya Tepsisi kaydı: dosya kopyalanmaz, yalnız yolu tutulur.</summary>
+    internal static ClipEntry? FromFile(string path) =>
+        (System.IO.File.Exists(path) || System.IO.Directory.Exists(path)) && path.Length <= MaxText ? new(ClipKind.File, path, null) : null;
     /// <summary>Geniş raftaki kart için birkaç satırlık metin; görselde boş.</summary>
     [JsonIgnore] public string Body => Kind == ClipKind.Color && ColorText is { } converted ? Text!.Trim() + "\n" + converted
         : Text is null ? "" : (Text.Length > 320 ? Text[..320] + "…" : Text).Trim();
@@ -57,7 +63,11 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
     {
         get
         {
-            try { return Kind == ClipKind.Color && ParseColor() is { } color ? Swatch(color) : ReadImage(); }
+            try
+            {
+                return Kind == ClipKind.Color && ParseColor() is { } color ? Swatch(color)
+                    : Kind == ClipKind.File && Text is { } file ? AppIcons.For(file) as BitmapSource : ReadImage();
+            }
             catch (Exception error) when (error is FileFormatException or NotSupportedException) { return null; }
         }
     }

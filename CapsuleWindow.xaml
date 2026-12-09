@@ -493,7 +493,15 @@
                   Background="{DynamicResource ControlFill}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                   CornerRadius="16" Padding="8,0,12,0" Margin="0,3,0,3" MouseLeave="AudioPaneLeave">
             <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <Button x:Name="OutputButton" Grid.Column="4" Style="{StaticResource Round}" Background="Transparent" Content="Ses çıkışı" Padding="7"
+                      Click="ShowOutputMenu" Margin="2,0,0,0" ToolTip="Ses çıkışını seç (hoparlör / kulaklık)"
+                      local:Ui.Icon="M 3,13 V 10 A 7,7 0 0 1 17,10 V 13 M 3,12 H 6 V 18 H 3 Z M 14,12 H 17 V 18 H 14 Z"
+                      AutomationProperties.Name="Ses çıkışını seç"/>
+              <Button x:Name="MixerButton" Grid.Column="5" Style="{StaticResource Round}" Background="Transparent" Content="Karıştırıcı" Padding="7"
+                      Click="ShowMixerMenu" Margin="2,0,0,0" ToolTip="Uygulama başına ses"
+                      local:Ui.Icon="M 4,2 V 18 M 10,2 V 18 M 16,2 V 18 M 2,6 H 6 M 8,13 H 12 M 14,8 H 18"
+                      AutomationProperties.Name="Uygulama başına ses karıştırıcısı"/>
               <Button x:Name="MicButton" Grid.Column="3" Style="{StaticResource Round}" Background="Transparent" Content="Mikrofon" Padding="7"
                       Click="ToggleMicrophone" local:Ui.Icon="M 7.5,3.5 A 2.5,2.5 0 0 1 12.5,3.5 V 10 A 2.5,2.5 0 0 1 7.5,10 Z M 4.5,9 A 5.5,5.5 0 0 0 15.5,9 M 10,14.5 V 18 M 7,18 H 13"
                       AutomationProperties.Name="Mikrofonu sessize al veya aç" ToolTip="Mikrofonu sessize al / aç" Margin="4,0,0,0"/>
@@ -604,7 +612,7 @@
           <ComboBox x:Name="ClipFilter" SelectedIndex="0" SelectionChanged="FilterClips" Visibility="Collapsed"
                     AutomationProperties.Name="Pano kategorisi">
             <ComboBoxItem Content="Tümü"/><ComboBoxItem Content="Metin"/><ComboBoxItem Content="Bağlantı"/>
-            <ComboBoxItem Content="Kod"/><ComboBoxItem Content="Renk"/><ComboBoxItem Content="Görsel"/>
+            <ComboBoxItem Content="Kod"/><ComboBoxItem Content="Renk"/><ComboBoxItem Content="Görsel"/><ComboBoxItem Content="Dosya"/>
           </ComboBox>
           <Grid Grid.Row="1">
             <StackPanel VerticalAlignment="Center">

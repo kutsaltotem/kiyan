@@ -89,6 +89,11 @@ internal sealed class TrayIcon : IDisposable
         displays.DropDown.BackColor = DarkRenderer.Back;
         displays.DropDown.HandleCreated += (_, _) => Round(displays.DropDown.Handle);
         menu.Items.Add(displays);
+        foreach (var drive in CapsuleWindow.RemovableDrives())
+        {
+            string name = drive.Name.TrimEnd('\\');
+            Add(Loc.T("Güvenli çıkar") + $" · {name} {drive.VolumeLabel}", () => window.EjectDrive(name));
+        }
         Add(Loc.T("Windows başlangıcında çalıştır"), () => window.SetStartup(!Startup.IsEnabled()), check: Startup.IsEnabled());
         if (!Installer.RunningInstalled)
             Add(Loc.T("Başlat menüsüne ve masaüstüne kur…"), window.InstallApp);

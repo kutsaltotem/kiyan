@@ -1,0 +1,123 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Management;
+using System.Runtime.InteropServices;
+using System.Windows.Threading;
+
+namespace Kiyan;
+
+/// <summary>USB / çıkarılabilir sürücü takıldı-çıkarıldı bildirimi, güvenli çıkarma ve Windows “Rahatsız Etmeyin” durumu.</summary>
+public partial class CapsuleWindow
+{
+    private ManagementEventWatcher? volumeWatcher;
+    private readonly DispatcherTimer focusTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
+
+    private void InitializeDevices()
+    {
+        focusTimer.Tick += (_, _) => CheckFocus();
+        Loaded += (_, _) => UpdateDeviceWatchers();
+        Closed += (_, _) => { focusTimer.Stop(); StopVolumeWatcher(); };
+    }
+
+    private void UpdateDeviceWatchers()
+    {
+        if (IsDemo) return;
+        if (preferences.UsbNotice && volumeWatcher is null)
+        {
+            try
+            {
+                volumeWatcher = new ManagementEventWatcher(new WqlEventQuery("SELECT * FROM Win32_VolumeChangeEvent WHERE EventType = 2 OR EventType = 3"));
+                volumeWatcher.EventArrived += (_, e) =>
+                {
+                    string drive = (e.NewEvent["DriveName"] as string ?? "").TrimEnd('\\');
+                    int type = Convert.ToInt32(e.NewEvent["EventType"]);
+                    Dispatcher.BeginInvoke(new Action(() => AnnounceVolume(drive, type == 2)));
+                };
+                volumeWatcher.Start();
+            }
+            catch (Exception error) when (error is ManagementException or COMException or UnauthorizedAccessException)
+            {
+                AppLog.Error("USB izleyicisi başlatılamadı", error);
+                volumeWatcher = null;
+            }
+        }
+        else if (!preferences.UsbNotice) StopVolumeWatcher();
+        focusTimer.IsEnabled = preferences.FocusNotice;
+        if (!focusTimer.IsEnabled) ClearActivity("focus");
+    }
+
+    private void StopVolumeWatcher()
+    {
+        try { volumeWatcher?.Stop(); } catch (ManagementException) { }
+        volumeWatcher?.Dispose();
+        volumeWatcher = null;
+    }
+
+    internal void AnnounceVolume(string drive, bool arrived)
+    {
+        if (drive.Length == 0) return;
+        if (!arrived) { ShowNotice(Glyphs.Usb, Loc.T("Sürücü çıkarıldı") + $" · {drive}", milliseconds: 2500); return; }
+        string label = drive;
+        try
+        {
+            var info = new DriveInfo(drive);
+            if (info.IsReady)
+                label = $"{drive} {(info.VolumeLabel.Length > 0 ? info.VolumeLabel : Loc.T("Sürücü"))} · {info.TotalSize / 1e9:0.#} GB";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
+        ShowNotice(Glyphs.Usb, Loc.T("Takıldı") + " · " + label + Loc.T(" · tıkla: aç"), milliseconds: 4500, onClick: () =>
+        {
+            try { System.Diagnostics.Process.Start("explorer.exe", drive + "\\"); }
+            catch (System.ComponentModel.Win32Exception error) { AppLog.Error("Sürücü açılamadı", error); }
+            Expand(false);
+        });
+    }
+
+    /// <summary>Çıkarılabilir sürücüler (tepsi menüsündeki “Güvenli çıkar” için).</summary>
+    internal static DriveInfo[] RemovableDrives()
+    {
+        try { return DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Removable && d.IsReady).ToArray(); }
+        catch (IOException) { return []; }
+    }
+
+    /// <summary>Explorer'ın “Çıkar” komutunu kullanır; sürücü kullanımdaysa Windows kendisi uyarır.</summary>
+    internal void EjectDrive(string drive)
+    {
+        try
+        {
+            var type = Type.GetTypeFromProgID("Shell.Application");
+            if (type is null) return;
+            dynamic shell = Activator.CreateInstance(type)!;
+            try { shell.Namespace(17).ParseName(drive.TrimEnd('\\') + "\\").InvokeVerb("Eject"); }
+            finally { Marshal.FinalReleaseComObject(shell); }
+            ShowNotice(Glyphs.Usb, Loc.T("Güvenli çıkarılıyor") + $" · {drive}", milliseconds: 2500);
+        }
+        catch (Exception error) when (error is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or InvalidCastException)
+        {
+            AppLog.Error("Sürücü çıkarılamadı", error);
+        }
+    }
+
+    private int lastFocusState;
+
+    private void CheckFocus()
+    {
+        if (SHQueryUserNotificationState(out int state) != 0) return;
+        ApplyFocusState(state);
+    }
+
+    /// <summary>2 meşgul, 4 sunum modu, 6 sessiz saatler / Rahatsız Etmeyin. 3 (tam ekran D3D) oyun içindir, sayılmaz.</summary>
+    internal void ApplyFocusState(int state)
+    {
+        bool quiet = state is 2 or 4 or 6;
+        bool wasQuiet = lastFocusState is 2 or 4 or 6;
+        lastFocusState = state;
+        if (quiet) SetActivity(new("focus", Glyphs.Moon, "DND", state == 4 ? Loc.T("Sunum modu") : Loc.T("Rahatsız Etmeyin açık"), 1));
+        else ClearActivity("focus");
+        if (quiet && !wasQuiet) ShowNotice(Glyphs.Moon, Loc.T("Rahatsız Etmeyin açık"), milliseconds: 2200);
+        else if (!quiet && wasQuiet) ShowNotice(Glyphs.Moon, Loc.T("Rahatsız Etmeyin kapandı"), milliseconds: 2200);
+    }
+
+    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+}

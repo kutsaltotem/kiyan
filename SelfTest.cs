@@ -703,6 +703,15 @@ internal static class SelfTest
             var pi = PiHealth.Parse(piOutput, new HashSet<string> { "jellyfin", "radarr", "bot" });
             Require(pi.Reachable && pi.Running == 2 && pi.Problems.Count == 3 && !pi.Problems.Any(p => p.StartsWith("eski")),
                 "Pi sağlığı: duran, sağlıksız ve systemd; eski durdurulmuşlar sayılmaz");
+            var trayFile = ClipEntry.FromFile(Environment.ProcessPath!);
+            Require(trayFile is { Kind: ClipKind.File, Valid: true } && trayFile.Preview == Path.GetFileName(Environment.ProcessPath)
+                && WindowsClipboard.ToDataObject(trayFile).GetFileDropList().Count == 1 && ClipEntry.FromFile(@"C:\yok\yok.txt") is null,
+                "Dosya Tepsisi kaydı ve sürükleme verisi");
+            window.ApplyFocusState(6);
+            Require(window.Activities.Any(a => a.Id == "focus"), "Rahatsız Etmeyin etkinliği");
+            window.ApplyFocusState(5);
+            window.ClearNotice();
+            Require(!window.Activities.Any(a => a.Id == "focus"), "Rahatsız Etmeyin kapanınca etkinlik kalkar");
             Require(SleepyTokenReport.Summary("# Kiyan gece çalışması\n\nKaynak: e763f3b") == "Kiyan gece çalışması", "sleepytoken rapor özeti");
             window.SetPreferences(new(Clock: IdleClockStyle.Bold));
             window.UpdateLayout();

@@ -68,7 +68,12 @@ internal sealed class WindowsClipboard : IClipboard
     internal static DataObject ToDataObject(ClipEntry item)
     {
         var data = new DataObject();
-        if (item.Text is { } text) data.SetData(DataFormats.UnicodeText, text);
+        if (item is { Kind: ClipKind.File, Text: { } path })
+        {
+            data.SetFileDropList(new System.Collections.Specialized.StringCollection { path });
+            data.SetData(DataFormats.UnicodeText, path);
+        }
+        else if (item.Text is { } text) data.SetData(DataFormats.UnicodeText, text);
         else if (item.ReadImage() is { } image) data.SetImage(image);
         return data;
     }

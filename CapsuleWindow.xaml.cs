@@ -96,6 +96,7 @@ public partial class CapsuleWindow : Window
         InitializeSignals();
         InitializeLiveSources();
         InitializeRemoteSources();
+        InitializeDevices();
         SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
         else preferences = OverlayPreferences.Load();
@@ -1054,6 +1055,7 @@ public partial class CapsuleWindow : Window
         UpdateKeyboardTimer();
         UpdateLiveSources();
         UpdateRemoteSources();
+        UpdateDeviceWatchers();
         settingsWindow?.Refresh();
     }
 

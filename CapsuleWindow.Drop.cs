@@ -19,7 +19,8 @@ public partial class CapsuleWindow
     {
         DropOver(sender, e);
         if (e.Effects == DragDropEffects.Copy && !expanded)
-            ShowNotice(Glyphs.Folder, Loc.T("Bırak · ") + Path.GetFileName(Path.TrimEndingDirectorySeparator(DropFolder)), milliseconds: 4000);
+            ShowNotice(Glyphs.Folder, Loc.T("Bırak · ") + (preferences.DropToTray ? Loc.T("Dosya Tepsisi")
+                : Path.GetFileName(Path.TrimEndingDirectorySeparator(DropFolder))), milliseconds: 4000);
     }
 
     private void DropOver(object sender, DragEventArgs e)
@@ -36,6 +37,21 @@ public partial class CapsuleWindow
         var files = DraggedFiles(e);
         if (files.Length == 0) return;
         e.Handled = true;
+        if (preferences.DropToTray)
+        {
+            // Dosya Tepsisi: kopyalamadan tut; panodan / raftan başka uygulamaya sürüklenebilir.
+            int kept = 0;
+            foreach (var file in files) if (ClipEntry.FromFile(file) is { } entry) { shelf.Add(entry); kept++; }
+            RefreshClips();
+            string held = kept == 0 ? Loc.T("Dosya tepsiye alınamadı") : $"{kept} " + Loc.T("dosya tepside");
+            if (expanded) ClipStatus.Text = held;
+            else ShowNotice(Glyphs.Folder, held + Loc.T(" · tıkla: aç"), milliseconds: 3000, onClick: () =>
+            {
+                SelectPane(ClipboardPane);
+                ClipFilter.SelectedIndex = (int)ClipKind.File + 1;
+            });
+            return;
+        }
         string target = DropFolder;
         var (copied, skipped) = await Task.Run(() => CopyInto(files, target));
         string message = copied == 0 ? Loc.T("Dosya kopyalanamadı") : $"{copied} " + Loc.T("dosya kaydedildi") + (skipped > 0 ? $" · {skipped} " + Loc.T("atlandı") : "");

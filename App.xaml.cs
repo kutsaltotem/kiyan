@@ -90,6 +90,20 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Length == 2 && e.Args[0] == "--audio-list")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (var output in AudioDevices.Outputs()) lines.Add($"çıkış|{output.Name}|{(output.IsDefault ? "varsayılan" : "")}");
+            foreach (var session in AudioDevices.Sessions()) lines.Add($"oturum|{session.Name}|%{session.Level * 100:0}");
+            lines.Add($"mikrofon sessiz: {Microphone.Muted?.ToString() ?? "yok"}");
+            var use = PrivacySignals.Read();
+            lines.Add($"mikrofon kullanımda: {use.MicrophoneApp ?? "-"} · kamera: {use.CameraApp ?? "-"}");
+            System.IO.File.WriteAllLines(e.Args[1], lines);
+            Shutdown(0);
+            return;
+        }
+
         if (e.Args.Length == 2 && e.Args[0] == "--ddc-list")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
