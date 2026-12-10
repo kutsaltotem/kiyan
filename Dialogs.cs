@@ -18,6 +18,9 @@ namespace Kiyan;
 /// </summary>
 internal static class Dialogs
 {
+    /// <summary>Açık modal pencere sayısı; açıkken kapsül yeniden “en üste” konmaz.</summary>
+    internal static int Open { get; private set; }
+
     internal static Window? Owner()
     {
         var app = Application.Current;
@@ -56,15 +59,18 @@ internal static class Dialogs
                 {
                     SetWindowPos(fresh, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040); // HWND_TOPMOST, NOSIZE|NOMOVE|SHOWWINDOW
                     Native.BringToFront(fresh);
+                    AppLog.Info($"İletişim penceresi öne getirildi: {fresh} · ön plan {(Native.Foreground == fresh ? "evet" : "hayır, " + Native.Foreground)} · {tries * 120} ms");
                     timer!.Stop();
                 }
-                else if (++tries > 40) timer!.Stop();
+                else if (++tries > 40) { AppLog.Info("İletişim penceresi bulunamadı (3 sn)"); timer!.Stop(); }
             };
             timer.Start();
         }
+        Open++;
         try { return show(); }
         finally
         {
+            Open--;
             timer?.Stop();
             foreach (var window in lowered) window.Topmost = true;
         }

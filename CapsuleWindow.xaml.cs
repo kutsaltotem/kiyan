@@ -656,6 +656,8 @@ public partial class CapsuleWindow : Window
     private void PlaceAndCheck()
     {
         if (handle == IntPtr.Zero || hiddenByGesture) return;
+        // Menü ya da seçim/onay penceresi açıkken yeniden konumlandırma kapsülü "en üstte" katmana geri koyup onları örtüyordu.
+        if (openMenus > 0 || Dialogs.Open > 0) return;
         var screen = Display();
         if (!test && preferences.HideFullscreen && Native.HasFullscreen(handle, screen))
         {

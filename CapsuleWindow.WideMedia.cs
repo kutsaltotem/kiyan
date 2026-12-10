@@ -185,7 +185,7 @@ public partial class CapsuleWindow
     /// <summary>1) “⋯” menüsü: durdur, Müzik Radarı, sonraki kaynak ve hızlı başlat yuvaları.</summary>
     private void ShowMoreMenu(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = MoreButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var menu = TrackMenu(new ContextMenu { PlacementTarget = MoreButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom });
         var stop = new MenuItem { Header = Loc.T("Durdur"), IsEnabled = Stop.IsEnabled };
         stop.Click += (_, _) => StopTrack(Stop, new RoutedEventArgs());
         menu.Items.Add(stop);
