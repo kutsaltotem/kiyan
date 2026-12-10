@@ -676,7 +676,8 @@ public partial class CapsuleWindow : Window
     /// <summary>WPF boyut özelliği ile gerçek pencere boyutu ayrıştıysa pencereyi özelliğe göre yeniden boyutlandırır.</summary>
     private void SyncWindowSize()
     {
-        if (handle == IntPtr.Zero || test || HasAnimatedProperties) return;
+        // Öz testte de çalışır: test, gerçek uygulamadaki bu güvenlik ağıyla birlikte ölçmeli (GitHub makinesinde de görülüyor).
+        if (handle == IntPtr.Zero || HasAnimatedProperties) return;
         if (Math.Abs(ActualWidth - Width) < 1 && Math.Abs(ActualHeight - Height) < 1) return;
         double scale = Native.DpiScale(handle);
         AppLog.Info($"Pencere boyutu eşitlendi: {ActualWidth:0}×{ActualHeight:0} → {Width:0}×{Height:0}");
