@@ -938,7 +938,7 @@ internal sealed class SettingsWindow : Window
         border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(BorderThicknessProperty));
         border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
         var host = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
-        host.SetValue(MarginProperty, new TemplateBindingExtension(PaddingProperty));
+        // Padding'i TextBox kendisi metin alanına uygular; burada ayrıca kenar boşluğu verilirse iki kez eklenir ve yazı sağa kayar.
         // Metin alanı kutunun içinde dikeyde ortalı: imleç ve yer tutucu yazı aynı hizada başlar.
         host.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
         border.AppendChild(host);
