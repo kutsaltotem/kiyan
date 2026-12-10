@@ -24,6 +24,10 @@ internal sealed class CameraMirrorWindow : Window
     private MediaFrameReader? reader;
     private WriteableBitmap? bitmap;
     private bool busy;
+    private static int open;
+
+    /// <summary>Ayna açıkken kamera kullanımda sayılır (Windows gizlilik kaydı her sürümde güncellenmiyor).</summary>
+    internal static bool IsOpen => open > 0;
 
     internal CameraMirrorWindow()
     {
@@ -40,8 +44,8 @@ internal sealed class CameraMirrorWindow : Window
         frame.MouseLeftButtonUp += (_, _) => Close();
         Content = frame;
         status.Text = Loc.T("Kamera açılıyor…");
-        Loaded += async (_, _) => await StartAsync();
-        Closed += async (_, _) => await StopAsync();
+        Loaded += async (_, _) => { open++; await StartAsync(); };
+        Closed += async (_, _) => { open = Math.Max(0, open - 1); await StopAsync(); };
     }
 
     private async Task StartAsync()

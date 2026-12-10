@@ -20,7 +20,8 @@ $atla = @(
     'kiyan-zaman.png', 'kiyan-geri-sayim.png', 'kiyan-buyuk-saat.png', 'kiyan-noktali-saat.png', 'kiyan-klasik-saat.png',
     'kiyan-medya-saati.png', 'kiyan-karsilama.png', 'kiyan-masaustu-saat-*.png', 'kiyan-arkadas-*.png', 'kiyan-bosta-pil.png',
     'kiyan-pil-halkasi.png', 'kiyan-gorev-cubugu.png', 'kiyan-ses-gostergesi.png', 'kiyan-eq-ilerleme.png',
-    'kiyan-pano.png', 'kiyan-ses.png'  # gerçek pano geçmişi ve canlı ses oturumları
+    'kiyan-pano.png', 'kiyan-ses.png',  # gerçek pano geçmişi ve canlı ses oturumları
+    'kiyan-olcek-115.png'  # kalan süre ve ekolayzer o anki konuma göre
 )
 
 if (-not ('GorselFark' -as [type])) {

@@ -11,13 +11,14 @@ namespace Kiyan;
 public partial class CapsuleWindow
 {
     private ManagementEventWatcher? volumeWatcher;
+    private UsbDeviceWatcher? usbWatcher;
     private readonly DispatcherTimer focusTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
 
     private void InitializeDevices()
     {
         focusTimer.Tick += (_, _) => CheckFocus();
         Loaded += (_, _) => UpdateDeviceWatchers();
-        Closed += (_, _) => { focusTimer.Stop(); StopVolumeWatcher(); };
+        Closed += (_, _) => { focusTimer.Stop(); StopVolumeWatcher(); usbWatcher?.Dispose(); usbWatcher = null; };
     }
 
     private void UpdateDeviceWatchers()
@@ -43,6 +44,9 @@ public partial class CapsuleWindow
             }
         }
         else if (!preferences.UsbNotice) StopVolumeWatcher();
+        if (preferences.UsbNotice && usbWatcher is null)
+            usbWatcher = new UsbDeviceWatcher((device, arrived) => Dispatcher.BeginInvoke(new Action(() => AnnounceUsbDevice(device, arrived))));
+        else if (!preferences.UsbNotice) { usbWatcher?.Dispose(); usbWatcher = null; }
         focusTimer.IsEnabled = preferences.FocusNotice;
         if (!focusTimer.IsEnabled) ClearActivity("focus");
     }
@@ -72,6 +76,17 @@ public partial class CapsuleWindow
             catch (System.ComponentModel.Win32Exception error) { AppLog.Error("Sürücü açılamadı", error); }
             Expand(false);
         });
+    }
+
+    /// <summary>Fare, klavye, oyun kumandası gibi USB cihazı takıldı / çıkarıldı.</summary>
+    internal void AnnounceUsbDevice(UsbDevice device, bool arrived)
+    {
+        string kind = device.Kind switch
+        {
+            "gamepad" => Loc.T("Oyun kumandası"), "mouse" => Loc.T("Fare"), "keyboard" => Loc.T("Klavye"),
+            "audio" => Loc.T("Ses cihazı"), "camera" => Loc.T("Kamera"), _ => "USB"
+        };
+        ShowNotice(Glyphs.Usb, kind + " " + (arrived ? Loc.T("bağlandı") : Loc.T("çıkarıldı")) + " · " + device.Name, milliseconds: 3000);
     }
 
     /// <summary>Çıkarılabilir sürücüler (tepsi menüsündeki “Güvenli çıkar” için).</summary>

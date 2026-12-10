@@ -17,11 +17,48 @@ internal static class PrivacySignals
 {
     private const string Root = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\";
 
-    internal static DeviceUse Read()
+    internal static DeviceUse Read(bool ownCamera = false)
     {
-        string? mic = ActiveApp("microphone");
-        string? cam = ActiveApp("webcam");
+        // Yeni Windows sürümleri (ör. 26320) bu kayıt alanını artık güncellemiyor; mikrofon için asıl kaynak ses sistemidir.
+        string? mic = CaptureApp() ?? ActiveApp("microphone");
+        string? cam = ActiveApp("webcam") ?? (ownCamera ? "Kiyan" : null);
         return new(mic is not null, cam is not null, mic, cam);
+    }
+
+    /// <summary>
+    /// Mikrofondan şu an ses alan uygulama: etkin kayıt aygıtlarındaki etkin ses oturumları (WASAPI). Kayıt defterine
+    /// bağlı değildir, her Windows sürümünde çalışır.
+    /// </summary>
+    internal static string? CaptureApp()
+    {
+        try
+        {
+            using var devices = new MMDeviceEnumerator();
+            foreach (var device in devices.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+            {
+                using (device)
+                {
+                    var manager = device.AudioSessionManager;
+                    manager.RefreshSessions();
+                    var sessions = manager.Sessions;
+                    for (int i = 0; i < sessions.Count; i++)
+                    {
+                        using var session = sessions[i];
+                        if (session.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive || session.IsSystemSoundsSession) continue;
+                        return ProcessName((int)session.GetProcessID) ?? device.FriendlyName;
+                    }
+                }
+            }
+        }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or InvalidCastException) { }
+        return null;
+    }
+
+    private static string? ProcessName(int id)
+    {
+        if (id <= 0) return null;
+        try { using var process = System.Diagnostics.Process.GetProcessById(id); return process.ProcessName; }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return null; }
     }
 
     private static string? ActiveApp(string capability)

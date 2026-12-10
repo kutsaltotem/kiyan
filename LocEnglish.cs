@@ -337,6 +337,7 @@ internal static partial class Loc
         ["Anlık tekrar açık"] = "Instant replay on", [" ile son anları kaydet"] = " to save the last moments", ["Anlık tekrar açıldı"] = "Instant replay on",
         [" ile kaydet"] = " to save", ["Anlık tekrar kapandı"] = "Instant replay off", ["Kayıt başladı"] = "Recording started", [" ile durdur"] = " to stop",
         ["Anlık tekrar kaydediliyor…"] = "Saving instant replay…",
+        ["Oyun kumandası"] = "Gamepad", ["Fare"] = "Mouse", ["Ses cihazı"] = "Audio device", ["bağlandı"] = "connected", ["çıkarıldı"] = "removed",
         ["Sol Üst Köşe"] = "Top Left Corner", ["Sağ Üst Köşe"] = "Top Right Corner",
         ["Yüzen Kapsül Ada"] = "Floating Capsule Island", ["Ekran Çerçevesi Çentiği"] = "Screen Bezel Notch", ["İnce Çizgi (Kenar)"] = "Thin Line (Edge)",
         ["Üst Kenar (ada) veya Sol/Sağ (kenar bıçağı), Alt kenar ya da üst köşelerden birini seçin"] = "Choose the Top Edge (island), Left/Right (edge blade), the Bottom edge or one of the top corners",

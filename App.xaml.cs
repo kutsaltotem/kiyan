@@ -175,6 +175,20 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Length == 2 && e.Args[0] == "--usb-list")
+        {
+            // Geliştirici: takılı USB cihazlarının Kiyan'ın göreceği adı ve türü, ayrıca mikrofonu kullanan uygulama.
+            var lines = new System.Collections.Generic.List<string>();
+            using (var search = new System.Management.ManagementObjectSearcher("SELECT DeviceID FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB\\\\VID%'"))
+                foreach (System.Management.ManagementObject item in search.Get())
+                    using (item)
+                        if (item["DeviceID"] is string id && UsbDeviceWatcher.Describe(id) is { } device)
+                            lines.Add($"{device.Kind,-9} {device.Name}  ({id})");
+            lines.Add("mikrofon: " + (PrivacySignals.CaptureApp() ?? "kullanılmıyor"));
+            System.IO.File.WriteAllLines(e.Args[1], lines);
+            Shutdown(0);
+            return;
+        }
         if (e.Args.Length >= 1 && e.Args[0] == "--after-session")
         {
             // Windows "oturum kapanıyor" dedi ama kapanış iptal edilmiş olabilir: biraz bekle, oturum sürüyorsa Kiyan'ı geri aç.

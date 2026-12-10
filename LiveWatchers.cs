@@ -240,10 +240,33 @@ internal static class SteamWatch
         int flags = (int)Number("StateFlags");
         long toDownload = Number("BytesToDownload"), downloaded = Number("BytesDownloaded");
         long toStage = Number("BytesToStage"), staged = Number("BytesStaged");
-        // 4 = tam kurulu; 1024 = güncelleme sürüyor; indirilecek bayt kaldıysa da sürüyor say.
-        bool running = (flags & 1024) != 0 || (flags & 4) == 0 && toDownload > 0 || toDownload > 0 && downloaded < toDownload;
-        if (!running) return null;
-        long total = Math.Max(toDownload, toStage), done = toDownload > 0 ? downloaded : staged;
-        return new(Value("appid"), Value("name"), done, total, (flags & 4) != 0);
+        if (!IsRunning(flags)) return null;
+        string appId = Value("appid");
+        // Steam bildirim dosyasına ilerlemeyi seyrek yazar; indirme sırasında asıl ilerleme downloading\<appid> klasörünün boyutudur.
+        long folder = toDownload > 0 && downloaded < toDownload ? FolderSize(Path.Combine(Path.GetDirectoryName(manifest)!, "downloading", appId)) : 0;
+        bool downloading = toDownload > 0 && Math.Max(downloaded, folder) < toDownload;
+        long total = downloading ? toDownload : Math.Max(toStage, toDownload);
+        long done = downloading ? Math.Min(toDownload, Math.Max(downloaded, folder)) : toStage > 0 ? staged : downloaded;
+        return new(appId, Value("name"), done, total, (flags & 4) != 0);
+    }
+
+    /// <summary>
+    /// Steam StateFlags: güncelleme gerçekten çalışıyor mu? 256 UpdateRunning, 1024 UpdateStarted, 262144 AddingFiles,
+    /// 524288 Preallocating, 1048576 Downloading, 2097152 Staging, 4194304 Committing. 2 (UpdateRequired) ya da 512 (duraklatıldı)
+    /// tek başına çalışıyor sayılmaz; yoksa bekleyen güncelleme sonsuza dek %0 görünür.
+    /// </summary>
+    internal static bool IsRunning(int flags) =>
+        (flags & 512) == 0 && (flags & (256 | 1024 | 262144 | 524288 | 1048576 | 2097152 | 4194304)) != 0;
+
+    private static long FolderSize(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return 0;
+            long sum = 0;
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)) sum += file.Length;
+            return sum;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return 0; }
     }
 }

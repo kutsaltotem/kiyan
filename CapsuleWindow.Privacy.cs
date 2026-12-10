@@ -27,7 +27,7 @@ public partial class CapsuleWindow
         else CheckPrivacy();
     }
 
-    private void CheckPrivacy() => ApplyDeviceUse(PrivacySignals.Read(), announce: true);
+    private void CheckPrivacy() => ApplyDeviceUse(PrivacySignals.Read(CameraMirrorWindow.IsOpen), announce: true);
 
     /// <summary>Öz test de bunu doğrudan çağırır.</summary>
     internal void ApplyDeviceUse(DeviceUse use, bool announce)
