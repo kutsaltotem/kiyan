@@ -13,6 +13,8 @@
     <PublishSingleFile Condition="'$(RuntimeIdentifier)' != ''">true</PublishSingleFile>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Yalnız Türkçe ve İngilizce arayüz: WPF/WinForms'un diğer 12 dil kaynak paketi pakete girmez. -->
+    <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\Kiyan.ico" />

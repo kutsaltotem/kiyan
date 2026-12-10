@@ -207,6 +207,12 @@ public partial class App : Application
             window.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
                 new Action(() => window.RequestKeyboardMode(previous)));
         }
+        int settingsArg = Array.IndexOf(e.Args, "--settings");
+        if (settingsArg >= 0)
+        {
+            string? page = settingsArg + 1 < e.Args.Length ? e.Args[settingsArg + 1] : null;
+            window.Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => window.OpenSettings(page)));
+        }
         window.Show();
         if (!demo) ListenForOtherCopies(window);
     }

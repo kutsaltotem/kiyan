@@ -31,6 +31,13 @@ jobs:
           Get-Content (Join-Path $out 'test-sonucu.txt') -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { Write-Error "Öz test başarısız (çıkış kodu $($p.ExitCode))"; exit 1 }
 
+      - name: Görsel karşılaştırma
+        # Referanslar geliştirici bilgisayarında üretildi; bulut makinesinin yazı tipi işleme farkı görülene kadar
+        # bilgi amaçlı (hata derlemeyi kırmaz). Farklar "farklar" klasöründe yüklenir.
+        continue-on-error: true
+        shell: pwsh
+        run: ./tools/gorsel-karsilastir.ps1 -Test (Join-Path $env:RUNNER_TEMP "kiyan-test")
+
       - name: Test çıktıları
         if: always()
         uses: actions/upload-artifact@v4
