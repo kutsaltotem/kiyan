@@ -175,6 +175,22 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Length >= 1 && e.Args[0] == "--after-session")
+        {
+            // Windows "oturum kapanıyor" dedi ama kapanış iptal edilmiş olabilir: biraz bekle, oturum sürüyorsa Kiyan'ı geri aç.
+            // Oturum gerçekten kapanırsa bu süreç de sonlandırılır.
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(20));
+            if (System.Diagnostics.Process.GetProcessesByName("Kiyan").Length <= 1)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false });
+            Shutdown(0);
+            return;
+        }
+        SessionEnding += (_, _) =>
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--after-session") { UseShellExecute = false }); }
+            catch (Exception error) { AppLog.Error("Oturum sonrası yeniden açıcı başlatılamadı", error); }
+        };
         bool empty = Array.Exists(e.Args, argument => argument == "--demo-empty");
         bool demo = empty || Array.Exists(e.Args, argument => argument == "--demo");
         if (!demo && !TakeSingleInstance(Array.Exists(e.Args, argument => argument == "--replace")))
