@@ -549,9 +549,15 @@ internal static class SelfTest
             Require(demoShelf.Entries.Count == 0 && !File.Exists(shelfFile), "Raf temizleme, şifreli dosya kaldırıldı");
             results.Add("Pano: Beş kategori, tekrar kaydının önlenmesi, filtre, kopyalama, görsel taşıma nesnesi, sentetik değişiklik algılama, geçmiş dışı işareti, DPAPI yaz/oku ve temizleme geçti. Sistem panosuna erişilmedi.");
             Click(window.Header);
-            // Yavaş makinede (GitHub Actions) animasyon 320 ms'de bitmeyebilir: en fazla 2 sn bekle.
-            for (int wait = 0; wait < 20 && (window.ActualWidth >= 245 || window.Panel.IsVisible); wait++) await Task.Delay(100);
-            Require(window.ActualWidth < 245 && !window.Panel.IsVisible, "Kapsül animasyonla kapandı");
+            // Yavaş makinede (GitHub Actions) animasyon 320 ms'de bitmeyebilir: en fazla 2 sn bekle. Arada çıkan bir bildirim
+            // (ör. pano temizlendi) kapsülü bildirim genişliğine açar; kapanma denetimi bildirimden bağımsız olmalı.
+            for (int wait = 0; wait < 20 && (window.ActualWidth >= 245 || window.Panel.IsVisible); wait++)
+            {
+                window.ClearNotice();
+                await Task.Delay(100);
+            }
+            Require(window.ActualWidth < 245 && !window.Panel.IsVisible,
+                $"Kapsül animasyonla kapandı (genişlik {window.ActualWidth:0}, panel {(window.Panel.IsVisible ? "açık" : "kapalı")}, etkinlik {window.Activities.Count})");
             window.UpdateHover(0, atEdge: true, overPanel: false);
             window.UpdateHover(250, atEdge: true, overPanel: false);
             Require(!window.Panel.IsVisible, "Elle kapatınca imleç ayrılana kadar yeniden açılmaz");
