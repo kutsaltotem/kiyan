@@ -17,6 +17,24 @@ internal sealed class SettingsHost(CapsuleWindow window)
     internal string? ShortcutPath(int index) => window.ShortcutPath(index);
     internal void AssignShortcut(int index, ShortcutKind kind) => window.AssignShortcut(index, kind);
     internal void RemoveShortcut(int index) => window.UpdateShortcut(index, null);
+    internal void SetShortcut(int index, string path) => window.UpdateShortcut(index, path);
+
+    /// <summary>Boş yuvaları popüler uygulamalarla doldurur ve yuva sayısını yetecek kadar artırır.</summary>
+    internal void FillPopularShortcuts()
+    {
+        var popular = Shortcuts.Popular().Select(p => p.Path)
+            .Where(path => !Enumerable.Range(0, Shortcuts.Count).Any(i => string.Equals(window.ShortcutPath(i), path, StringComparison.OrdinalIgnoreCase))).ToList();
+        int slot = 0, last = -1;
+        foreach (var path in popular)
+        {
+            while (slot < Shortcuts.Count && window.ShortcutPath(slot) is not null) slot++;
+            if (slot >= Shortcuts.Count) break;
+            window.UpdateShortcut(slot, path);
+            last = slot;
+        }
+        int used = Enumerable.Range(0, Shortcuts.Count).Where(i => window.ShortcutPath(i) is not null).DefaultIfEmpty(-1).Max() + 1;
+        if (used > Preferences.LaunchSlots) Update(o => o with { LaunchSlots = used });
+    }
     internal void ClearClipboard() => window.ClearClipShelf();
     internal void Quit() { AppLog.Info("Ayarlar penceresinden kapatıldı"); window.Close(); }
     internal void BackupSettings()

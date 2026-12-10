@@ -562,7 +562,7 @@ internal sealed class SettingsWindow : Window
 
     private IEnumerable<FrameworkElement> LaunchPage()
     {
-        yield return Card("Yuva Sayısı", "Genişletilmiş adadaki hızlı başlatma yuvası sayısı (1–8).",
+        yield return Card("Yuva Sayısı", "Genişletilmiş adadaki hızlı başlatma yuvası sayısı (1–10).",
             Choices(Enumerable.Range(1, Shortcuts.Count).Select(n => ($"{n}", n)).ToArray(), host.Preferences.LaunchSlots,
                 value => host.Update(o => o with { LaunchSlots = value })), "kısayol yuvası ekle");
         yield return Card("Dosya Tepsisi", "Açıkken adaya bırakılan dosyalar kopyalanmaz, pano rafında “Dosya” olarak tutulur; oradan başka bir uygulamaya sürükleyebilir ya da panoya kopyalayabilirsiniz. Kapalıyken aşağıdaki klasöre kopyalanır.",
@@ -571,16 +571,40 @@ internal sealed class SettingsWindow : Window
         drop.Children.Add(PillButton("Klasör seç…", host.PickDropFolder));
         if (host.Preferences.DropFolder is not null) drop.Children.Add(PillButton("Belgeler'e dön", () => host.Update(o => o with { DropFolder = null })));
         yield return Card("Bırakma Alanı Hedef Klasörü", Loc.T("Adaya sürükleyip bıraktığınız dosyalar buraya kopyalanır") + ": " + host.DropFolder, drop, "dosya sürükle bırak");
+        if (Shortcuts.Popular() is { Count: > 0 } popular)
+            yield return Card("Popüler Uygulamalarla Doldur", Loc.T("Boş yuvalara bu bilgisayarda kurulu popüler uygulamaları ve Windows araçlarını yerleştirir") + ": "
+                + string.Join(", ", popular.Select(p => Loc.T(p.Name))),
+                PillButton("Doldur", () => host.FillPopularShortcuts()), "hazır popüler uygulama doldur kısayol");
         for (int i = 0; i < Math.Clamp(host.Preferences.LaunchSlots, 1, Shortcuts.Count); i++)
         {
             int index = i;
             string? path = host.ShortcutPath(index);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(QuickPick(index));
             row.Children.Add(PillButton("Uygulama…", () => host.AssignShortcut(index, ShortcutKind.Application)));
             row.Children.Add(PillButton("Klasör…", () => host.AssignShortcut(index, ShortcutKind.Folder)));
             if (path is not null) row.Children.Add(PillButton("Kaldır", () => host.RemoveShortcut(index), danger: true));
             yield return Card($"Yuva {index + 1}", path ?? "Boş · program, kısayol (.lnk) veya klasör seçin", row, "kısayol uygulama klasör");
         }
+    }
+
+    /// <summary>Yuva için hızlı seçim menüsü (kurulu popüler uygulamalar).</summary>
+    private FrameworkElement QuickPick(int index)
+    {
+        Button? button = null;
+        button = (Button)PillButton("Hızlı seçim ▾", () =>
+        {
+            var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            foreach (var (name, path) in Shortcuts.Popular())
+            {
+                var item = new MenuItem { Header = Loc.T(name) };
+                if (AppIcons.For(path) is { } icon) item.Icon = new Image { Source = icon, Width = 16, Height = 16 };
+                item.Click += (_, _) => host.SetShortcut(index, path);
+                menu.Items.Add(item);
+            }
+            menu.IsOpen = true;
+        });
+        return button;
     }
 
     private IEnumerable<FrameworkElement> TextPage()

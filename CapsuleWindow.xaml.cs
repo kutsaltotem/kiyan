@@ -389,6 +389,16 @@ public partial class CapsuleWindow : Window
         var button = (Button)sender;
         int index = (int)button.Tag;
         var menu = TrackMenu(new ContextMenu { PlacementTarget = button });
+        // Hızlı seçim: kurulu popüler uygulamalar tek tıkla (dosya gezmeden).
+        var quick = new MenuItem { Header = Loc.T("Hızlı seçim") };
+        foreach (var (name, path) in Shortcuts.Popular())
+        {
+            var item = new MenuItem { Header = Loc.T(name) };
+            if (AppIcons.For(path) is { } icon) item.Icon = new Image { Source = icon, Width = 16, Height = 16 };
+            item.Click += (_, _) => { menu.IsOpen = false; UpdateShortcut(index, path); };
+            quick.Items.Add(item);
+        }
+        if (quick.Items.Count > 0) { menu.Items.Add(quick); menu.Items.Add(new Separator()); }
         Add("Uygulama seç…", () => AssignShortcut(index, ShortcutKind.Application));
         Add("Klasör seç…", () => AssignShortcut(index, ShortcutKind.Folder));
         if (shortcutPaths[index] is not null) Add("Kısayolu kaldır", () => UpdateShortcut(index, null));

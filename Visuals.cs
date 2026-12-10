@@ -222,7 +222,9 @@ internal static class AppIcons
         ImageSource? image = null;
         try
         {
-            using var icon = System.Drawing.Icon.ExtractAssociatedIcon(path);
+            // Kısayolun kendi simgesinde Windows'un kısayol oku olur; simge kısayolun hedefinden (ya da simge yolundan) alınır.
+            string iconPath = Path.GetExtension(path).Equals(".lnk", StringComparison.OrdinalIgnoreCase) ? LinkIconSource(path) ?? path : path;
+            using var icon = System.Drawing.Icon.ExtractAssociatedIcon(iconPath);
             if (icon is not null)
             {
                 var source = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty,
@@ -235,5 +237,28 @@ internal static class AppIcons
             or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException) { }
         Cache[path] = image;
         return image;
+    }
+
+    /// <summary>.lnk'nin simge dosyası ya da hedef programı (WScript.Shell ile okunur); bulunamazsa null.</summary>
+    private static string? LinkIconSource(string link)
+    {
+        try
+        {
+            var type = Type.GetTypeFromProgID("WScript.Shell");
+            if (type is null) return null;
+            dynamic shell = Activator.CreateInstance(type)!;
+            try
+            {
+                dynamic shortcut = shell.CreateShortcut(link);
+                string iconLocation = (string)shortcut.IconLocation;
+                string iconFile = Environment.ExpandEnvironmentVariables(iconLocation.Split(',')[0]);
+                if (iconFile.Length > 0 && File.Exists(iconFile) && !iconFile.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return iconFile;
+                string target = Environment.ExpandEnvironmentVariables((string)shortcut.TargetPath);
+                return target.Length > 0 && File.Exists(target) ? target : null;
+            }
+            finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
+        }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException
+            or InvalidCastException or ArgumentException) { return null; }
     }
 }
