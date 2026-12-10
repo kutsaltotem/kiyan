@@ -666,8 +666,6 @@ public partial class CapsuleWindow : Window
     private void PlaceAndCheck()
     {
         if (handle == IntPtr.Zero || hiddenByGesture) return;
-        // Menü ya da seçim/onay penceresi açıkken yeniden konumlandırma kapsülü "en üstte" katmana geri koyup onları örtüyordu.
-        if (openMenus > 0 || Dialogs.Open > 0) return;
         var screen = Display();
         if (!test && preferences.HideFullscreen && Native.HasFullscreen(handle, screen))
         {
@@ -686,7 +684,9 @@ public partial class CapsuleWindow : Window
         else if (!expanded && Environment.TickCount64 > animationsSettleAt) EnsureCompactSize();
         Native.Place(handle, AvailableWorkArea(screen), ActualWidth > 0 ? ActualWidth : Width,
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge,
-            CurrentLayout().Inset * UiScale, HorizontalOffset, test);
+            CurrentLayout().Inset * UiScale, HorizontalOffset, test,
+            // Menü ya da seçim/onay penceresi açıkken kapsül yerinde kalır ama onların üstüne çıkmaz.
+            raise: openMenus == 0 && Dialogs.Open == 0);
         PlaceCompanions();
     }
 
@@ -786,9 +786,34 @@ public partial class CapsuleWindow : Window
     private ContextMenu TrackMenu(ContextMenu menu)
     {
         openMenus++;
-        menu.Closed += (_, _) => { openMenus = Math.Max(0, openMenus - 1); leftPanelAt = null; };
+        // Kapsül odak almadığından menü dışına (başka uygulamaya) tıklanınca WPF menüyü kapatmıyor; dışarı tıklama izlenir.
+        ClickWatcher? watch = null;
+        menu.Opened += (_, _) => watch ??= new ClickWatcher((x, y) => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (menu.IsOpen && !PointerOverMenu(menu, x, y)) menu.IsOpen = false;
+        })));
+        menu.Closed += (_, _) => { watch?.Dispose(); watch = null; openMenus = Math.Max(0, openMenus - 1); leftPanelAt = null; PlaceAndCheck(); };
         return menu;
     }
+
+    /// <summary>İmleç menünün ya da açık alt menülerinin üzerinde mi (ekran koordinatıyla; IsMouseOver popup'ta güvenilmez).</summary>
+    private static bool PointerOverMenu(ContextMenu menu, int x, int y)
+    {
+        return Hit(menu) || IsSubmenuHit(menu);
+        bool Hit(FrameworkElement element)
+        {
+            if (!element.IsVisible || PresentationSource.FromVisual(element) is null) return false;
+            var topLeft = element.PointToScreen(new Point(0, 0));
+            var bottomRight = element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight));
+            return x >= topLeft.X && x <= bottomRight.X && y >= topLeft.Y && y <= bottomRight.Y;
+        }
+        bool IsSubmenuHit(ItemsControl parent) => parent.Items.OfType<MenuItem>().Any(item => item.IsSubmenuOpen
+            && (System.Windows.Controls.Primitives.Popup?)item.Template.FindName("PART_Popup", item) is { Child: FrameworkElement child }
+            && (Hit(child) || IsSubmenuHit(item)));
+    }
+
+    private static bool IsSubmenuUnderMouse(ItemsControl menu) =>
+        menu.Items.OfType<MenuItem>().Any(item => item.IsSubmenuOpen && (item.IsMouseOver || IsSubmenuUnderMouse(item)));
 
     private void CheckRetract()
     {

@@ -68,7 +68,11 @@ internal sealed class Shortcuts
 
     internal static string Label(string path)
     {
+        // Hızlı seçimdeki uygulamalar kendi adıyla (ör. explorer.exe → Dosya Gezgini); diğerleri uzantısız dosya adıyla.
+        foreach (var (popularName, popularPath) in Popular())
+            if (string.Equals(popularPath, path, StringComparison.OrdinalIgnoreCase)) return Loc.T(popularName);
         string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        if (Path.GetExtension(name).ToLowerInvariant() is ".lnk" or ".exe") name = Path.GetFileNameWithoutExtension(name);
         return name.Length == 0 ? path : name;
     }
 

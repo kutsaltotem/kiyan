@@ -53,6 +53,18 @@ internal static class Native
     internal static bool IsPassive(IntPtr window) => (GetWindowLongW(window, -20) & ExNoActivate) != 0;
     internal static IntPtr Foreground => GetForegroundWindow();
 
+    /// <summary>Tuş / fare düğmesi şu an basılı mı (sistem geneli).</summary>
+    internal static bool CursorPosition(out int x, out int y)
+    {
+        bool ok = GetCursorPos(out Point point); x = point.X; y = point.Y; return ok;
+    }
+
+    internal static bool AsyncKey(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
+
+    /// <summary>Tuş / düğme şu an basılı ya da son sorgudan beri basılıp bırakıldı mı (kısa tıklamaları kaçırmaz).</summary>
+    internal static bool AsyncKeyHit(int key) => (GetAsyncKeyState(key) & 0x8001) != 0;
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+
     /// <summary>
     /// Pencereyi öne getirir. Kapsül odak almadığı için Kiyan çoğu zaman ön plandaki uygulama değildir; Windows bu durumda
     /// SetForegroundWindow'u reddeder ve pencere görev çubuğunda yanıp söner. SwitchToThisWindow (Alt+Tab ile aynı yol)
@@ -89,7 +101,7 @@ internal static class Native
     }
 
     internal static void Place(IntPtr window, Rectangle work, double width, double height, DockEdge edge, double inset,
-        int offset, bool test)
+        int offset, bool test, bool raise = true)
     {
         if (test)
         {
@@ -99,7 +111,8 @@ internal static class Native
         double scale = DpiScale(window);
         var (x, y) = Anchor(work.Left, work.Top, work.Right, work.Bottom,
             (int)Math.Round(width * scale), (int)Math.Round(height * scale), (int)Math.Round(inset * scale), edge, offset);
-        SetWindowPos(window, Topmost, x, y, 0, 0, NoSize | NoActivate);
+        // raise=false: menü / iletişim penceresi açıkken konum düzelir ama kapsül onların üstüne çıkmaz.
+        SetWindowPos(window, raise ? Topmost : IntPtr.Zero, x, y, 0, 0, NoSize | NoActivate | (raise ? 0u : 0x0004u));
     }
 
     /// <summary>Konumu ve sırayı değiştirmeden yalnız fiziksel boyutu ayarlar.</summary>
