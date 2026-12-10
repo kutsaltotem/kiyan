@@ -757,11 +757,11 @@ internal static class SelfTest
             // Bekleyen ama başlamamış güncelleme (StateFlags 6: kurulu + güncelleme gerekli) etkinlik sayılmaz.
             File.WriteAllText(steamFile, "\"AppState\"\n{\n\"appid\"\t\t\"1\"\n\"name\"\t\t\"Deneme\"\n\"StateFlags\"\t\t\"6\"\n\"BytesToDownload\"\t\t\"1000\"\n\"BytesDownloaded\"\t\t\"0\"\n}");
             Require(SteamWatch.Parse(steamFile) is null, "Steam bekleyen güncelleme %0'da takılmaz");
-            // İlerleme, seyrek güncellenen dosyadan değil downloading klasöründen okunur.
-            Directory.CreateDirectory(Path.Combine(folder, "downloading", "1"));
-            File.WriteAllBytes(Path.Combine(folder, "downloading", "1", "parca.bin"), new byte[600]);
-            File.WriteAllText(steamFile, "\"AppState\"\n{\n\"appid\"\t\t\"1\"\n\"name\"\t\t\"Deneme\"\n\"StateFlags\"\t\t\"1030\"\n\"BytesToDownload\"\t\t\"1000\"\n\"BytesDownloaded\"\t\t\"0\"\n}");
-            Require(SteamWatch.Parse(steamFile) is { Percent: 60, Updating: true }, "Steam ilerlemesi indirme klasöründen");
+            // İndirme sürerken ilerleme indirilen bayta göre (250/500 = %50), indirme bitince diske yazmaya göre (300/1000).
+            File.WriteAllText(steamFile, "\"AppState\"\n{\n\"appid\"\t\t\"1\"\n\"name\"\t\t\"Deneme\"\n\"StateFlags\"\t\t\"1030\"\n\"BytesToDownload\"\t\t\"500\"\n\"BytesDownloaded\"\t\t\"250\"\n\"BytesToStage\"\t\t\"1000\"\n\"BytesStaged\"\t\t\"100\"\n}");
+            Require(SteamWatch.Parse(steamFile) is { Percent: 50, Updating: true }, "Steam indirme ilerlemesi");
+            File.WriteAllText(steamFile, "\"AppState\"\n{\n\"appid\"\t\t\"1\"\n\"name\"\t\t\"Deneme\"\n\"StateFlags\"\t\t\"1030\"\n\"BytesToDownload\"\t\t\"500\"\n\"BytesDownloaded\"\t\t\"500\"\n\"BytesToStage\"\t\t\"1000\"\n\"BytesStaged\"\t\t\"300\"\n}");
+            Require(SteamWatch.Parse(steamFile) is { Percent: 30 }, "Steam diske yazma ilerlemesi");
             Require(UsbDeviceWatcher.InstanceFromPath(@"\\?\USB#VID_2DC8&PID_3016#74FA23A084#{a5dcbf10-6530-11d2-901f-00c04fb951ed}") == @"USB\VID_2DC8&PID_3016\74FA23A084"
                 && UsbDeviceWatcher.GamepadMaker(@"USB\VID_2DC8&PID_3016\74FA23A084") == "8BitDo kumanda" && UsbDeviceWatcher.GamepadMaker(@"USB\VID_046D&PID_C52B\1") is null,
                 "USB cihaz yolu ve kumanda üreticisi");

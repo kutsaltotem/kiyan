@@ -225,7 +225,7 @@ internal static class SteamWatch
             try { manifests = new DirectoryInfo(library).GetFiles("appmanifest_*.acf"); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
             foreach (var file in manifests.Where(f => DateTime.Now - f.LastWriteTime < TimeSpan.FromHours(6)))
-                if (Parse(file.FullName) is { } job) jobs.Add(job);
+                if (Parse(file.FullName) is { } job) jobs.Add(SteamLive.Adjust(job));
         }
         return jobs;
     }
@@ -242,11 +242,10 @@ internal static class SteamWatch
         long toStage = Number("BytesToStage"), staged = Number("BytesStaged");
         if (!IsRunning(flags)) return null;
         string appId = Value("appid");
-        // Steam bildirim dosyasına ilerlemeyi seyrek yazar; indirme sırasında asıl ilerleme downloading\<appid> klasörünün boyutudur.
-        long folder = toDownload > 0 && downloaded < toDownload ? FolderSize(Path.Combine(Path.GetDirectoryName(manifest)!, "downloading", appId)) : 0;
-        bool downloading = toDownload > 0 && Math.Max(downloaded, folder) < toDownload;
-        long total = downloading ? toDownload : Math.Max(toStage, toDownload);
-        long done = downloading ? Math.Min(toDownload, Math.Max(downloaded, folder)) : toStage > 0 ? staged : downloaded;
+        // İndirme bitmediyse ilerleme indirilen bayttır (Steam arayüzü de bunu gösterir); sonra diske yazma (staging).
+        bool downloading = toDownload > 0 && downloaded < toDownload;
+        long total = downloading ? toDownload : toStage > 0 ? toStage : toDownload;
+        long done = downloading ? downloaded : toStage > 0 ? staged : downloaded;
         return new(appId, Value("name"), done, total, (flags & 4) != 0);
     }
 
@@ -257,16 +256,87 @@ internal static class SteamWatch
     /// </summary>
     internal static bool IsRunning(int flags) =>
         (flags & 512) == 0 && (flags & (256 | 1024 | 262144 | 524288 | 1048576 | 2097152 | 4194304)) != 0;
+}
 
-    private static long FolderSize(string folder)
+/// <summary>
+/// Steam ilerlemeyi appmanifest'e yalnız indirme durunca yazar; indirme sürerken dosyadaki sayı donar. Canlı ilerleme için:
+/// Steam günlüğü (logs\content_log.txt) "App update changed : …Downloading" satırını anında yazar; o sürede ağ kartlarına
+/// gelen baytlar Steam'in son yazdığı değerin üstüne eklenir. Steam yeni değer yazınca tahmin sıfırlanır. Tahmin, Steam
+/// doğrulayana kadar indirmenin %99'unu geçmez. Diskteki klasör boyutu kullanılmaz: Steam dosyaları baştan tam boyutta ayırır.
+/// </summary>
+internal static class SteamLive
+{
+    private static readonly Dictionary<string, (long Recorded, long Extra)> estimates = new();
+    private static readonly HashSet<string> downloading = new();
+    private static readonly Regex Change = new(@"AppID (\d+) App update changed : (.*)$", RegexOptions.Compiled);
+    private static long logPosition = -1, lastReceived = -1;
+
+    internal static SteamJob Adjust(SteamJob job)
+    {
+        Tick();
+        bool inDownload = job.Total > 0 && job.Done < job.Total && downloading.Contains(job.AppId);
+        if (!estimates.TryGetValue(job.AppId, out var e) || e.Recorded != job.Done) e = (job.Done, 0);
+        estimates[job.AppId] = e;
+        if (!inDownload || e.Extra <= 0) return job;
+        long estimate = Math.Min(job.Done + e.Extra, job.Total * 99 / 100);
+        return job with { Done = Math.Max(job.Done, estimate) };
+    }
+
+    private static DateTime lastTick;
+
+    /// <summary>Günlükteki yeni satırları okur, indirme süren uygulamalara son ölçümden beri gelen baytları ekler.</summary>
+    private static void Tick()
+    {
+        if (DateTime.UtcNow - lastTick < TimeSpan.FromSeconds(1)) return; // aynı örneklemede birden çok iş
+        lastTick = DateTime.UtcNow;
+        ReadLog();
+        long received = Received();
+        if (lastReceived >= 0 && received >= lastReceived && downloading.Count > 0)
+        {
+            long share = (received - lastReceived) / downloading.Count;
+            foreach (var id in downloading)
+                if (estimates.TryGetValue(id, out var e)) estimates[id] = (e.Recorded, e.Extra + share);
+        }
+        lastReceived = received;
+    }
+
+    private static void ReadLog()
     {
         try
         {
-            if (!Directory.Exists(folder)) return 0;
-            long sum = 0;
-            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)) sum += file.Length;
-            return sum;
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
+            if (key?.GetValue("SteamPath") is not string steam) return;
+            string log = Path.Combine(steam.Replace('/', '\\'), "logs", "content_log.txt");
+            using var stream = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (logPosition < 0 || logPosition > stream.Length) logPosition = Math.Max(0, stream.Length - 64 * 1024);
+            stream.Seek(logPosition, SeekOrigin.Begin);
+            using var reader = new StreamReader(stream);
+            string? line;
+            while ((line = reader.ReadLine()) is not null)
+            {
+                var match = Change.Match(line);
+                if (!match.Success) continue;
+                if (match.Groups[2].Value.Contains("Downloading", StringComparison.Ordinal)
+                    && !match.Groups[2].Value.Contains("Stopping", StringComparison.Ordinal)) downloading.Add(match.Groups[1].Value);
+                else downloading.Remove(match.Groups[1].Value);
+            }
+            logPosition = stream.Length;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return 0; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+    }
+
+    private static long Received()
+    {
+        long sum = 0;
+        try
+        {
+            foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                if (nic.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up
+                    && nic.NetworkInterfaceType is not System.Net.NetworkInformation.NetworkInterfaceType.Loopback
+                    and not System.Net.NetworkInformation.NetworkInterfaceType.Tunnel)
+                    sum += nic.GetIPStatistics().BytesReceived;
+        }
+        catch (System.Net.NetworkInformation.NetworkInformationException) { }
+        return sum;
     }
 }
