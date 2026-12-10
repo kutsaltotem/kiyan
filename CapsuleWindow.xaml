@@ -20,6 +20,11 @@
     <SolidColorBrush x:Key="Warning" Color="#FFB547"/>
     <SolidColorBrush x:Key="DangerFill" Color="#3A1618"/>
     <SolidColorBrush x:Key="ButtonOutline" Color="Transparent"/>
+    <!-- Ekolayzer çubukları; ApplyPalette temaya göre değiştirir (koyu temada bu değer korunur). -->
+    <LinearGradientBrush x:Key="EqBar" StartPoint="0,1" EndPoint="0,0">
+      <GradientStop Color="#2F8CFF" Offset="0"/>
+      <GradientStop Color="#6FDDC0" Offset="1"/>
+    </LinearGradientBrush>
     <Style x:Key="KiyanFocus">
       <Setter Property="Control.Template">
         <Setter.Value>
@@ -76,14 +81,8 @@
             <Grid>
               <Border x:Name="PART_Track" Background="Transparent"/>
               <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="Transparent"/>
-              <local:EqBars Level="{Binding Value, RelativeSource={RelativeSource TemplatedParent}}" Bars="5">
-                <local:EqBars.BarBrush>
-                  <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
-                    <GradientStop Color="#2F8CFF" Offset="0"/>
-                    <GradientStop Color="#6FDDC0" Offset="1"/>
-                  </LinearGradientBrush>
-                </local:EqBars.BarBrush>
-              </local:EqBars>
+              <local:EqBars Level="{Binding Value, RelativeSource={RelativeSource TemplatedParent}}" Bars="5"
+                            BarBrush="{DynamicResource EqBar}"/>
             </Grid>
           </ControlTemplate>
         </Setter.Value>
@@ -336,14 +335,7 @@
           <Border x:Name="EmptyHeaderSpace" Grid.Column="4" Width="32" Background="Transparent" Visibility="Collapsed"
                   ToolTip="Çift tıklayarak ince şeride geç"/>
           <Grid Grid.Column="5" Width="18" VerticalAlignment="Center" Margin="4,0,0,0">
-            <local:EqBars x:Name="HeaderEq" Height="13" Bars="4" Visibility="Collapsed">
-              <local:EqBars.BarBrush>
-                <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
-                  <GradientStop Color="#2F8CFF" Offset="0"/>
-                  <GradientStop Color="#6FDDC0" Offset="1"/>
-                </LinearGradientBrush>
-              </local:EqBars.BarBrush>
-            </local:EqBars>
+            <local:EqBars x:Name="HeaderEq" Height="13" Bars="4" Visibility="Collapsed" BarBrush="{DynamicResource EqBar}"/>
             <Path x:Name="HeaderChevron" Width="10" Height="6" Stretch="Fill" Stroke="{DynamicResource MutedInk}" StrokeThickness="1.6"
                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 0,0 L 5,5 L 10,0" HorizontalAlignment="Center"/>
           </Grid>

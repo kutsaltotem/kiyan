@@ -123,7 +123,8 @@ public partial class CapsuleWindow
         lyricStamp = Environment.TickCount64;
         lyricPlaying = track.Playing;
         if (!preferences.Lyrics || IsDemo || track.Sources == 0) { UpdateLyric(); return; }
-        string artist = track.Detail == Loc.T("Windows medya oturumu") ? "" : track.Detail;
+        // Track.Detail çevrilmemiş ham değerdir; Loc.T ile karşılaştırmak İngilizcede yer tutucuyu sanatçı sanıyordu.
+        string artist = track.Detail == TrackChange.NoArtistDetail ? "" : track.Detail;
         string key = artist + "\n" + track.Title;
         if (key == lyricKey) { UpdateLyric(); return; }
         lyricKey = key;

@@ -54,7 +54,11 @@ internal record OverlayPreferences(string Monitor = "", DockEdge Edge = DockEdge
                 if (value is not null)
                     return value with
                     {
-                        Edge = Enum.IsDefined(value.Edge) ? value.Edge : DockEdge.Top,
+                        // Elle düzenlenmiş dosyada "null" gelen dizeler başlangıçta Split/karşılaştırmada çökmesin.
+                        Monitor = value.Monitor ?? "",
+                        ClipExclusions = value.ClipExclusions ?? "",
+                        Language = Enum.IsDefined(value.Language) ? value.Language : UiLanguage.Turkish,
+                        Edge =Enum.IsDefined(value.Edge) ? value.Edge : DockEdge.Top,
                         Colors = Enum.IsDefined(value.Colors) ? value.Colors : ColorMode.Dark,
                         Shake = Enum.IsDefined(value.Shake) ? value.Shake : ShakeSensitivity.Off,
                         Accent = Enum.IsDefined(value.Accent) ? value.Accent : AccentChoice.Mint,

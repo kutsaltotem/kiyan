@@ -41,15 +41,18 @@ public partial class CapsuleWindow
         // "Albüm kapağı" vurgusunda zaman çizgisi de kapak rengini alır.
         SetBrush("Seek", artworkColor is not null && !contrast ? palette.Accent : palette.Seek);
         SetBrush("Selected", palette.Selected);
-        SetBrush("SeekTrack", palette.Surface.R < 128 ? Color.FromRgb(0x4A, 0x4B, 0x52) : Color.FromRgb(0xB8, 0xBB, 0xC4));
-        SetBrush("Danger", palette.Surface.R < 128 ? Color.FromRgb(0xFF, 0x7A, 0x7A) : Color.FromRgb(0xB4, 0x23, 0x23));
-        SetBrush("DangerFill", palette.Surface.R < 128 ? Color.FromRgb(0x3A, 0x16, 0x18) : Color.FromRgb(0xF6, 0xD9, 0xD9));
+        SetBrush("SeekTrack", palette.SeekTrack);
+        SetBrush("Danger", palette.Danger);
+        SetBrush("DangerFill", palette.DangerFill);
         SetBrush("Outline", palette.Outline);
         SetBrush("ControlFill", palette.ControlFill);
         SetBrush("MutedInk", palette.MutedInk);
         SetBrush("Accent", palette.Accent);
         SetBrush("AccentInk", palette.AccentInk);
         SetBrush("ButtonOutline", contrast ? SystemColors.WindowTextColor : Colors.Transparent);
+        var eq = new LinearGradientBrush(palette.EqLow, palette.EqHigh, new Point(0, 1), new Point(0, 0));
+        eq.Freeze();
+        Resources["EqBar"] = eq;
         Foreground = (Brush)Resources["Ink"];
         UpdateArtworkWash();
         PaletteChanged?.Invoke();
