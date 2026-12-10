@@ -248,6 +248,7 @@ internal static class SelfTest
                 "Kapsülün erişilebilir adı ve klavye denetimi");
             ((IInvokeProvider)headerPeer.GetPattern(PatternInterface.Invoke)).Invoke();
             await Task.Delay(320);
+            for (int wait = 0; wait < 20 && !(window.ActualWidth > window.ExpectedExpandedWidth - 15 && window.Panel.IsVisible); wait++) await Task.Delay(100);
             Require(window.ActualWidth > window.ExpectedExpandedWidth - 15 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
             Require(AutomationProperties.GetItemStatus(window.Header) == "Genişletildi", "Kapsülün açık durumu");
             Require(window.PeakMeter.IsVisible && window.PeakMeter.Value == 62, "Sentetik sinyal göstergesi");
@@ -548,7 +549,8 @@ internal static class SelfTest
             Require(demoShelf.Entries.Count == 0 && !File.Exists(shelfFile), "Raf temizleme, şifreli dosya kaldırıldı");
             results.Add("Pano: Beş kategori, tekrar kaydının önlenmesi, filtre, kopyalama, görsel taşıma nesnesi, sentetik değişiklik algılama, geçmiş dışı işareti, DPAPI yaz/oku ve temizleme geçti. Sistem panosuna erişilmedi.");
             Click(window.Header);
-            await Task.Delay(320);
+            // Yavaş makinede (GitHub Actions) animasyon 320 ms'de bitmeyebilir: en fazla 2 sn bekle.
+            for (int wait = 0; wait < 20 && (window.ActualWidth >= 245 || window.Panel.IsVisible); wait++) await Task.Delay(100);
             Require(window.ActualWidth < 245 && !window.Panel.IsVisible, "Kapsül animasyonla kapandı");
             window.UpdateHover(0, atEdge: true, overPanel: false);
             window.UpdateHover(250, atEdge: true, overPanel: false);
