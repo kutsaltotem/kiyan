@@ -23,10 +23,10 @@ public partial class CapsuleWindow
         if (thinBefore != ThinNow && !expanded) Dispatcher.BeginInvoke(new Action(ApplyNoticeLayout));
         mediaHeader = track is { CanToggle: true } or { Playing: true } ? track.Title : Loc.T("Kiyan · Medya");
         // Gerçek parça değişimi: oturum varken kimlik (uygulama, başlık, sanatçı) değişti. İlk açılışta ve oturum
-        // gelip giderken geçiş yapılmaz; aynı parçanın periyodik okumaları kimliği değiştirmez.
-        string? identity = track is { Sources: > 0 } ? track.App + "\n" + track.Title + "\n" + track.Detail : null;
-        bool trackChanged = shownTrackIdentity is not null && identity is not null && identity != shownTrackIdentity;
-        shownTrackIdentity = identity;
+        // gelip giderken geçiş yapılmaz; aynı parçanın periyodik okumaları ve sonradan gelen sanatçı/başlık
+        // (metadata yenilemesi) geçişi ikinci kez oynatmaz.
+        bool trackChanged = TrackChange.IsNewTrack(shownTrack, track);
+        shownTrack = track is { Sources: > 0 } ? track : null;
         long now = Environment.TickCount64;
         if (trackChanged) trackChangedAt = now;
         ImageSource? artwork = track?.Artwork;
@@ -46,12 +46,15 @@ public partial class CapsuleWindow
         UpdateTicker();
         if (trackChanged) FadeInTrackVisuals(includeTitle: true);
         // Windows kapağı çoğu zaman parçadan bir okuma sonra gelir; bu gecikmeli kapak da yumuşak belirsin.
-        else if (artworkChanged && artwork is not null && now - trackChangedAt < LateArtworkWindow) FadeInTrackVisuals(includeTitle: false);
+        // Parça geçişi hâlâ sürüyorsa kapak zaten 0'dan çıkıyor; baştan başlatmak görünür bir sıçrama yapardı.
+        else if (artworkChanged && artwork is not null && now - trackChangedAt is >= TrackFadeMs and < LateArtworkWindow)
+            FadeInTrackVisuals(includeTitle: false);
     }
 
     private const long LateArtworkWindow = 3000;
-    private static readonly Duration TrackFade = new(TimeSpan.FromMilliseconds(200));
-    private string? shownTrackIdentity;
+    private const int TrackFadeMs = 200;
+    private static readonly Duration TrackFade = new(TimeSpan.FromMilliseconds(TrackFadeMs));
+    private Track? shownTrack;
     private long trackChangedAt = long.MinValue / 2;
 
     /// <summary>

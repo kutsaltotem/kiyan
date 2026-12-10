@@ -53,6 +53,32 @@ internal static class SelfTest
                     $"Kapaksız albüm vurgusu Nane'ye düşer ({mode})");
             Require(OverlayPalette.Create(ColorMode.Dark, AccentChoice.Artwork, true, artworkAccent: Colors.Red).Accent == SystemColors.HighlightColor,
                 "Yüksek kontrastta albüm vurgusu sistem rengidir");
+            // Pano kayıt etiketi (Seek, 9.5 pt) kayıt zemininde ve yüzeyde; Rafı temizle simgesi kendi zemininde okunur kalmalı.
+            foreach (ColorMode mode in new[] { ColorMode.Dark, ColorMode.Light })
+                foreach (var surface in Enum.GetValues<SurfaceStyle>())
+                {
+                    var palette = OverlayPalette.Create(mode, AccentChoice.Mint, false, surface: surface);
+                    Require(OverlayPalette.Contrast(palette.Seek, palette.ControlFill) >= 4.5 &&
+                        OverlayPalette.Contrast(palette.Seek, palette.Surface) >= 4.5 &&
+                        OverlayPalette.Contrast(palette.Danger, palette.DangerFill) >= 4.5,
+                        $"Küçük etiket ve tehlike rengi kontrastı ({mode}, {surface})");
+                }
+            var contrastPalette = OverlayPalette.Create(ColorMode.Light, AccentChoice.Rose, true);
+            Require(contrastPalette.SeekTrack == SystemColors.GrayTextColor && contrastPalette.Danger == SystemColors.WindowTextColor &&
+                contrastPalette.DangerFill == SystemColors.WindowColor, "Yüksek kontrastta iz ve tehlike renkleri sistemden gelir");
+            // Ekolayzer çubukları: koyu temada eski mavi→nane gradyanı aynen kalır; açık temada iki uç da zeminde ≥3:1;
+            // yüksek kontrastta sistem vurgu rengidir.
+            var darkEq = OverlayPalette.Create(ColorMode.Dark, AccentChoice.Violet, false);
+            Require(darkEq.EqLow == Color.FromRgb(0x2F, 0x8C, 0xFF) && darkEq.EqHigh == Color.FromRgb(0x6F, 0xDD, 0xC0),
+                "Koyu temada ekolayzer gradyanı değişmez");
+            foreach (var accent in Enum.GetValues<AccentChoice>())
+            {
+                var lightEq = OverlayPalette.Create(ColorMode.Light, accent, false, systemAccent: Colors.Yellow, artworkAccent: Colors.Yellow);
+                Require(OverlayPalette.Contrast(lightEq.EqLow, lightEq.Surface) >= 3 && OverlayPalette.Contrast(lightEq.EqHigh, lightEq.Surface) >= 3,
+                    $"Açık temada ekolayzer çubukları görünür ({accent})");
+            }
+            Require(contrastPalette.EqLow == SystemColors.HighlightColor && contrastPalette.EqHigh == SystemColors.HighlightColor,
+                "Yüksek kontrastta ekolayzer sistem vurgu rengidir");
             byte[] Pixels(byte b, byte g, byte r)
             {
                 var data = new byte[12 * 12 * 4];
@@ -61,6 +87,30 @@ internal static class SelfTest
             }
             Require(ArtworkAccent.Pick(Pixels(128, 128, 128)) is null && ArtworkAccent.Pick(Pixels(8, 8, 8)) is null
                 && ArtworkAccent.Pick(Pixels(20, 30, 220)) is { R: > 200, G: < 60, B: < 60 }, "Kapak tonu seçimi: gri ve karanlıkta varsayılan");
+            var song = new MediaIdentity("Spotify", "Kıyı", "Ada", "Deniz");
+            Require(MediaIdentity.Step(null, song, true, false) == ArtworkStep.Clear
+                && MediaIdentity.Step(song, song, true, true) == ArtworkStep.Keep
+                && MediaIdentity.Step(song, song, false, true) == ArtworkStep.Clear
+                && MediaIdentity.Step(song with { Artist = "" }, song, true, true) == ArtworkStep.Keep
+                && MediaIdentity.Step(song with { Title = "" }, song, true, true) == ArtworkStep.Keep
+                && MediaIdentity.Step(song with { Album = "" }, song, true, true) == ArtworkStep.Keep
+                && MediaIdentity.Step(song, song with { Album = "Deniz (Deluxe)" }, true, true) == ArtworkStep.KeepAndReload
+                && MediaIdentity.Step(song, song with { Title = "Cam" }, true, true) == ArtworkStep.KeepSameAlbum
+                && MediaIdentity.Step(song, song with { Title = "Cam" }, true, false) == ArtworkStep.Clear
+                && MediaIdentity.Step(song, song with { Title = "Cam", Album = "Başka" }, true, true) == ArtworkStep.Clear
+                && MediaIdentity.Step(song, song with { Title = "Cam", Album = "" }, true, true) == ArtworkStep.Clear
+                && MediaIdentity.Step(song, song with { Artist = "Başka" }, true, true) == ArtworkStep.Clear
+                && MediaIdentity.Step(song, song with { App = "Chrome" }, true, true) == ArtworkStep.Clear,
+                "Kapak: parça değişimi, aynı albüm ve metadata yenilemesi ayrılır");
+            var shownSong = new Track("Kıyı", "Ada", Sources: 1, App: "Spotify");
+            Require(!TrackChange.IsNewTrack(null, shownSong) && !TrackChange.IsNewTrack(shownSong, shownSong with { Playing = true, Position = 9 })
+                && !TrackChange.IsNewTrack(shownSong with { Detail = TrackChange.NoArtistDetail }, shownSong)
+                && !TrackChange.IsNewTrack(shownSong with { Title = TrackChange.UntitledTitle }, shownSong)
+                && !TrackChange.IsNewTrack(shownSong, shownSong with { Sources = 0 })
+                && TrackChange.IsNewTrack(shownSong, shownSong with { Title = "Cam" })
+                && TrackChange.IsNewTrack(shownSong, shownSong with { Detail = "Başka" })
+                && TrackChange.IsNewTrack(shownSong, shownSong with { App = "Radyo" }),
+                "Geç gelen sanatçı/başlık parça geçişini yeniden oynatmaz");
             var windowsTheme = new Windows.UI.ViewManagement.UISettings();
             var systemAccent = windowsTheme.GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
             Require(systemAccent.A > 0, "Windows vurgu rengi salt okunur erişilebilir");
@@ -414,6 +464,13 @@ internal static class SelfTest
                 && new OverlayPreferences() is { Surface: SurfaceStyle.Black, Seek: SeekStyle.Classic, SideOffset: 0, LineThickness: 4,
                     AutoRetract: true, TrackPopup: false, TimerSound: true, LaunchAtStartup: false, ClipLimit: 20 },
                 "Yüzey, ilerleme stili, yan konum, çizgi kalınlığı, geri çekilme, bildirim ve pano sınırı tercihleri");
+            File.WriteAllText(settings, "{\"Monitor\":null,\"ClipExclusions\":null,\"Language\":7,\"ClipLimit\":30}");
+            Require(OverlayPreferences.Load(settings) is { Monitor: "", ClipExclusions: "", Language: UiLanguage.Turkish, ClipLimit: 30 }
+                && OverlayPreferences.Load(settings).ClipExclusions.Split(',', StringSplitOptions.RemoveEmptyEntries).Length == 0,
+                "Elle düzenlenmiş tercihte null dize ve geçersiz dil varsayılana döner");
+            File.WriteAllText(settings, "{\"ClipExclusions\":\"Parola,Kasa\",\"Language\":1}");
+            Require(OverlayPreferences.Load(settings) is { ClipExclusions: "Parola,Kasa", Language: UiLanguage.English },
+                "Geçerli pano dışlamaları ve dil korunur");
             File.Delete(sampleApp);
             launched = null;
             Click(ShortcutButton(1));

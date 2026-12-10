@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiyan kapsülü — temsili önizleme (Windows uygulaması değil)</title>
+<!--
+  TEMSİLİ ÖNİZLEME. Bu dosya çalışan Kiyan.exe değildir; WPF çizimini, yazı tipi ölçümünü,
+  DWM gölgesini, gerçek medya oturumunu veya kapak örneklemesini taklit etmez.
+  Harici kaynak yok: yazı tipi, görsel ve betik bu dosyanın içindedir.
+  Değerlerin kaynağı (değişirse burayı da güncelle):
+    - Boyutlar ve köşe yarıçapları: DockLayout.cs (TopWidth 224, CapsuleHeight 34, ExpandedWidth 340, ExpandedHeight 228)
+    - Renkler: OverlayPalette.cs (Siyah/Düz yüzey, Nane vurgu; EqLow/EqHigh → CapsuleWindow.xaml "EqBar")
+    - Açılış/kapanış: CapsuleWindow.xaml.cs (230 ms; açılışta BackEase .16, kapanışta CubicEase EaseIn;
+      panel opaklığı açılışta 180 ms EaseOut, kapanışta 95 ms EaseIn)
+    - Parça geçişi: CapsuleWindow.Appearance.cs (200 ms, opaklık 0 → temel değer, CubicEase EaseOut;
+      geç gelen kapak 200–3000 ms aralığında yalnız kendi başına belirir)
+-->
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+         background: #6b7078; color: #111; }
+  header.page { padding: 14px 20px; background: #23252b; color: #f0f0f2; }
+  header.page h1 { font-size: 15px; margin: 0 0 4px; }
+  header.page p { margin: 0; font-size: 12px; color: #c4c6cc; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 20px; background: #2d3037; color: #eee; align-items: center; }
+  .controls button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 1px solid #555a64; background: #3a3e47; color: #fff; cursor: pointer; }
+  .controls button:focus-visible, .controls input:focus-visible { outline: 2px solid #7fb8ff; outline-offset: 2px; }
+  .stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; padding: 16px 20px; }
+  .cell { border-radius: 10px; padding: 10px 12px 18px; min-height: 290px; }
+  .cell h2 { font-size: 12px; margin: 0 0 12px; font-weight: 600; }
+  .cell.dark { background: #2b3a4a; color: #e8eaee; }
+  .cell.light { background: #b9c7d6; color: #111; }
+  .desk { display: flex; justify-content: center; }
+
+  /* ---- Kapsül ---- */
+  .kiyan { --ease-open: cubic-bezier(.34, 1.25, .64, 1); --ease-close: cubic-bezier(.32, 0, .67, 0);
+           position: relative; box-sizing: border-box; overflow: hidden; margin-top: 8px;
+           width: 224px; height: 34px; border-radius: 17px;
+           background: var(--surface); border: 1px solid var(--outline); color: var(--ink);
+           transition: width 230ms var(--ease-close), height 230ms var(--ease-close), border-radius 230ms var(--ease-close); }
+  .kiyan.open { width: 340px; height: 228px; border-radius: 26px;
+                transition-timing-function: var(--ease-open); }
+  .kiyan.dark  { --ink:#F5F5F7; --surface:#000000; --outline:#1F2024; --control:#1B1C20; --muted:#A3A5AD;
+                 --accent:#6FDDC0; --accent-ink:#06281F; --seek:#2F8CFF; --track:#4A4B52; --eq-low:#2F8CFF; --eq-high:#6FDDC0; }
+  .kiyan.light { --ink:#16181C; --surface:#F4F4F6; --outline:#C9CBD2; --control:#E3E4E9; --muted:#50545E;
+                 --accent:#147A62; --accent-ink:#FFFFFF; --seek:#0A5CC8; --track:#B8BBC4; --eq-low:#0A5CC8; --eq-high:#147A62; }
+  .wash { position: absolute; inset: -30px; opacity: .16; filter: blur(40px); pointer-events: none; }
+  .wash svg { width: 100%; height: 100%; }
+
+  .bar { position: absolute; left: 0; right: 0; top: 0; height: 32px; display: flex; align-items: center;
+         gap: 6px; padding: 0 12px 0 6px; transition: opacity 95ms; }
+  .kiyan.open .bar { opacity: 0; pointer-events: none; }
+  .ring { width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; border: 1.2px solid var(--accent); overflow: hidden; flex: none; }
+  .ring svg, .cover svg { width: 100%; height: 100%; display: block; }
+  .bar .title { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar .left { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .eq { display: flex; gap: 2px; align-items: flex-end; height: 13px; width: 18px; }
+  .eq i { flex: 1; border-radius: 1px; background: linear-gradient(to top, var(--eq-low), var(--eq-high)); animation: eq 900ms ease-in-out infinite alternate; }
+  .eq i:nth-child(2) { animation-delay: -300ms; } .eq i:nth-child(3) { animation-delay: -600ms; } .eq i:nth-child(4) { animation-delay: -150ms; }
+  @keyframes eq { from { height: 25%; } to { height: 100%; } }
+
+  .panel { position: absolute; left: 14px; right: 14px; top: 8px; bottom: 12px; opacity: 0; visibility: hidden;
+           transition: opacity 95ms cubic-bezier(.32,0,.67,0), visibility 0s linear 230ms; }
+  .kiyan.open .panel { opacity: 1; visibility: visible; transition: opacity 180ms cubic-bezier(.33,1,.68,1), visibility 0s; }
+  .tabs { height: 32px; display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; }
+  .tabs span { padding: 3px 9px; border-radius: 12px; color: var(--muted); }
+  .tabs span.on { background: var(--accent); color: var(--accent-ink); }
+  .row0 { height: 54px; display: flex; align-items: center; gap: 8px; }
+  .cover { width: 44px; height: 44px; border-radius: 50%; background: var(--control); box-sizing: border-box;
+           border: 2px solid var(--accent); padding: 1px; flex: none; }
+  .cover > div { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+  .titles { min-width: 0; flex: 1; }
+  .titles b { display: block; font-size: 13.5px; font-weight: 600; max-width: 214px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .titles small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row1 { height: 32px; display: flex; align-items: center; }
+  .badge { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 8px; background: var(--control); color: var(--muted); }
+  .row2 { height: 40px; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+  .seek { flex: 1; height: 3px; border-radius: 1.5px; background: var(--track); position: relative; }
+  .seek::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: 1.5px; background: var(--seek); }
+  .seek::after { content: ""; position: absolute; left: calc(38% - 3.5px); top: -7.5px; width: 7px; height: 18px; border-radius: 3.5px; background: var(--seek); }
+  .row3 { display: flex; justify-content: center; align-items: center; gap: 10px; }
+  .round { width: 26px; height: 26px; border-radius: 50%; background: var(--control); display: grid; place-items: center; }
+  .round.play { width: 34px; height: 34px; background: var(--accent); }
+  .round svg { width: 11px; height: 11px; }
+
+  .fade { animation: trackFade 200ms cubic-bezier(.33,1,.68,1); }
+  .wash.fade { animation-name: washFade; }
+  @keyframes trackFade { from { opacity: 0; } }
+  @keyframes washFade { from { opacity: 0; } to { opacity: .16; } }
+  body.reduced .kiyan, body.reduced .kiyan * { transition: none !important; animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { .kiyan, .kiyan * { transition: none !important; animation: none !important; } }
+
+  table.contrast { border-collapse: collapse; margin: 0 20px 20px; background: #fff; font-size: 12px; }
+  table.contrast th, table.contrast td { border: 1px solid #ccd; padding: 3px 8px; text-align: left; }
+  .fail { color: #a00; font-weight: 700; }
+  .note { margin: 0 20px 14px; color: #fff; font-size: 12px; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Kiyan kapsülü — temsili HTML/SVG önizleme</h1>
+  <p>Bu bir tasarım önizlemesidir, Windows uygulaması değildir. Gerçek kabul için docs/KABUL-WINDOWS.md senaryolarını Windows 11 üzerinde çalıştır.</p>
+</header>
+
+<div class="controls" role="group" aria-label="Önizleme denetimleri">
+  <button id="toggle" type="button" aria-pressed="false">Tümünü aç / kapat</button>
+  <button id="next" type="button">Sonraki parça (200 ms geçiş)</button>
+  <label><input id="late" type="checkbox"> Kapak 600 ms geç gelsin</label>
+  <label><input id="reduced" type="checkbox"> Azaltılmış hareket</label>
+  <span id="status" role="status" aria-live="polite"></span>
+</div>
+
+<div class="stage" id="stage"></div>
+<p class="note">Kontrast tablosu, OverlayPalette.Contrast ile aynı WCAG formülünü bu sayfadaki renklerle hesaplar (yerel regresyon kontrolü).</p>
+<table class="contrast" id="contrast"><thead><tr><th>Tema</th><th>Ön plan / zemin</th><th>Oran</th><th>Eşik</th></tr></thead><tbody></tbody></table>
+
+<script>
+"use strict";
+// Temsili parçalar; kapaklar satır içi SVG gradyanlarıdır.
+const tracks = [
+  { title: "Gece Yarısı Kıyısı", artist: "Örnek Sanatçı", app: "Spotify", left: "-2:37", c1: "#ff7a59", c2: "#5b2a86" },
+  { title: "Cam", artist: "Başka Bir Grup", app: "Edge", left: "-3:41", c1: "#2fd3c8", c2: "#1b3a8a" },
+  { title: "Çok uzun bir parça adı taşmayı ve üç noktayla kısaltmayı göstermek için", artist: "Uzun Sanatçı Adı Örneği", app: "Spotify", left: "-0:58", c1: "#f6cf84", c2: "#7a2e0e" }
+];
+let index = 0, open = false, artTimer = 0;
+const cells = [
+  { theme: "dark", openable: false, label: "Koyu · kapalı" },
+  { theme: "dark", openable: true, label: "Koyu · açık" },
+  { theme: "light", openable: false, label: "Açık · kapalı" },
+  { theme: "light", openable: true, label: "Açık · açık" }
+];
+const art = (t, id) => t ? `<svg viewBox="0 0 10 10" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="${t.c1}"/><stop offset="1" stop-color="${t.c2}"/></linearGradient></defs>
+  <rect width="10" height="10" fill="url(#${id})"/><circle cx="7" cy="3" r="1.6" fill="#fff" opacity=".35"/></svg>` : "";
+const icon = d => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
+
+function render() {
+  document.getElementById("stage").innerHTML = cells.map((c, i) => `
+    <section class="cell ${c.theme}" aria-label="${c.label}">
+      <h2>${c.label}</h2>
+      <div class="desk"><div class="kiyan ${c.theme}${c.openable ? " openable" : ""}" data-i="${i}">
+        <div class="wash" data-art="wash"></div>
+        <div class="bar" aria-hidden="${c.openable && open}">
+          <div class="ring" data-art="ring"></div><span class="title" data-text="title"></span>
+          <span class="left" data-text="left"></span><span class="eq"><i></i><i></i><i></i><i></i></span>
+        </div>
+        <div class="panel">
+          <div class="tabs"><span class="on">Medya</span><span>Zaman</span><span>Pano</span><span>Hızlı Başlat</span></div>
+          <div class="row0"><div class="cover"><div data-art="cover"></div></div>
+            <div class="titles" data-block="titles"><b data-text="title"></b><small data-text="artist"></small></div></div>
+          <div class="row1"><span class="badge" data-text="app"></span></div>
+          <div class="row2"><span>1:12</span><div class="seek"></div><span data-text="left"></span></div>
+          <div class="row3"><span class="round">${icon("M5 4h2v12H5zM16 4v12L8 10z")}</span>
+            <span class="round play" style="color:var(--accent-ink)">${icon("M6 4h3v12H6zM11 4h3v12h-3z")}</span>
+            <span class="round">${icon("M13 4h2v12h-2zM4 4v12l8-6z")}</span></div>
+        </div>
+      </div></div>
+    </section>`).join("");
+  apply(false, true);
+  applyOpen();
+}
+
+function apply(animate, withArt) {
+  const t = tracks[index];
+  document.querySelectorAll(".kiyan").forEach((k, n) => {
+    k.querySelectorAll("[data-text]").forEach(e => { e.textContent = t[e.dataset.text]; });
+    if (withArt) k.querySelectorAll("[data-art]").forEach(e => { e.innerHTML = art(t, `g${n}${e.dataset.art}${index}`); });
+    if (!animate) return;
+    // İçerik anında değişir; yalnız opaklık 0'dan temel değere çıkar. Art arda tıklamada animasyon baştan başlar.
+    const targets = [...k.querySelectorAll("[data-art]")];
+    if (withArt === "only") restart(targets);
+    else restart(targets.concat([...k.querySelectorAll(".title, [data-block]")]));
+  });
+}
+function restart(list) { list.forEach(e => { e.classList.remove("fade"); void e.offsetWidth; e.classList.add("fade"); }); }
+
+function applyOpen() {
+  document.querySelectorAll(".kiyan.openable").forEach(k => {
+    k.classList.toggle("open", open);
+    k.querySelector(".bar").setAttribute("aria-hidden", String(open));
+  });
+  document.getElementById("toggle").setAttribute("aria-pressed", String(open));
+}
+
+document.getElementById("toggle").addEventListener("click", () => { open = !open; applyOpen(); });
+document.getElementById("next").addEventListener("click", () => {
+  index = (index + 1) % tracks.length;
+  clearTimeout(artTimer);
+  const late = document.getElementById("late").checked;
+  const motion = !document.body.classList.contains("reduced") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (late) {
+    // Windows kapağı çoğu zaman bir okuma sonra getirir: önce kapaksız başlık, sonra yalnız kapak belirir.
+    document.querySelectorAll("[data-art]").forEach(e => { e.innerHTML = ""; });
+    apply(motion, false);
+    artTimer = setTimeout(() => apply(motion, "only"), 600);
+  } else apply(motion, true);
+  document.getElementById("status").textContent = `Parça: ${tracks[index].title}`;
+});
+document.getElementById("reduced").addEventListener("change", e => document.body.classList.toggle("reduced", e.target.checked));
+
+// Yerel kontrast kontrolü (OverlayPalette.Luminance / Contrast ile aynı formül).
+function lum(hex) {
+  const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(c => c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4));
+  return .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
+}
+function ratio(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+const checks = [
+  ["Koyu", "Ink / Surface", "#F5F5F7", "#000000", 4.5], ["Koyu", "MutedInk / Surface", "#A3A5AD", "#000000", 4.5],
+  ["Koyu", "Accent / Surface", "#6FDDC0", "#000000", 4.5], ["Koyu", "AccentInk / Accent", "#06281F", "#6FDDC0", 4.5],
+  ["Koyu", "Seek / ControlFill", "#2F8CFF", "#1B1C20", 4.5], ["Koyu", "EQ üst ucu / Surface", "#6FDDC0", "#000000", 3],
+  ["Açık", "Ink / Surface", "#16181C", "#F4F4F6", 4.5], ["Açık", "MutedInk / Surface", "#50545E", "#F4F4F6", 4.5],
+  ["Açık", "Accent / Surface", "#147A62", "#F4F4F6", 4.5], ["Açık", "AccentInk / Accent", "#FFFFFF", "#147A62", 4.5],
+  ["Açık", "Seek / ControlFill", "#0A5CC8", "#E3E4E9", 4.5], ["Açık", "EQ alt ucu / Surface", "#0A5CC8", "#F4F4F6", 3],
+  ["Açık", "EQ üst ucu / Surface", "#147A62", "#F4F4F6", 3],
+  ["Açık (eski)", "Sabit EQ üst ucu / Surface — düzeltilen durum", "#6FDDC0", "#F4F4F6", 3]
+];
+document.querySelector("#contrast tbody").innerHTML = checks.map(([theme, name, fg, bg, min]) => {
+  const r = ratio(fg, bg);
+  return `<tr><td>${theme}</td><td>${name} (${fg} / ${bg})</td><td class="${r < min ? "fail" : ""}">${r.toFixed(2)}:1</td><td>${min}:1${r < min ? " — eşik altı" : ""}</td></tr>`;
+}).join("");
+
+render();
+</script>
+</body>
+</html>

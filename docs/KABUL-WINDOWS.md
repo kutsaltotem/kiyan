@@ -1,0 +1,45 @@
+# Windows kabul senaryoları: tema, açılıp kapanma, parça geçişi
+
+Bu liste Windows 11 üzerinde **elle** yürütülmek içindir. `docs/onizleme/kapsul.html` yalnızca temsili bir tasarım önizlemesidir. Önizlemede görülen bir şey Windows'ta doğrulanmış sayılmaz. Her satırda beklenen sonucun kod kaynağı verildi; sonuç sütununu Windows'ta deneyen kişi doldurur.
+
+Hazırlık: `paket\Kiyan.exe --demo` (sentetik medya, gerçek oturuma komut göndermez). Kenar: Üst, biçim: Yüzen Kapsül, yüzey: Siyah / Düz, vurgu: Nane. Windows "Animasyon efektleri" açık.
+
+## A. Tema × durum matrisi
+
+| # | Tema | Durum | Beklenen | Kaynak | Sonuç |
+|---|------|-------|----------|--------|-------|
+| A1 | Koyu | Kapalı, çalıyor | 224×34 kapsül, yarıçap 17. Solda 22 px kapak halkası (vurgu çerçeveli), başlık 12 pt yarı kalın, sağda `-m:ss` kalan süre ve 4 çubuklu mavi→nane ekolayzer | `DockLayout.cs`, `CapsuleWindow.xaml` `WideHeader` | |
+| A2 | Koyu | Açık | 340×228, yarıçap 26. Sekme satırı, 44 px yuvarlak kapak (2 px vurgu halkası), başlık 13.5 pt, sanatçı soluk renkte, zaman çizgisi ve oynat düğmesi | `DockLayout.cs`, `MediaPane` | |
+| A3 | Açık | Kapalı, çalıyor | Zemin `#F4F4F6`, metin koyu. **Ekolayzer çubukları açıkça görünür** (mavi `#0A5CC8` → koyu nane vurgu); eski açık nane ucu zeminde kaybolmamalı | `OverlayPalette.cs` `EqLow/EqHigh` | |
+| A4 | Açık | Açık | Zaman çizgisinin oynatılmış kısmı `#0A5CC8`, kalan kısım `#B8BBC4`. Panel ekolayzeri (`PeakMeter`) A3 ile aynı renklerde | `OverlayPalette.cs`, `EqMeter` stili | |
+| A5 | Sistem (Windows açık mod) | Kapalı/Açık | A3/A4 ile aynı. Windows'ta koyu moda geçince uygulamayı yeniden başlatmadan A1/A2'ye döner | `ApplyPalette`, `WindowsColorsChanged` | |
+| A6 | Yüksek kontrast (Windows: Çöl / Gece gökyüzü) | Kapalı/Açık | Hiçbir sabit mavi/nane kalmaz: ekolayzer, zaman çizgisi ve vurgu sistem vurgu rengi (Highlight); kalan iz GrayText; düğmelerde çerçeve | `OverlayPalette.Create(highContrast: true)` | |
+| A7 | Koyu, yüzey Grafit/Cam/Sakura | Kapalı | Ekolayzer koyu temadaki mavi→nane olarak kalır (değişmemeli) | `SelfTest`: "Koyu temada ekolayzer gradyanı değişmez" | |
+
+## B. Açılıp kapanma
+
+| # | Adım | Beklenen | Kaynak | Sonuç |
+|---|------|----------|--------|-------|
+| B1 | Kapsüle tıkla | Genişlik ve yükseklik ~230 ms'de hafif yaylı (BackEase .16) açılır; panel 180 ms'de belirir, sıçrama yok | `CapsuleWindow.xaml.cs` (açılış) | |
+| B2 | Sekme satırının boş yerine tıkla | ~230 ms'de hızlanarak kapanır; panel 95 ms'de kaybolur, kapanış bitince gizlenir. Yarı açık çentik kalmaz | aynı, `SyncWindowSize` | |
+| B3 | Ayarlar › Kademeli açılma açık, tekrar aç | 360 ms, panel 150 ms gecikmeyle belirir | `stagger` | |
+| B4 | Windows "Animasyon efektleri" kapalı, aç/kapat | Boyut ve panel anında değişir, ara kare yok | `animationsEnabled()` | |
+| B5 | Açık temada aç/kapat | Kenar çizgisi (`#C9CBD2`) köşelerde kesintisiz; kapalı durumda başlık metni kırpılmadan üç noktayla biter | `Outline` | |
+
+## C. Müzik geçişi
+
+| # | Adım | Beklenen | Kaynak | Sonuç |
+|---|------|----------|--------|-------|
+| C1 | Çalarken sonraki parçaya geç (panel açık) | Kapak, başlık ve ortam arka planı anında değişir, ~200 ms'de 0'dan belirir (ortam .16'ya kadar). Boşluk ya da eski parça karesi görünmez | `FadeInTrackVisuals` | |
+| C2 | C1'i panel kapalıyken yap | Kapsüldeki 22 px kapak ve başlık aynı şekilde belirir | `HeaderArt`, `HeaderText` | |
+| C3 | Sonraki'ye hızla 4–5 kez bas | Her basışta geçiş baştan başlar; son basıştan en geç ~200 ms sonra tam görünür, yarı saydam takılı kalmaz | `HandoffBehavior.SnapshotAndReplace`, `FillBehavior.Stop` | |
+| C4 | Kapağı geç gelen bir oynatıcı (ör. tarayıcı) | Önce başlık belirir; kapak 200 ms–3 sn içinde gelirse yalnız kapak ikinci kez yumuşak belirir, başlık yanıp sönmez | `LateArtworkWindow` | |
+| C5 | Aynı parçada duraklat/oynat, konum sar | Geçiş animasyonu **oynamaz** | `TrackChange.IsNewTrack` | |
+| C6 | Uygulamayı ilk açış / medya oturumunu kapatıp aç | Geçiş animasyonu oynamaz | `IsNewTrack` (`shown` null) | |
+| C7 | Animasyonlar kapalıyken C1 | İçerik anında değişir, opaklık animasyonu yok | `FadeInTrackVisuals` (`motion` false) | |
+| C8 | Vurgu: Albüm kapağı, açık temada farklı renkli kapaklar arasında geç | Vurgu ve ekolayzer üst ucu kapağa göre değişir ama zeminde okunur kalır (≥3:1); renksiz kapakta Nane'ye döner | `ArtworkAccent`, `AdjustForSurface` | |
+
+## Yerel (Windows dışı) kontroller
+
+- `docs/onizleme/kapsul.html` tarayıcıda açılabilir; dört durumu (koyu/açık × kapalı/açık) yan yana gösterir, "Sonraki parça", "Kapak geç gelsin" ve "Azaltılmış hareket" ile C1, C3, C4, C7 davranışını temsili olarak canlandırır. Altındaki tablo uygulamadaki WCAG formülüyle renk oranlarını hesaplar. "Açık (eski)" satırı, düzeltilen sabit renk durumunu karşılaştırma için bilerek eşiğin altında gösterir.
+- `--self-test` içinde ekolayzer renkleri için üç kontrol vardır (koyu temada değişmez, açık temada tüm vurgularda ≥3:1, yüksek kontrastta sistem rengi). Bu test yalnız Windows'ta çalışır.

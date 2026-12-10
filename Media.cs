@@ -14,6 +14,53 @@ internal record Track(string Title, string Detail, bool Playing = false, bool Ca
     bool CanToggle = false, bool CanNext = false, ImageSource? Artwork = null, double Position = 0, double Duration = 0,
     bool CanSeek = false, int Sources = 0, bool CanStop = false, bool CanOpenSource = false, string App = "");
 
+internal enum ArtworkStep { Keep, KeepAndReload, KeepSameAlbum, Clear }
+
+/// <summary>
+/// Bir oturumun ham parça kimliği. Gerçek parça değişimini aynı parçanın metadata yenilemesinden ayırır:
+/// aynı oynatıcıda başlık ya da sanatçı yalnızca bir tarafta boşsa (sonradan geldi/geçici silindi) parça aynıdır.
+/// </summary>
+internal readonly record struct MediaIdentity(string App, string Title, string Artist, string Album)
+{
+    internal bool SameTrackAs(MediaIdentity other)
+    {
+        if (App != other.App) return false;
+        if (Title == other.Title && Artist == other.Artist) return true;
+        bool titleFits = Title == other.Title || Title.Length == 0 || other.Title.Length == 0;
+        bool artistFits = Artist == other.Artist || Artist.Length == 0 || other.Artist.Length == 0;
+        return titleFits && artistFits && (Title.Length > 0 && Title == other.Title || Artist.Length > 0 && Artist == other.Artist);
+    }
+
+    /// <summary>
+    /// Kapak için ne yapılacağı. Farklı oturum ya da yeni parça kapağı temizler; aynı sanatçı ve albümden yeni parça
+    /// mevcut kapağı tutar (boş kare ve vurgu rengi titremesi olmaz); aynı parçanın yenilemesi kapağı korur,
+    /// yalnızca dolu albüm adı başka bir dolu ada değişirse yeniden okur.
+    /// </summary>
+    internal static ArtworkStep Step(MediaIdentity? shown, MediaIdentity next, bool sameSession, bool hasArtwork)
+    {
+        if (shown is not { } before || !sameSession || before.App != next.App) return ArtworkStep.Clear;
+        if (before == next) return ArtworkStep.Keep;
+        if (before.SameTrackAs(next))
+            return before.Album.Length > 0 && next.Album.Length > 0 && before.Album != next.Album
+                ? ArtworkStep.KeepAndReload : ArtworkStep.Keep;
+        return hasArtwork && next.Album.Length > 0 && next.Album == before.Album && next.Artist.Length > 0 && next.Artist == before.Artist
+            ? ArtworkStep.KeepSameAlbum : ArtworkStep.Clear;
+    }
+}
+
+/// <summary>Panelde gösterilen parçalar arasında gerçek değişim mi, metadata yenilemesi mi?</summary>
+internal static class TrackChange
+{
+    internal const string UntitledTitle = "Medya oynatılıyor";
+    internal const string NoArtistDetail = "Windows medya oturumu";
+
+    internal static bool IsNewTrack(Track? shown, Track? next) =>
+        shown is { Sources: > 0 } && next is { Sources: > 0 } && !Identity(shown).SameTrackAs(Identity(next));
+
+    private static MediaIdentity Identity(Track track) => new(track.App,
+        track.Title == UntitledTitle ? "" : track.Title, track.Detail == NoArtistDetail ? "" : track.Detail, "");
+}
+
 internal interface IMedia
 {
     Task<Track> ReadAsync();
@@ -28,8 +75,12 @@ internal sealed class WindowsMedia : IMedia
     private GlobalSystemMediaTransportControlsSessionManager? manager;
     private GlobalSystemMediaTransportControlsSession? displayedSession;
     private GlobalSystemMediaTransportControlsSession? chosenSession;
-    private string artworkKey = "";
+    private MediaIdentity? artworkIdentity;
     private ImageSource? artwork;
+    // Kapak bu parça için okundu mu? Okunmadıysa küçük resim sonradan gelince tekrar denenir.
+    private bool artworkSettled;
+    private int artworkTries;
+    private const int ArtworkTriesPerTrack = 3;
 
     internal async Task<bool> ProbeAsync()
     {
@@ -46,51 +97,44 @@ internal sealed class WindowsMedia : IMedia
         if (session is null)
         {
             displayedSession = null;
-            artworkKey = "";
+            artworkIdentity = null;
             artwork = null;
+            artworkSettled = false;
             return new("Etkin medya yok", "Bir oynatıcıda müzik veya video başlat");
         }
 
         var entry = await session.TryGetMediaPropertiesAsync();
         var playback = session.GetPlaybackInfo();
         var controls = playback?.Controls;
-        var key = string.Join("\n", session.SourceAppUserModelId, entry.Title, entry.Artist, entry.AlbumTitle);
-        if (artworkKey != key || !Equals(displayedSession, session))
+        var identity = new MediaIdentity(session.SourceAppUserModelId ?? "", entry.Title ?? "", entry.Artist ?? "", entry.AlbumTitle ?? "");
+        switch (MediaIdentity.Step(artworkIdentity, identity, Equals(displayedSession, session), artwork is not null))
         {
-            artwork = null;
-            if (entry.Thumbnail is not null)
+            case ArtworkStep.Clear: artwork = null; artworkSettled = false; artworkTries = 0; break;
+            case ArtworkStep.KeepAndReload: artworkSettled = false; artworkTries = 0; break;
+            case ArtworkStep.KeepSameAlbum: artworkSettled = true; break;
+        }
+        artworkIdentity = identity;
+        // Windows küçük resmi çoğu zaman başlıktan bir okuma sonra verir; eskiden ilk okumada yoksa parça boyunca
+        // kapak hiç gelmiyordu. Boş okumalar sayılmaz, bozuk görsel en fazla üç kez denenir.
+        if (!artworkSettled && entry.Thumbnail is not null && artworkTries < ArtworkTriesPerTrack)
+        {
+            artworkTries++;
+            if (await LoadArtworkAsync(entry.Thumbnail) is { } loaded)
             {
-                try
-                {
-                    using var stream = await entry.Thumbnail.OpenReadAsync();
-                    if (stream.Size is > 0 and <= 8388608)
-                    {
-                        using var input = stream.AsStreamForRead();
-                        var picture = new BitmapImage();
-                        picture.BeginInit();
-                        picture.CacheOption = BitmapCacheOption.OnLoad;
-                        picture.DecodePixelWidth = 180;
-                        picture.StreamSource = input;
-                        picture.EndInit();
-                        picture.Freeze();
-                        artwork = picture;
-                    }
-                }
-                catch (Exception error) when (error is IOException or ArgumentException or NotSupportedException or
-                    System.Runtime.InteropServices.COMException or FileFormatException) { }
+                artwork = loaded;
+                artworkSettled = true;
             }
-            artworkKey = key;
         }
 
         displayedSession = session;
-        string detail = string.IsNullOrWhiteSpace(entry.Artist) ? "Windows medya oturumu" : entry.Artist;
+        string detail = string.IsNullOrWhiteSpace(entry.Artist) ? TrackChange.NoArtistDetail : entry.Artist;
         var timeline = session.GetTimelineProperties();
         double duration = Math.Max(0, (timeline.EndTime - timeline.StartTime).TotalSeconds);
         double offset = (timeline.Position - timeline.StartTime).TotalSeconds;
         if (playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
             offset += Math.Clamp((DateTimeOffset.UtcNow - timeline.LastUpdatedTime).TotalSeconds, 0, 120)
                 * (playback.PlaybackRate ?? 1);
-        return new(string.IsNullOrWhiteSpace(entry.Title) ? "Medya oynatılıyor" : entry.Title, detail,
+        return new(string.IsNullOrWhiteSpace(entry.Title) ? TrackChange.UntitledTitle : entry.Title, detail,
             playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
             controls?.IsPreviousEnabled == true,
             controls?.IsPlayPauseToggleEnabled == true || (playback?.PlaybackStatus ==
@@ -99,6 +143,29 @@ internal sealed class WindowsMedia : IMedia
             controls?.IsPlaybackPositionEnabled == true && duration > 0, sessions.Count,
             controls?.IsStopEnabled == true, !string.IsNullOrWhiteSpace(session.SourceAppUserModelId),
             MediaSourceApp.ShortName(session.SourceAppUserModelId));
+    }
+
+    private static async Task<ImageSource?> LoadArtworkAsync(Windows.Storage.Streams.IRandomAccessStreamReference thumbnail)
+    {
+        try
+        {
+            using var stream = await thumbnail.OpenReadAsync();
+            if (stream.Size is not (> 0 and <= 8388608)) return null;
+            using var input = stream.AsStreamForRead();
+            var picture = new BitmapImage();
+            picture.BeginInit();
+            picture.CacheOption = BitmapCacheOption.OnLoad;
+            picture.DecodePixelWidth = 180;
+            picture.StreamSource = input;
+            picture.EndInit();
+            picture.Freeze();
+            return picture;
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or NotSupportedException or
+            System.Runtime.InteropServices.COMException or FileFormatException)
+        {
+            return null;
+        }
     }
 
     public bool OpenSource() => MediaSourceApp.UseInstalledSource(displayedSession?.SourceAppUserModelId, open: true);
