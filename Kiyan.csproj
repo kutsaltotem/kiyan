@@ -7,11 +7,12 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Kiyan</AssemblyName>
-    <Version>2.2.0</Version>
+    <Version>2.3.0</Version>
     <ApplicationIcon>Assets\Kiyan.ico</ApplicationIcon>
-    <!-- Tek dosya + sıkıştırma: paket ~185 MB yerine ~75 MB. Yerel kütüphaneler ilk açılışta geçici klasöre açılır. -->
+    <!-- Tek dosya, SIKIŞTIRMASIZ: sıkıştırılmış paket (70 MB) açılışta tüm kütüphaneleri belleğe açıyordu (~430 MB RAM);
+         sıkıştırmasız (165 MB) dosyadan eşlenir, ~280 MB RAM. Sürekli açık bir uygulamada bellek, disk boyutundan önemli. -->
     <PublishSingleFile Condition="'$(RuntimeIdentifier)' != ''">true</PublishSingleFile>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <!-- Yalnız Türkçe ve İngilizce arayüz: WPF/WinForms'un diğer 12 dil kaynak paketi pakete girmez. -->
     <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>

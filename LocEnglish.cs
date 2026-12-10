@@ -338,6 +338,15 @@ internal static partial class Loc
         [" ile kaydet"] = " to save", ["Anlık tekrar kapandı"] = "Instant replay off", ["Kayıt başladı"] = "Recording started", [" ile durdur"] = " to stop",
         ["Anlık tekrar kaydediliyor…"] = "Saving instant replay…",
         ["Oyun kumandası"] = "Gamepad", ["Fare"] = "Mouse", ["Ses cihazı"] = "Audio device", ["bağlandı"] = "connected", ["çıkarıldı"] = "removed",
+        ["Bir uygulama mikrofonu veya kamerayı kullanırken kapsülde turuncu / yeşil nokta ve kısa bildirim gösterir. Mikrofon Windows ses sisteminden (o an mikrofondan ses alan uygulama), kamera Windows gizlilik kaydından ve Kiyan'ın kamera aynasından okunur; hiçbir şey kaydedilmez."] =
+            "Shows an orange / green dot and a short notice while an app uses the microphone or camera. The microphone is read from Windows audio (the app capturing right now), the camera from Windows privacy records and Kiyan's camera mirror; nothing is recorded.",
+        ["Fare, klavye, oyun kumandası, kulaklık veya USB bellek takılınca / çıkarılınca cihazın adıyla kısa bildirim gösterir; bellekte tıklayınca sürücüyü açar. Tepsi menüsünde “Güvenli çıkar” bulunur."] =
+            "Shows a short notice with the device name when a mouse, keyboard, gamepad, headset or USB drive is connected / removed; clicking a drive notice opens it. “Safely remove” is in the tray menu.",
+        ["USB Cihazları ve Sürücüler"] = "USB Devices and Drives",
+        ["Anlık tekrarın açılıp kapanmasını, {0} ile kaydedilenleri ve {1} kaydını bildirir; kayıt sürerken süreyi gösterir. Klasör"] =
+            "Announces instant replay on/off, clips saved with {0} and {1} recordings; shows the time while recording. Folder",
+        ["Ağ, NVIDIA kaydı, indirmeler, cihazlar ve servis durumunu kapsülde canlı gösterin."] = "Show network, NVIDIA capture, downloads, devices and service status live in the capsule.",
+        ["Dahili ekran"] = "Built-in display", ["Dizüstü ekranının parlaklığı (Windows ile aynı ayar)."] = "Brightness of the laptop screen (same as the Windows setting).",
         ["Sol Üst Köşe"] = "Top Left Corner", ["Sağ Üst Köşe"] = "Top Right Corner",
         ["Yüzen Kapsül Ada"] = "Floating Capsule Island", ["Ekran Çerçevesi Çentiği"] = "Screen Bezel Notch", ["İnce Çizgi (Kenar)"] = "Thin Line (Edge)",
         ["Üst Kenar (ada) veya Sol/Sağ (kenar bıçağı), Alt kenar ya da üst köşelerden birini seçin"] = "Choose the Top Edge (island), Left/Right (edge blade), the Bottom edge or one of the top corners",

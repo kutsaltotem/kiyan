@@ -66,19 +66,19 @@ internal sealed class SettingsWindow : Window
             new("appearance", "Görünüm ve Temalar", "Renkleri, yüzeyi, vurgu parıltısını ve albüm kapağı yansımasını kişiselleştirin.",
                 Glyphs.Palette, Rgb(0xFF, 0x8F, 0xB1).Color, AppearancePage),
             new("tabs", "Ada Sekmeleri", "Sekme gezinme stilini ve medya ilerleme çubuğunun görünümünü seçin.",
-                Glyphs.Apps, Rgb(0x7C, 0xC4, 0xFF).Color, TabsPage),
-            new("live", "Canlı Etkinlikler", "Ağ, NVIDIA kaydı, Steam indirmeleri ve servis durumunu kapsülde canlı gösterin.",
+                Glyphs.All, Rgb(0x7C, 0xC4, 0xFF).Color, TabsPage),
+            new("live", "Canlı Etkinlikler", "Ağ, NVIDIA kaydı, indirmeler, cihazlar ve servis durumunu kapsülde canlı gösterin.",
                 Glyphs.Network, Rgb(0xFF, 0x9F, 0x0A).Color, LivePage),
             new("clock", "Saat ve Widget", "Boştaki saat kapsülünün stilini ve müzik çalarken saati ayarlayın.",
                 Glyphs.Timer, Rgb(0xF3, 0xC1, 0x5B).Color, ClockPage),
             new("taskbar", "Görev Çubuğu", "İsteğe bağlı Kiyan görev çubuğu: açık pencereler, canlı önizleme, medya ve saat.",
-                Glyphs.Apps, Rgb(0x5B, 0xA8, 0xFF).Color, TaskbarPage),
+                Glyphs.Pin, Rgb(0x5B, 0xA8, 0xFF).Color, TaskbarPage),
             new("clipboard", "Pano Yöneticisi", "Pano rafının kayıt davranışını ve sınırlarını yönetin.",
                 Glyphs.Clipboard, Rgb(0x9B, 0xE2, 0x7A).Color, ClipboardPage),
             new("launch", "Hızlı Başlat", "Genişletilmiş adada tek tıklık uygulama ve klasör yuvaları.",
                 Glyphs.Apps, Rgb(0xC4, 0x9B, 0xFF).Color, LaunchPage),
             new("text", "Metin ve Yazı Boyutu", "Adanın metin ve arayüz ölçeğini ayarlayın.", Glyphs.Text, Rgb(0xC4, 0x9B, 0xFF).Color, TextPage),
-            new("language", "Dil", "Arayüz dilini seçin.", Glyphs.Text, Rgb(0x5E, 0xE0, 0x8C).Color, LanguagePage),
+            new("language", "Dil", "Arayüz dilini seçin.", Glyphs.Keyboard, Rgb(0x5E, 0xE0, 0x8C).Color, LanguagePage),
             new("about", "Hakkında", "Kiyan sürüm bilgisi ve temel özellikler.", Glyphs.Search, Rgb(0xB8, 0xBC, 0xC6).Color, AboutPage)
         ];
 
@@ -255,6 +255,8 @@ internal sealed class SettingsWindow : Window
                 p.Shake, value => host.Update(o => o with { Shake = value })), "fare sallama hassasiyet");
     }
 
+    private int? internalBrightness;
+
     private IEnumerable<FrameworkElement> MonitorPage()
     {
         yield return Card("İmleci Takip Et", "Adayı fare imlecinin o an bulunduğu monitöre otomatik olarak taşır.",
@@ -267,6 +269,11 @@ internal sealed class SettingsWindow : Window
                 SliderControl(0, 100, monitor.Percent, value => $"%{value}", value => host.SetMonitorBrightness(ddcIndex, name, value)),
                 "parlaklık monitör ddc ekran");
         }
+        internalBrightness ??= BrightnessWatcher.Read() ?? -1;
+        if (internalBrightness >= 0)
+            yield return Card(Loc.T("Parlaklık") + " · " + Loc.T("Dahili ekran"), Loc.T("Dizüstü ekranının parlaklığı (Windows ile aynı ayar)."),
+                SliderControl(0, 100, internalBrightness.Value, value => $"%{value}", value => { if (BrightnessWatcher.Set(value)) internalBrightness = value; }),
+                "parlaklık dizüstü dahili ekran laptop");
         string selected = host.CurrentMonitor;
         int index = 0;
         foreach (var screen in Screen.AllScreens.OrderByDescending(s => s.Primary))
@@ -435,7 +442,8 @@ internal sealed class SettingsWindow : Window
         var p = host.Preferences;
         yield return Card("Ağ ve Gecikme", "Modeme (varsayılan ağ geçidi) hafif ping ile Wi-Fi gecikmesini, seyrek olarak 1.1.1.1 ile internet erişimini izler. Kesinti veya 150 ms üstü gecikmede kapsülde uyarı gösterir. Başka veri gönderilmez.",
             Toggle(p.NetworkWatch, value => host.Update(o => o with { NetworkWatch = value })), "ağ internet ping gecikme wifi");
-        yield return Card("NVIDIA Kayıt ve Anlık Tekrar", Loc.T("Alt+F10 ile kaydedilen anlık tekrarı ve Alt+F9 kaydını bildirir; kayıt sürerken süreyi gösterir. Klasör") + ": "
+        yield return Card("NVIDIA Kayıt ve Anlık Tekrar", string.Format(Loc.T("Anlık tekrarın açılıp kapanmasını, {0} ile kaydedilenleri ve {1} kaydını bildirir; kayıt sürerken süreyi gösterir. Klasör"),
+                NvidiaLogWatch.Hotkey("DVRHKey") ?? "Alt+F10", NvidiaLogWatch.Hotkey("ManualHKey") ?? "Alt+F9") + ": "
             + (NvidiaCaptureWatch.CaptureFolder() ?? Loc.T("bulunamadı")),
             Toggle(p.NvidiaWatch, value => host.Update(o => o with { NvidiaWatch = value })), "nvidia shadowplay alt f10 kayıt klip");
         yield return Card("Steam İndirmeleri", Loc.T("Steam oyun indirme ve güncellemelerinin ilerlemesini gösterir, bitince bildirir. Kütüphaneler") + ": "
@@ -443,10 +451,16 @@ internal sealed class SettingsWindow : Window
             Toggle(p.SteamWatch, value => host.Update(o => o with { SteamWatch = value })), "steam indirme güncelleme oyun");
         yield return Card("Tarayıcı İndirmeleri", "İndirilenler klasöründeki Edge / Chrome / Firefox indirmelerinin boyutunu ve hızını gösterir; bitince bildirir.",
             Toggle(p.BrowserDownloads, value => host.Update(o => o with { BrowserDownloads = value })), "indirme tarayıcı edge chrome");
-        yield return Card("USB ve Sürücüler", "USB bellek veya disk takılınca / çıkarılınca kısa bildirim gösterir; tıklayınca sürücüyü açar. Tepsi menüsünde “Güvenli çıkar” bulunur.",
-            Toggle(p.UsbNotice, value => host.Update(o => o with { UsbNotice = value })), "usb sürücü bellek çıkar");
+        yield return Card("USB Cihazları ve Sürücüler", "Fare, klavye, oyun kumandası, kulaklık veya USB bellek takılınca / çıkarılınca cihazın adıyla kısa bildirim gösterir; bellekte tıklayınca sürücüyü açar. Tepsi menüsünde “Güvenli çıkar” bulunur.",
+            Toggle(p.UsbNotice, value => host.Update(o => o with { UsbNotice = value })), "usb sürücü bellek çıkar fare gamepad kumanda");
         yield return Card("Rahatsız Etmeyin", "Windows'ta Rahatsız Etmeyin veya sunum modu açıkken kapsülde küçük bir ay simgesi gösterir.",
             Toggle(p.FocusNotice, value => host.Update(o => o with { FocusNotice = value })), "odak rahatsız etmeyin dnd sessiz");
+        yield return Card("Mikrofon ve Kamera Göstergesi", "Bir uygulama mikrofonu veya kamerayı kullanırken kapsülde turuncu / yeşil nokta ve kısa bildirim gösterir. Mikrofon Windows ses sisteminden (o an mikrofondan ses alan uygulama), kamera Windows gizlilik kaydından ve Kiyan'ın kamera aynasından okunur; hiçbir şey kaydedilmez.",
+            Toggle(p.PrivacyDots, value => host.Update(o => o with { PrivacyDots = value })), "mikrofon kamera gizlilik nokta discord");
+        yield return Card("Klavye ve Caps Lock Bildirimi", "Klavye düzeni (ör. Türkçe Q ↔ English) veya Caps Lock değişince kapsülde kısa bildirim gösterir.",
+            Toggle(p.KeyboardNotice, value => host.Update(o => o with { KeyboardNotice = value })), "klavye dil caps lock");
+        yield return Card("Şarj ve Pil Bildirimi", "Şarj takılınca / çıkarılınca ve pil %20'nin altına düşünce kısa bildirim gösterir.",
+            Toggle(p.BatteryNotice, value => host.Update(o => o with { BatteryNotice = value })), "şarj pil batarya");
         var hosts = Ssh.Hosts();
         yield return Card("Raspberry Pi Servis Sağlığı", Loc.T("Dakikada bir SSH ile (kendi anahtarınla, salt okunur) Docker konteynerlerini ve systemd birimlerini kontrol eder; duran veya sağlıksız servis olursa uyarır. Sunucu") + ": "
             + (host.PiHost ?? Loc.T("~/.ssh/config içinde bulunamadı")),
@@ -532,12 +546,6 @@ internal sealed class SettingsWindow : Window
         if (host.CanCaptureClipboard)
             yield return Card("Panoyu Otomatik Kaydet", "Kiyan açık olduğu sürece yeni kopyaları rafa ekler. Windows pano geçmişinden hariç tutulan içerik atlanır.",
                 Toggle(p.CaptureClipboard, value => host.Update(o => o with { CaptureClipboard = value })), "pano geçmişi");
-        yield return Card("Klavye ve Caps Lock Bildirimi", "Klavye düzeni (ör. Türkçe Q ↔ English) veya Caps Lock değişince kapsülde kısa bildirim gösterir.",
-            Toggle(p.KeyboardNotice, value => host.Update(o => o with { KeyboardNotice = value })), "klavye dil caps lock");
-        yield return Card("Şarj ve Pil Bildirimi", "Şarj takılınca / çıkarılınca ve pil %20'nin altına düşünce kısa bildirim gösterir.",
-            Toggle(p.BatteryNotice, value => host.Update(o => o with { BatteryNotice = value })), "şarj pil batarya");
-        yield return Card("Mikrofon ve Kamera Göstergesi", "Bir uygulama mikrofonu veya kamerayı kullanırken kapsülde turuncu / yeşil nokta ve kısa bildirim gösterir. Bilgi Windows'un kendi gizlilik kaydından okunur; hiçbir şey kaydedilmez.",
-            Toggle(p.PrivacyDots, value => host.Update(o => o with { PrivacyDots = value })), "mikrofon kamera gizlilik nokta");
         yield return Card("Ekran Görüntüsü Bildirimi", "Ekran görüntüsü alınınca (Win+Shift+S, Ekran görüntüleri klasörüne kaydedilenler) kapsülde kısa bildirim gösterir; tıklayınca görsel rafa alınır. Görsel kartındaki “Metni kopyala” Windows'un çevrimdışı OCR'ını kullanır.",
             Toggle(p.ScreenshotNotice, value => host.Update(o => o with { ScreenshotNotice = value })), "ekran görüntüsü ocr metin");
         yield return Card("En Fazla Kayıt Sayısı", "En eski kayıtlar silinmeden önce saklanabilecek en fazla geçmiş kaydı. Kayıtlar Windows hesabınıza bağlı olarak şifrelenir.",
@@ -598,7 +606,7 @@ internal sealed class SettingsWindow : Window
 
     private IEnumerable<FrameworkElement> AboutPage()
     {
-        yield return Card("Kiyan", (Loc.Language == UiLanguage.English ? $"Version {SettingsHost.Version} · A standalone, portable media capsule for Windows 11. No admin rights or network needed." : $"Sürüm {SettingsHost.Version} · Windows 11 için bağımsız, taşınabilir medya kapsülü. Yönetici izni ve ağ bağlantısı gerektirmez."),
+        yield return Card("Kiyan", (Loc.Language == UiLanguage.English ? $"Version {SettingsHost.Version} · A standalone media capsule for Windows 11. No admin rights needed; network only for lyrics, Music Radar and Pi/sleepytoken checks." : $"Sürüm {SettingsHost.Version} · Windows 11 için bağımsız medya kapsülü. Yönetici izni gerektirmez; ağı yalnız şarkı sözü, Müzik Radarı ve Pi / sleepytoken denetimi kullanır."),
             Badge("Yerel"));
         yield return Card("Evrensel Medya ve İlerleme", "Gerçek zamanlı ilerleme çubuğu, Windows medya oturumları arasında geçiş ve medya denetimleri.", Badge("SMTC"));
         yield return Card("Ana Ses Paneli", "Ses kaydırıcısı, sessize alma ve hoparlör düğmesinin üzerinde fare tekerleğiyle ayar.", Badge("Core Audio"));
@@ -685,7 +693,8 @@ internal sealed class SettingsWindow : Window
         grid.Children.Add(text);
         control.VerticalAlignment = VerticalAlignment.Center;
         control.HorizontalAlignment = HorizontalAlignment.Right;
-        control.MaxWidth = 330;
+        // 330 px'de üç seçenekli gruplar (ör. Hızlı / Dengeli / Yavaş gecikme) iki satıra kırılıyordu.
+        control.MaxWidth = 380;
         Grid.SetColumn(control, 1);
         grid.Children.Add(control);
         AutomationProperties.SetName(control, title);

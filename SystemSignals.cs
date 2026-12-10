@@ -26,6 +26,26 @@ internal sealed class BrightnessWatcher : IDisposable
         return null;
     }
 
+    /// <summary>Dahili (dizüstü) ekranın parlaklığını ayarlar; WmiMonitorBrightnessMethods yoksa false.</summary>
+    internal static bool Set(int percent)
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(@"root\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
+            foreach (ManagementObject item in searcher.Get())
+                using (item)
+                {
+                    item.InvokeMethod("WmiSetBrightness", new object[] { (uint)1, (byte)Math.Clamp(percent, 0, 100) });
+                    return true;
+                }
+        }
+        catch (Exception error) when (error is ManagementException or COMException or UnauthorizedAccessException)
+        {
+            AppLog.Error("Dahili ekran parlaklığı ayarlanamadı", error);
+        }
+        return false;
+    }
+
     internal bool Start()
     {
         try
