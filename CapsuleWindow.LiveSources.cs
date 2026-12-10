@@ -53,7 +53,7 @@ public partial class CapsuleWindow
         if (replay)
         {
             string save = NvidiaLogWatch.Hotkey("DVRHKey") ?? "Alt+F10";
-            SetActivity(new("replay", Glyphs.Record, "IR", Loc.T("Anlık tekrar açık") + " · " + save + Loc.T(" ile son anları kaydet"), 3));
+            SetActivity(new("replay", Glyphs.Record, "IR", Loc.T("Anlık tekrar açık") + " · " + save + Loc.T(" ile son anları kaydet"), 8));
         }
         else ClearActivity("replay");
         if (recording)
