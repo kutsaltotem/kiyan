@@ -716,6 +716,10 @@ internal static class SelfTest
             demoMedia.HasSession = false;
             await window.RefreshAsync();
             Require(!window.ArtWash.IsVisible && !window.Cover.IsVisible, "Oturum bittiğinde kapak temizlenir");
+            window.UpdateLayout();
+            Require(!window.WideIsland || window.IdleDash.IsVisible && window.DashClock.Text == "12:00",
+                "Müzik yokken geniş adada saat, pil, pano ve hızlı başlat panosu");
+            CaptureTheme("kiyan-bos-pano.png");
             Require(SystemParameters.HighContrast || ((SolidColorBrush)window.Resources["Accent"]).Color == mintAccent,
                 "Kapak yokken albüm vurgusu Nane'ye döner");
             window.SetPreferences(window.Preferences with { Accent = AccentChoice.Mint });

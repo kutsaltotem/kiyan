@@ -99,7 +99,8 @@ public partial class CapsuleWindow
 
         // Şarkı sözleri
         LyricText.Visibility = preferences.Lyrics || RadarMessage is not null ? Visibility.Visible : Visibility.Collapsed;
-        RadarButton.Visibility = preferences.MusicRadarOn ? Visibility.Visible : Visibility.Collapsed;
+        // Geniş adada radar "⋯" menüsünde; düğme yalnız kart düzeninde görünür.
+        RadarButton.Visibility = preferences.MusicRadarOn && !wideMediaApplied ? Visibility.Visible : Visibility.Collapsed;
         if (!preferences.Lyrics) { lyricLines = []; lyricKey = null; currentLyric = null; lyricRequest?.Cancel(); }
         lyricTimer.IsEnabled = preferences.Lyrics && lyricLines.Count > 0;
         UpdateHeaderText();

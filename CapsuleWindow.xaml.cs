@@ -195,6 +195,7 @@ public partial class CapsuleWindow : Window
             UpdateTicker();
             NotifyTrackChange(track);
             TrackLyrics(track);
+            UpdateWideExtras();
         }
         catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
@@ -1146,7 +1147,8 @@ public partial class CapsuleWindow : Window
 
     private void ApplySeekStyle() => Timeline.SetResourceReference(StyleProperty, preferences.Seek switch
     {
-        SeekStyle.Wave => "SeekWave", SeekStyle.Equalizer => "SeekEq", _ => "SeekClassic"
+        // Geniş adada klasik çizgi kalın ve tutamaksız (üzerine gelince görünür).
+        SeekStyle.Wave => "SeekWave", SeekStyle.Equalizer => "SeekEq", _ => wideMediaApplied ? "SeekBold" : "SeekClassic"
     });
 
     private void SavePreferences()

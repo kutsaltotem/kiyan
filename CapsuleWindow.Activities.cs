@@ -54,7 +54,7 @@ public partial class CapsuleWindow
         var top = TopActivity;
         bool chip = top is not null && horizontalCompact && headerBusy;
         ActivityChip.Visibility = chip ? Visibility.Visible : Visibility.Collapsed;
-        if (top is null) { ActivityChip.ToolTip = null; return; }
+        if (top is null) { ActivityChip.ToolTip = null; RenderActivityStrip(); return; }
         ActivityIcon.Data = Glyphs.Parse(top.Icon);
         ActivityText.Text = top.Short + (activities.Count > 1 ? $" +{activities.Count - 1}" : "");
         string brush = top.Tone switch { ActivityTone.Danger => "Danger", ActivityTone.Warning => "Warning", _ => "Accent" };
@@ -63,5 +63,6 @@ public partial class CapsuleWindow
         ActivityChip.ToolTip = string.Join("\n", activities.Values.OrderByDescending(a => a.Priority).Select(a => a.Detail));
         ActivityChip.Cursor = top.Click is null ? null : System.Windows.Input.Cursors.Hand;
         AutomationProperties.SetName(ActivityChip, ActivityChip.ToolTip as string ?? "");
+        RenderActivityStrip();
     }
 }

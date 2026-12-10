@@ -16,7 +16,7 @@ internal readonly record struct DockLayout(double Width, double Height, double H
     internal const double ExpandedHeight = 228;
     /// <summary>Üst/alt kenarda medya sekmesinin tek satırlık geniş ada boyutu.</summary>
     internal const double WideWidth = 720;
-    internal const double WideHeight = 138;
+    internal const double WideHeight = 156; // 64 px kapak için (2.3 panel düzeni)
     internal const double WideTimerWidth = WideWidth; // sekme düğmeleri yerinden kaymasın diye genişlik sabit
     internal const double WideTimerHeight = 140;
     internal const double WideClipWidth = WideWidth;

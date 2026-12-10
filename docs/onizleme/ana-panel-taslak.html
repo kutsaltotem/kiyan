@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kiyan · ana panel taslakları</title>
+<style>
+  :root { --bg:#0b0c0f; --panel:#000; --chip:#1c1d22; --ink:#f3f4f6; --muted:#8b8f99; --accent:#2f8cff; --mint:#6fddc0; --amber:#f3c15b; --danger:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "Segoe UI Variable","Segoe UI",system-ui,sans-serif; padding:28px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .lead { color:var(--muted); margin:0 0 26px; }
+  .step { margin:0 0 34px; }
+  .step h2 { font-size:16px; margin:0 0 4px; display:flex; gap:10px; align-items:center; }
+  .num { background:var(--accent); color:#fff; border-radius:999px; width:24px; height:24px; display:inline-grid; place-items:center; font-size:12px; }
+  .step p { color:var(--muted); margin:0 0 12px; max-width:760px; }
+  .row { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; }
+  .col { display:flex; flex-direction:column; gap:6px; }
+  .tag { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .tag.new { color:var(--mint); }
+
+  /* Panel */
+  .panel { width:720px; height:138px; background:var(--panel); border-radius:26px; padding:10px 16px 12px; position:relative; border:1px solid #1d1f24; overflow:hidden; }
+  .top { display:flex; align-items:center; height:26px; gap:6px; color:var(--muted); font-size:12.5px; }
+  .tab { width:28px; height:24px; border-radius:7px; display:grid; place-items:center; color:#c8cbd2; font-size:13px; }
+  .tab.on { background:#25262c; }
+  .center-label { position:absolute; left:50%; transform:translateX(-50%); top:13px; font-size:12.5px; color:#c8cbd2; }
+  .center-label::before { content:""; position:absolute; top:-10px; left:50%; transform:translateX(-50%); width:30px; height:2px; background:var(--accent); border-radius:2px; }
+  .mid { display:flex; align-items:center; gap:12px; height:58px; }
+  .cover { width:44px; height:44px; border-radius:50%; border:2px solid var(--mint); display:grid; place-items:center; color:var(--mint); flex:none;
+           background:radial-gradient(circle at 35% 30%, #3b2b5a, #12131a 70%); font-size:16px; }
+  .meta { min-width:0; }
+  .title { font-weight:600; font-size:14px; white-space:nowrap; }
+  .artist { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .grow { flex:1; }
+  .btns { display:flex; gap:8px; align-items:center; }
+  .b { width:30px; height:30px; border-radius:50%; background:var(--chip); display:grid; place-items:center; font-size:12px; color:#d9dbe0; flex:none; }
+  .b.play { width:34px; height:34px; background:var(--mint); color:#062; }
+  .b.stop { color:var(--danger); }
+  .pill { background:var(--chip); border-radius:999px; padding:4px 10px; font-size:12px; color:#d9dbe0; }
+  .eq { display:flex; gap:2px; align-items:flex-end; height:16px; }
+  .eq i { width:3px; background:linear-gradient(var(--mint),var(--accent)); border-radius:2px; }
+  .line { display:flex; align-items:center; gap:10px; font-size:11.5px; color:var(--muted); }
+  .track { flex:1; height:3px; background:#2a2c33; border-radius:3px; position:relative; }
+  .track b { position:absolute; left:0; top:0; bottom:0; width:24%; background:var(--accent); border-radius:3px; }
+  .track .knob { position:absolute; left:24%; top:-7px; width:8px; height:17px; border-radius:4px; background:var(--accent); transform:translateX(-4px); }
+  .hi { outline:2px dashed var(--amber); outline-offset:3px; border-radius:10px; }
+
+  /* Yeni sürümlerin parçaları */
+  .bigcover { width:64px; height:64px; border-radius:14px; flex:none; background:linear-gradient(135deg,#ff7a59,#a23cf0 60%,#2f8cff); box-shadow:0 0 34px 6px rgba(162,60,240,.45); display:grid; place-items:center; font-size:22px; }
+  .title.l { font-size:15.5px; }
+  .transport { display:flex; gap:12px; align-items:center; }
+  .transport .b { width:36px; height:36px; font-size:14px; }
+  .transport .b.play { width:44px; height:44px; font-size:16px; }
+  .soft .b { width:26px; height:26px; background:transparent; color:#7c808a; font-size:11.5px; }
+  .lyric { color:#e9eaee; font-size:13px; text-align:center; }
+  .lyric small { display:block; color:var(--muted); font-size:11px; }
+  .acts { position:absolute; left:50%; transform:translateX(-50%); top:9px; display:flex; gap:6px; }
+  .act { background:#1d1e24; border-radius:8px; padding:2px 8px; font-size:11.5px; display:flex; gap:5px; align-items:center; cursor:pointer; }
+  .act.warn { color:var(--amber); } .act.bad { color:var(--danger); } .act.ok { color:var(--accent); }
+  .track.thick { height:5px; background:#2a2c33; }
+  .track.thick b { background:linear-gradient(90deg,#ff7a59,#a23cf0); }
+  .track.thick .knob { display:none; }
+  .dash { display:grid; grid-template-columns: 170px 1fr 1fr 1fr; gap:12px; height:92px; align-items:center; }
+  .clock { font-size:38px; font-weight:700; letter-spacing:-1px; line-height:1; }
+  .clock small { display:block; font-size:12px; color:var(--muted); font-weight:400; letter-spacing:0; margin-top:6px; }
+  .tile { background:#121318; border-radius:14px; height:78px; padding:10px 12px; display:flex; flex-direction:column; justify-content:space-between; }
+  .tile .k { color:var(--muted); font-size:11px; }
+  .tile .v { font-size:15px; font-weight:600; }
+  .slots { display:flex; gap:6px; }
+  .slots span { width:26px; height:26px; border-radius:8px; background:#22242b; display:grid; place-items:center; font-size:12px; }
+  .note { font-size:12px; color:var(--muted); margin-top:4px; }
+</style>
+</head>
+<body>
+<h1>Kiyan ana panel · taslaklar</h1>
+<p class="lead">Her bölümde solda bugünkü panel (değişecek yer sarı kesikli çizgiyle işaretli), sağda öneri var. Ölçüler gerçek: 720 × 138 piksel geniş medya adası. Bu yalnız görsel taslak; uygulamada henüz değişiklik yok.</p>
+
+<!-- 1 -->
+<section class="step">
+  <h2><span class="num">1</span> Düğmeleri sadeleştir</h2>
+  <p>Bugün sağda 9 düğme yan yana, hepsi aynı boyutta; oynat düğmesi kalabalıkta kayboluyor. Öneri: önceki / oynat / sonraki ortada ve büyük; ses, sabitle, ayar sağda küçük ve soluk; durdur ile radar “⋯” menüsüne.</p>
+  <div class="row">
+    <div class="col"><span class="tag">Bugün</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="center-label">Medya</div>
+        <div class="mid"><div class="cover">♪</div><div class="meta"><div class="title">⚡ SPAGHETTI (Clean ver.)</div><div class="artist">LE SSERAFIM</div></div><div class="grow"></div>
+          <div class="btns hi"><span class="b">((·))</span><span class="eq"><i style="height:9px"></i><i style="height:14px"></i><i style="height:7px"></i><i style="height:12px"></i></span><span class="pill">Edge</span><span class="b">⏮</span><span class="b play">⏸</span><span class="b">⏭</span><span class="b stop">■</span><span class="b">🔊</span><span class="b">📌</span><span class="b">⚙</span></div></div>
+        <div class="line">0:28<div class="track"><b></b><span class="knob"></span></div>-2:20</div>
+      </div></div>
+    <div class="col"><span class="tag new">Öneri</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="center-label">Medya</div>
+        <div class="mid"><div class="cover">♪</div><div class="meta"><div class="title">⚡ SPAGHETTI (Clean ver.)</div><div class="artist">LE SSERAFIM · Edge</div></div><div class="grow"></div>
+          <div class="transport"><span class="b">⏮</span><span class="b play">⏸</span><span class="b">⏭</span></div><div class="grow"></div>
+          <div class="btns soft"><span class="b">🔊</span><span class="b">📌</span><span class="b">⚙</span><span class="b">⋯</span></div></div>
+        <div class="line">0:28<div class="track"><b></b><span class="knob"></span></div>-2:20</div>
+      </div><div class="note">“⋯” içinde: Durdur, Müzik Radarı, kaynak değiştir.</div></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="step">
+  <h2><span class="num">2</span> Kapağı büyüt, rengi taşı</h2>
+  <p>44 px yuvarlak kapak küçük kalıyor. Öneri: 64 px köşeli kapak, kapağın baskın rengi arkasına yumuşak bir parıltı olarak yayılır; başlık bir punto büyür, altında sanatçı ve albüm.</p>
+  <div class="row">
+    <div class="col"><span class="tag">Bugün</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="center-label">Medya</div>
+        <div class="mid"><div class="cover hi">♪</div><div class="meta hi"><div class="title">⚡ SPAGHETTI (Clean ver.)</div><div class="artist">LE SSERAFIM</div></div><div class="grow"></div>
+          <div class="transport"><span class="b">⏮</span><span class="b play">⏸</span><span class="b">⏭</span></div><div class="grow"></div><div class="btns soft"><span class="b">🔊</span><span class="b">⚙</span><span class="b">⋯</span></div></div>
+        <div class="line">0:28<div class="track"><b></b><span class="knob"></span></div>-2:20</div>
+      </div></div>
+    <div class="col"><span class="tag new">Öneri</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="center-label">Medya</div>
+        <div class="mid" style="height:66px"><div class="bigcover">🍝</div><div class="meta"><div class="title l">SPAGHETTI (Clean ver.)</div><div class="artist">LE SSERAFIM · SPAGHETTI (Single)</div></div><div class="grow"></div>
+          <div class="transport"><span class="b">⏮</span><span class="b play">⏸</span><span class="b">⏭</span></div><div class="grow"></div><div class="btns soft"><span class="b">🔊</span><span class="b">⚙</span><span class="b">⋯</span></div></div>
+        <div class="line">0:28<div class="track"><b></b><span class="knob"></span></div>-2:20</div>
+      </div></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="step">
+  <h2><span class="num">3</span> Boş orta alanı kullan</h2>
+  <p>Başlık ile düğmeler arasında geniş bir boşluk var. Öneri: şarkı sözü açıksa o anki satır (altında soluk bir sonraki satır); söz yoksa “Sıradaki” parça; o da yoksa küçük bilgiler (pil, işlemci, saat).</p>
+  <div class="row">
+    <div class="col"><span class="tag">Bugün</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="center-label">Medya</div>
+        <div class="mid"><div class="cover">♪</div><div class="meta"><div class="title">⚡ Kıyı Işıkları</div><div class="artist">Sentetik demo</div></div><div class="grow hi" style="height:40px"></div>
+          <div class="btns"><span class="b">⏮</span><span class="b play">⏸</span><span class="b">⏭</span><span class="b">⚙</span></div></div>
+        <div class="line">0:42<div class="track"><b></b><span class="knob"></span></div>-2:23</div>
+      </div></div>
+    <div class="col"><span class="tag new">Öneri · şarkı sözü varken</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="center-label">Medya</div>
+        <div class="mid"><div class="cover">♪</div><div class="meta"><div class="title">⚡ Kıyı Işıkları</div><div class="artist">Sentetik demo</div></div><div class="grow lyric">Gece çökerken sahile ışıklar düşer<small>dalgalar sessizce adını söyler</small></div>
+          <div class="btns"><span class="b">⏮</span><span class="b play">⏸</span><span class="b">⏭</span><span class="b">⚙</span></div></div>
+        <div class="line">0:42<div class="track"><b></b><span class="knob"></span></div>-2:23</div>
+      </div>
+      <span class="tag new" style="margin-top:8px">Öneri · söz yokken</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="center-label">Medya</div>
+        <div class="mid"><div class="cover">♪</div><div class="meta"><div class="title">⚡ Kıyı Işıkları</div><div class="artist">Sentetik demo</div></div><div class="grow lyric"><small>Sıradaki</small>Hit 'Em · MEOVV</div>
+          <div class="btns"><span class="b">⏮</span><span class="b play">⏸</span><span class="b">⏭</span><span class="b">⚙</span></div></div>
+        <div class="line">0:42<div class="track"><b></b><span class="knob"></span></div>-2:23</div>
+      </div></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="step">
+  <h2><span class="num">4</span> “Medya” yazısı yerine canlı etkinlikler</h2>
+  <p>Üstteki “Medya” yazısı, sekme simgesi zaten seçili olduğu için tekrar. Öneri: o yerde süren işler tıklanabilir küçük etiketler olarak dursun (Steam yüzdesi, Pi uyarısı, anlık tekrar, sleepy raporu). Tıklayınca ilgili şey açılır.</p>
+  <div class="row">
+    <div class="col"><span class="tag">Bugün</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="center-label hi">Medya</div>
+        <div class="mid"><div class="cover">♪</div><div class="meta"><div class="title">⚡ SPAGHETTI (Clean ver.)</div><div class="artist">LE SSERAFIM</div></div><div class="grow"></div>
+          <div class="btns"><span class="b">⏮</span><span class="b play">⏸</span><span class="b">⏭</span><span class="b">⚙</span></div></div>
+        <div class="line">0:28<div class="track"><b></b><span class="knob"></span></div>-2:20</div>
+      </div></div>
+    <div class="col"><span class="tag new">Öneri</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="acts"><span class="act ok">⬇ Wallpaper Engine %62</span><span class="act bad">● IR</span><span class="act warn">▣ Pi 1</span><span class="act">☾ sleepy</span></div>
+        <div class="mid"><div class="cover">♪</div><div class="meta"><div class="title">⚡ SPAGHETTI (Clean ver.)</div><div class="artist">LE SSERAFIM</div></div><div class="grow"></div>
+          <div class="btns"><span class="b">⏮</span><span class="b play">⏸</span><span class="b">⏭</span><span class="b">⚙</span></div></div>
+        <div class="line">0:28<div class="track"><b></b><span class="knob"></span></div>-2:20</div>
+      </div><div class="note">Etkinlik yoksa bu alan boş kalır (yazı da olmaz).</div></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="step">
+  <h2><span class="num">5</span> Zaman çizgisi</h2>
+  <p>Bugün 3 px ince mavi çizgi ve hep görünen dikey tutamak. Öneri: 5 px, kapağın renginde dolan çizgi; tutamak yalnız fare üstüne gelince çıkar.</p>
+  <div class="row">
+    <div class="col"><span class="tag">Bugün</span>
+      <div class="panel" style="height:auto;padding-top:14px"><div class="line hi">0:28<div class="track"><b></b><span class="knob"></span></div>-2:20</div></div></div>
+    <div class="col"><span class="tag new">Öneri</span>
+      <div class="panel" style="height:auto;padding-top:14px"><div class="line">0:28<div class="track thick"><b></b><span class="knob"></span></div>-2:20</div></div></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="step">
+  <h2><span class="num">6</span> Müzik yokken küçük pano</h2>
+  <p>Bugün müzik yokken panel boş medya ekranı gösteriyor. Öneri: büyük saat ve tarih, pil, son kopyalanan öğe ve hızlı başlat yuvaları.</p>
+  <div class="row">
+    <div class="col"><span class="tag">Bugün</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="center-label">Medya</div>
+        <div class="mid hi"><div class="cover">♪</div><div class="meta"><div class="title">Medya oynatılmıyor</div><div class="artist">Windows medya oturumu</div></div><div class="grow"></div></div>
+        <div class="line">0:00<div class="track"></div>0:00</div>
+      </div></div>
+    <div class="col"><span class="tag new">Öneri</span>
+      <div class="panel">
+        <div class="top"><span class="tab">‹</span><span class="tab on">♪</span><span class="tab">◷</span><span class="tab">▤</span><span class="tab">▦</span></div>
+        <div class="dash">
+          <div class="clock">22:14<small>Perşembe, 10 Aralık</small></div>
+          <div class="tile"><span class="k">Pil</span><span class="v">%100 · şarjda</span></div>
+          <div class="tile"><span class="k">Son kopyalanan</span><span class="v" style="font-size:12.5px;font-weight:500">gorsel-karsilastir.ps1</span></div>
+          <div class="tile"><span class="k">Hızlı başlat</span><div class="slots"><span>🗂</span><span>🎮</span><span>💬</span><span>＋</span></div></div>
+        </div>
+      </div></div>
+  </div>
+</section>
+</body>
+</html>

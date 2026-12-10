@@ -110,6 +110,8 @@ public partial class CapsuleWindow
             Stop.ClearValue(PaddingProperty);
             Stop.ClearValue(MarginProperty);
         }
+        // 2.3 sade geniş düzen: yukarıdaki genel yerleşimin üzerine en son uygulanır.
+        ApplyWideMedia(wide);
 
         static void Place(UIElement element, int row, int column, int span = 1)
         {
@@ -202,6 +204,8 @@ public partial class CapsuleWindow
     {
         foreach (var (tab, pane) in workspace)
             if (pane.Visibility == Visibility.Visible && tab.Tag is TabVisual visual) PaneTitle.Text = visual.Label;
+        RenderActivityStrip();
+        UpdateWideExtras();
     }
 
     /// <summary>Sekme değişince geniş ve kart düzeni arasında boyutu yumuşakça değiştirir.</summary>

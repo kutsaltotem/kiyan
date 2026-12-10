@@ -19,7 +19,7 @@ public partial class CapsuleWindow
     }
 
     private void UpdateTicker() => ticker.IsEnabled = !test && IsVisible &&
-        (isPlaying && trackDuration > 0 || preferences.IdleInfo is IdleWidget.Battery or IdleWidget.Cpu or IdleWidget.Memory && !hasMedia);
+        (isPlaying && trackDuration > 0 || expanded && wideMediaApplied || preferences.IdleInfo is IdleWidget.Battery or IdleWidget.Cpu or IdleWidget.Memory && !hasMedia);
 
     private void Tick()
     {
@@ -27,6 +27,7 @@ public partial class CapsuleWindow
         if (isPlaying && trackDuration > 0 && expanded && !Timeline.IsMouseCaptureWithin)
             Timeline.Value = Math.Clamp(EstimatedPosition, 0, trackDuration);
         if (!expanded) UpdateHeaderText();
+        else if (wideMediaApplied && (IdleDash.IsVisible || MiddleInfo.IsVisible || LyricNext.IsVisible)) UpdateWideExtras();
     }
 
     /// <summary>Son okumadan bu yana geçen süreyle tahmini konum.</summary>
