@@ -405,7 +405,11 @@ public partial class CapsuleWindow : Window
 
     internal void AssignShortcut(int index, ShortcutKind kind)
     {
-        string? path = pickShortcut(kind);
+        // Dosya seçme penceresi açıkken imleç panelden çıkar; otomatik geri çekilme paneli (ve seçimi) kapatmasın.
+        string? path;
+        openMenus++;
+        try { path = pickShortcut(kind); }
+        finally { openMenus--; leftPanelAt = null; }
         if (path is null) return;
         if (!Shortcuts.Exists(path, kind))
         {

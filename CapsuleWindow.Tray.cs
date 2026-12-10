@@ -77,7 +77,7 @@ public partial class CapsuleWindow
         if (Installer.RunningInstalled)
         {
             string? repair = Installer.Install();
-            MessageBox.Show(repair is null ? Loc.T("Başlat menüsü ve masaüstü kısayolları yenilendi.") : repair, "Kiyan",
+            Dialogs.Message(repair is null ? Loc.T("Başlat menüsü ve masaüstü kısayolları yenilendi.") : repair, "Kiyan",
                 MessageBoxButton.OK, repair is null ? MessageBoxImage.Information : MessageBoxImage.Warning);
             settingsWindow?.Refresh();
             return;
@@ -85,7 +85,7 @@ public partial class CapsuleWindow
         string? error = Installer.Install();
         if (error is not null)
         {
-            MessageBox.Show(Loc.T("Kurulum tamamlanamadı: ") + error, "Kiyan", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dialogs.Message(Loc.T("Kurulum tamamlanamadı: ") + error, "Kiyan", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Installer.InstalledExe, "--replace")
@@ -98,7 +98,7 @@ public partial class CapsuleWindow
     internal void UninstallApp()
     {
         if (IsDemo) return;
-        var answer = MessageBox.Show(Loc.T("Kiyan bu bilgisayardan kaldırılsın mı? Başlat menüsü ve masaüstü kısayolları, başlangıç girdisi ve kurulum klasörü silinir.\n\nAyarlarını da silmek için Evet, ayarları saklamak için Hayır seç."),
+        var answer = Dialogs.Message(Loc.T("Kiyan bu bilgisayardan kaldırılsın mı? Başlat menüsü ve masaüstü kısayolları, başlangıç girdisi ve kurulum klasörü silinir.\n\nAyarlarını da silmek için Evet, ayarları saklamak için Hayır seç."),
             "Kiyan", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         if (answer == MessageBoxResult.Cancel) return;
         Installer.Uninstall(removeSettings: answer == MessageBoxResult.Yes);

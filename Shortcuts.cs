@@ -18,7 +18,7 @@ internal sealed class Shortcuts
         if (kind == ShortcutKind.Folder)
         {
             var folder = new OpenFolderDialog { Title = "Kısayol için klasör seç" };
-            return folder.ShowDialog() == true ? folder.FolderName : null;
+            return Show(folder) ? folder.FolderName : null;
         }
 
         var app = new OpenFileDialog
@@ -28,7 +28,16 @@ internal sealed class Shortcuts
             CheckFileExists = true,
             DereferenceLinks = false
         };
-        return app.ShowDialog() == true ? app.FileName : null;
+        return Show(app) ? app.FileName : null;
+    }
+
+    /// <summary>
+    /// Seçim penceresini Kiyan'a bağlı açar: Kiyan hep en üstte durduğu için sahipsiz pencere onun arkasında kalıyor,
+    /// Kiyan da pencere açıkken tıklanmadığından donmuş gibi görünüyordu. Sahipli pencere her zaman Kiyan'ın önündedir.
+    /// </summary>
+    private static bool Show(Microsoft.Win32.CommonDialog dialog)
+    {
+        return Dialogs.Show(dialog);
     }
 
     internal static bool IsAllowed(string path) => Path.IsPathFullyQualified(path)

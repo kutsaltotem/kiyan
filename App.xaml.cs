@@ -151,7 +151,7 @@ public partial class App : Application
         if (e.Args.Length >= 1 && e.Args[0] == "--uninstall")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var answer = MessageBox.Show(Loc.T("Kiyan bu bilgisayardan kaldırılsın mı? Başlat menüsü ve masaüstü kısayolları, başlangıç girdisi ve kurulum klasörü silinir.\n\nAyarlarını da silmek için Evet, ayarları saklamak için Hayır seç."),
+            var answer = Dialogs.Message(Loc.T("Kiyan bu bilgisayardan kaldırılsın mı? Başlat menüsü ve masaüstü kısayolları, başlangıç girdisi ve kurulum klasörü silinir.\n\nAyarlarını da silmek için Evet, ayarları saklamak için Hayır seç."),
                 "Kiyan", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Cancel)
             {
@@ -170,7 +170,7 @@ public partial class App : Application
             if (error is null)
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Installer.InstalledExe, "--replace")
                 { UseShellExecute = false, WorkingDirectory = Installer.InstallFolder });
-            else MessageBox.Show(Loc.T("Kurulum tamamlanamadı: ") + error, "Kiyan", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else Dialogs.Message(Loc.T("Kurulum tamamlanamadı: ") + error, "Kiyan", MessageBoxButton.OK, MessageBoxImage.Warning);
             Shutdown(error is null ? 0 : 1);
             return;
         }

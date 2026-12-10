@@ -13,7 +13,7 @@ namespace Kiyan;
 /// 2) 64 px kapak ve çevresinde kapak renginde parıltı, büyük başlık;
 /// 3) ortada şarkı sözü (o anki + sonraki satır) ya da durum bilgisi;
 /// 4) sekme satırında “Medya” yazısı yerine tıklanabilir canlı etkinlik etiketleri;
-/// 5) kalın zaman çizgisi, tutamak yalnız üzerine gelince;
+/// 5) kalın zaman çizgisi;
 /// 6) müzik yokken saat, pil, son kopyalanan ve hızlı başlat.
 /// Kart (yan kenar) düzeni değişmez.
 /// </summary>

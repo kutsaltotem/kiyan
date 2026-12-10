@@ -22,14 +22,14 @@ internal sealed class SettingsHost(CapsuleWindow window)
     internal void BackupSettings()
     {
         var dialog = new Microsoft.Win32.SaveFileDialog { Title = Loc.T("Kiyan ayarlarını yedekle"), FileName = $"kiyan-ayarlar-{DateTime.Now:yyyyMMdd}.json", Filter = "JSON (*.json)|*.json" };
-        if (dialog.ShowDialog() != true) return;
+        if (!Dialogs.Show(dialog)) return;
         try { Preferences.Save(dialog.FileName); AppLog.Info("Ayarlar yedeklendi"); }
-        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException) { System.Windows.MessageBox.Show(error.Message, "Kiyan"); }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException) { Dialogs.Message(error.Message, "Kiyan"); }
     }
     internal void RestoreSettings()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = Loc.T("Kiyan ayarlarını geri yükle"), Filter = "JSON (*.json)|*.json" };
-        if (dialog.ShowDialog() != true) return;
+        if (!Dialogs.Show(dialog)) return;
         var restored = OverlayPreferences.Load(dialog.FileName);
         Set(restored with { WelcomeShown = true, TrayHintShown = true });
         AppLog.Info("Ayarlar yedekten geri yüklendi");
@@ -80,7 +80,7 @@ internal sealed class SettingsHost(CapsuleWindow window)
     internal void PickDropFolder()
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Bırakma alanı klasörünü seç", InitialDirectory = window.DropFolder };
-        if (dialog.ShowDialog() == true) Update(o => o with { DropFolder = dialog.FolderName });
+        if (Dialogs.Show(dialog)) Update(o => o with { DropFolder = dialog.FolderName });
     }
 
     internal string CurrentMonitor => (Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName == Preferences.Monitor)
