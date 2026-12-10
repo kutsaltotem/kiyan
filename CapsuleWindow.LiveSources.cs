@@ -160,6 +160,18 @@ public partial class CapsuleWindow
     }
 
     private bool sleepyBusy;
+    private long sleepyNotified;
+    private DateTime sleepyNotifiedAt;
+    private static readonly TimeSpan SleepyChipLife = TimeSpan.FromMinutes(30);
+    private readonly DispatcherTimer sleepyExpiry = new(DispatcherPriority.Background) { Interval = SleepyChipLife };
+    private EventHandler? sleepyExpiryHandler;
+
+    /// <summary>Etiket süresi doldu: raporu görülmüş say, kapsülden kaldır.</summary>
+    private void ExpireSleepy(long modified)
+    {
+        ClearActivity("sleepy");
+        if (modified > preferences.SleepySeen) SetPreferences(preferences with { SleepySeen = modified });
+    }
 
     private async Task CheckSleepyAsync()
     {
@@ -169,9 +181,24 @@ public partial class CapsuleWindow
         {
             var report = await SleepyTokenReport.ReadAsync(host);
             if (report is null || report.Modified <= preferences.SleepySeen) return;
+            // Bakılmamış rapor yarım saatten uzun beklerse görülmüş sayılır: etiket kapsülde süresiz takılı kalmaz.
+            if (sleepyNotified == report.Modified && DateTime.Now - sleepyNotifiedAt >= SleepyChipLife) { ExpireSleepy(report.Modified); return; }
             string summary = SleepyTokenReport.Summary(report.Text);
-            SetActivity(new("sleepy", Glyphs.Moon, "sleepy", "sleepytoken · " + summary, 5));
-            ShowNotice(Glyphs.Moon, Loc.T("sleepytoken raporu hazır · tıkla: aç"), milliseconds: 6000, onClick: () => OpenSleepyReport(report));
+            SetActivity(new("sleepy", Glyphs.Moon, "sleepy", "sleepytoken · " + summary + " · " + Loc.T("tıkla: aç"), 5,
+                Click: () => OpenSleepyReport(report)));
+            // Bildirim her rapor için bir kez; yarım saatlik her denetimde yeniden çıkmaz.
+            if (sleepyNotified != report.Modified)
+            {
+                sleepyNotified = report.Modified;
+                sleepyNotifiedAt = DateTime.Now;
+                long modified = report.Modified;
+                sleepyExpiry.Stop();
+                sleepyExpiry.Tick -= sleepyExpiryHandler;
+                sleepyExpiryHandler = (_, _) => { sleepyExpiry.Stop(); if (sleepyNotified == modified) ExpireSleepy(modified); };
+                sleepyExpiry.Tick += sleepyExpiryHandler;
+                sleepyExpiry.Start();
+                ShowNotice(Glyphs.Moon, Loc.T("sleepytoken raporu hazır · tıkla: aç"), milliseconds: 6000, onClick: () => OpenSleepyReport(report));
+            }
         }
         finally { sleepyBusy = false; }
     }

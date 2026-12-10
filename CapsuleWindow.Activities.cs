@@ -38,8 +38,19 @@ public partial class CapsuleWindow
     }
 
     /// <summary>UpdateHeaderText'ten çağrılır: çipi ve erişilebilir metni ayarlar.</summary>
+    private bool chipClickHooked;
+
+    /// <summary>Basılınca (kapsül düğmesi fareyi yakalamadan önce) en öncelikli etkinliğin eylemi (ör. raporu aç); eylemi yoksa tıklama paneli açar.</summary>
+    private void ChipClicked(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (TopActivity?.Click is not { } click) return;
+        e.Handled = true;
+        click();
+    }
+
     private void RenderActivityChip(bool horizontalCompact, bool headerBusy)
     {
+        if (!chipClickHooked) { ActivityChip.PreviewMouseLeftButtonDown += ChipClicked; chipClickHooked = true; }
         var top = TopActivity;
         bool chip = top is not null && horizontalCompact && headerBusy;
         ActivityChip.Visibility = chip ? Visibility.Visible : Visibility.Collapsed;
@@ -50,6 +61,7 @@ public partial class CapsuleWindow
         ActivityIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brush);
         ActivityText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, brush);
         ActivityChip.ToolTip = string.Join("\n", activities.Values.OrderByDescending(a => a.Priority).Select(a => a.Detail));
+        ActivityChip.Cursor = top.Click is null ? null : System.Windows.Input.Cursors.Hand;
         AutomationProperties.SetName(ActivityChip, ActivityChip.ToolTip as string ?? "");
     }
 }

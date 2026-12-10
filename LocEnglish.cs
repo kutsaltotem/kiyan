@@ -347,6 +347,7 @@ internal static partial class Loc
             "Announces instant replay on/off, clips saved with {0} and {1} recordings; shows the time while recording. Folder",
         ["Ağ, NVIDIA kaydı, indirmeler, cihazlar ve servis durumunu kapsülde canlı gösterin."] = "Show network, NVIDIA capture, downloads, devices and service status live in the capsule.",
         ["Dahili ekran"] = "Built-in display", ["Dizüstü ekranının parlaklığı (Windows ile aynı ayar)."] = "Brightness of the laptop screen (same as the Windows setting).",
+        ["tıkla: aç"] = "click to open",
         ["Sol Üst Köşe"] = "Top Left Corner", ["Sağ Üst Köşe"] = "Top Right Corner",
         ["Yüzen Kapsül Ada"] = "Floating Capsule Island", ["Ekran Çerçevesi Çentiği"] = "Screen Bezel Notch", ["İnce Çizgi (Kenar)"] = "Thin Line (Edge)",
         ["Üst Kenar (ada) veya Sol/Sağ (kenar bıçağı), Alt kenar ya da üst köşelerden birini seçin"] = "Choose the Top Edge (island), Left/Right (edge blade), the Bottom edge or one of the top corners",
