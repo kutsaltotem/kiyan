@@ -1,12 +1,20 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace Kiyan;
 
 /// <summary>
-/// Dosya/klasör seçme ve onay pencerelerini her zaman önde açar. Kiyan'ın kapsülü hep en üstte durduğundan sahipsiz bir
-/// pencere onun arkasında kalabiliyor; Kiyan da modal pencere açıkken tıklanmadığı için donmuş gibi görünüyordu.
-/// Pencere, o an etkin Kiyan penceresine (ayarlar) ya da kapsüle bağlanır; sahipli pencere sahibinin önünde durur.
+/// Dosya/klasör seçme ve onay pencerelerini her zaman önde açar. İki sorun vardı:
+/// (1) Kiyan'ın kapsülü hep en üstte durduğu için sahipsiz pencere onun arkasında kalıyordu;
+/// (2) kapsül odak almadığından Kiyan çoğu zaman ön plandaki uygulama değil, Windows da yeni pencereyi öne getirmeyip
+/// o an açık uygulamanın (tarayıcı, Claude…) arkasında bırakıyordu.
+/// Çözüm: pencere etkin Kiyan penceresine bağlanır; açık kaldığı sürece Kiyan pencereleri “en üstte”den çıkar; pencere
+/// görünür olur olmaz Alt+Tab yoluyla öne getirilip en üste sabitlenir.
 /// </summary>
 internal static class Dialogs
 {
@@ -19,12 +27,72 @@ internal static class Dialogs
     }
 
     internal static bool Show(Microsoft.Win32.CommonDialog dialog) =>
-        (Owner() is { } owner ? dialog.ShowDialog(owner) : dialog.ShowDialog()) == true;
+        InFront(() => (Owner() is { } owner ? dialog.ShowDialog(owner) : dialog.ShowDialog()) == true);
 
     internal static MessageBoxResult Message(string text, string caption = "Kiyan", MessageBoxButton buttons = MessageBoxButton.OK,
         MessageBoxImage image = MessageBoxImage.None, MessageBoxResult defaultResult = MessageBoxResult.None) =>
-        Owner() is { } owner
+        InFront(() => Owner() is { } owner
             ? MessageBox.Show(owner, text, caption, buttons, image, defaultResult)
             // Sahip yoksa (kurulum/kaldırma sırasında) pencere en üstte açılsın.
-            : MessageBox.Show(text, caption, buttons, image, defaultResult, MessageBoxOptions.DefaultDesktopOnly);
+            : MessageBox.Show(text, caption, buttons, image, defaultResult, MessageBoxOptions.DefaultDesktopOnly));
+
+    /// <summary>Modal pencere açıkken Kiyan'ın en üstteki pencerelerini indirir ve açılan pencereyi öne getirir.</summary>
+    private static T InFront<T>(Func<T> show)
+    {
+        var app = Application.Current;
+        var lowered = app?.Windows.OfType<Window>().Where(window => window.Topmost).ToList() ?? new List<Window>();
+        foreach (var window in lowered) window.Topmost = false;
+        var known = OwnDialogs();
+        int tries = 0;
+        DispatcherTimer? timer = null;
+        if (app is not null)
+        {
+            // Modal pencere iç ileti döngüsünde de zamanlayıcılar çalışır: pencere görünür olunca bir kez öne getir.
+            timer = new DispatcherTimer(DispatcherPriority.Normal, app.Dispatcher) { Interval = TimeSpan.FromMilliseconds(120) };
+            timer.Tick += (_, _) =>
+            {
+                var fresh = OwnDialogs().Except(known).FirstOrDefault();
+                if (fresh != IntPtr.Zero)
+                {
+                    SetWindowPos(fresh, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040); // HWND_TOPMOST, NOSIZE|NOMOVE|SHOWWINDOW
+                    Native.BringToFront(fresh);
+                    timer!.Stop();
+                }
+                else if (++tries > 40) timer!.Stop();
+            };
+            timer.Start();
+        }
+        try { return show(); }
+        finally
+        {
+            timer?.Stop();
+            foreach (var window in lowered) window.Topmost = true;
+        }
+    }
+
+    /// <summary>Bu süreçteki görünür standart iletişim pencereleri (#32770: dosya seçici, MessageBox).</summary>
+    private static HashSet<IntPtr> OwnDialogs()
+    {
+        var found = new HashSet<IntPtr>();
+        uint own = (uint)Environment.ProcessId;
+        EnumWindows((window, _) =>
+        {
+            GetWindowThreadProcessId(window, out uint process);
+            if (process == own && IsWindowVisible(window))
+            {
+                var name = new StringBuilder(64);
+                GetClassName(window, name, name.Capacity);
+                if (name.ToString() == "#32770") found.Add(window);
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    private delegate bool EnumProc(IntPtr window, IntPtr parameter);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr parameter);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int capacity);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 }
