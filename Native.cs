@@ -52,6 +52,20 @@ internal static class Native
 
     internal static bool IsPassive(IntPtr window) => (GetWindowLongW(window, -20) & ExNoActivate) != 0;
     internal static IntPtr Foreground => GetForegroundWindow();
+
+    /// <summary>
+    /// Pencereyi öne getirir. Kapsül odak almadığı için Kiyan çoğu zaman ön plandaki uygulama değildir; Windows bu durumda
+    /// SetForegroundWindow'u reddeder ve pencere görev çubuğunda yanıp söner. SwitchToThisWindow (Alt+Tab ile aynı yol)
+    /// bu kısıtlamaya takılmaz. Girdi kuyruğuna bağlanma (AttachThreadInput) bilerek kullanılmaz.
+    /// </summary>
+    internal static void BringToFront(IntPtr window)
+    {
+        if (window == IntPtr.Zero) return;
+        if (SetForegroundWindow(window) && GetForegroundWindow() == window) return;
+        SwitchToThisWindow(window, true);
+    }
+
+    [DllImport("user32.dll")] private static extern void SwitchToThisWindow(IntPtr window, bool altTab);
     internal static bool RestoreForeground(IntPtr own, IntPtr previous) =>
         GetForegroundWindow() == own && previous != IntPtr.Zero && previous != own && SetForegroundWindow(previous);
 

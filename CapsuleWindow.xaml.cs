@@ -855,8 +855,10 @@ public partial class CapsuleWindow : Window
         else
         {
             if (settingsWindow.WindowState == WindowState.Minimized) settingsWindow.WindowState = WindowState.Normal;
-            settingsWindow.Activate();
         }
+        // Kapsül odak almadığından Windows yeni pencereyi öne getirmeyebilir (görev çubuğunda kalır).
+        settingsWindow.Activate();
+        Native.BringToFront(new System.Windows.Interop.WindowInteropHelper(settingsWindow).Handle);
         if (page is not null) settingsWindow.ShowPage(page);
     }
 
