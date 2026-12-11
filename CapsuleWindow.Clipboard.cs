@@ -210,13 +210,14 @@ public partial class CapsuleWindow
             "İçerik sürüklenemedi.");
     }
 
-    private void TryClipboard(Action action, string message)
+    private bool TryClipboard(Action action, string message)
     {
-        try { action(); }
+        try { action(); return true; }
         catch (Exception error) when (error is ExternalException or IOException or UnauthorizedAccessException
-            or CryptographicException or JsonException or NotSupportedException or InvalidOperationException)
+            or InvalidDataException or CryptographicException or JsonException or NotSupportedException or InvalidOperationException)
         {
-            ClipStatus.Text = message;
+            ClipStatus.Text = Loc.T(message);
+            return false;
         }
     }
 }

@@ -30,7 +30,19 @@ public partial class CapsuleWindow
         e.Handled = true;
     }
 
-    private void DropLeave(object sender, DragEventArgs e) { if (noticeText?.StartsWith("Bırak · ") == true) ClearNotice(); }
+    private void DropLeave(object sender, DragEventArgs e) { if (noticeText?.StartsWith(Loc.T("Bırak · "), StringComparison.Ordinal) == true) ClearNotice(); }
+
+    internal int KeepFiles(string[] files)
+    {
+        int kept = 0;
+        foreach (var file in files)
+        {
+            if (ClipEntry.FromFile(file) is not { } entry) continue;
+            if (!TryClipboard(() => shelf.Add(entry), "Pano kaydı alınamadı.")) break;
+            if (shelf.Entries.Any(entry.Matches)) kept++;
+        }
+        return kept;
+    }
 
     private async void DropFiles(object sender, DragEventArgs e)
     {
@@ -40,8 +52,7 @@ public partial class CapsuleWindow
         if (preferences.DropToTray)
         {
             // Dosya Tepsisi: kopyalamadan tut; panodan / raftan başka uygulamaya sürüklenebilir.
-            int kept = 0;
-            foreach (var file in files) if (ClipEntry.FromFile(file) is { } entry) { shelf.Add(entry); kept++; }
+            int kept = KeepFiles(files);
             RefreshClips();
             string held = kept == 0 ? Loc.T("Dosya tepsiye alınamadı") : $"{kept} " + Loc.T("dosya tepside");
             if (expanded) ClipStatus.Text = held;

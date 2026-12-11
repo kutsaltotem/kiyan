@@ -65,7 +65,7 @@ public partial class CapsuleWindow
             image.EndInit();
             image.Freeze();
             if (ClipEntry.FromImage(image) is not { } entry) return;
-            shelf.Add(entry);
+            if (!TryClipboard(() => shelf.Add(entry), "Pano kaydı alınamadı.")) return;
             SelectPane(ClipboardPane);
             ClipFilter.SelectedIndex = 0;
             RefreshClips();

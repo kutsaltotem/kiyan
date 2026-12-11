@@ -1090,6 +1090,9 @@ internal static class SelfTest
             string dropTo = Directory.CreateDirectory(Path.Combine(fixtures, "bırak-hedef")).FullName;
             File.WriteAllText(Path.Combine(dropFrom, "rapor.txt"), "a");
             File.WriteAllText(Path.Combine(dropTo, "rapor.txt"), "eski");
+            using (var heldLock = new FileStream(shelfFile + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                Require(window.KeepFiles([Path.Combine(dropFrom, "rapor.txt")]) == 0,
+                    "Kilitli pano rafına dosya bırakmak uygulamayı kapatmaz");
             var dropped = CapsuleWindow.CopyInto([Path.Combine(dropFrom, "rapor.txt"), Path.Combine(dropFrom, "yok.txt")], dropTo);
             Require(dropped == (1, 1) && File.Exists(Path.Combine(dropTo, "rapor (2).txt")), "Bırakma alanı kopyalar ve adı çakıştırmaz");
             window.SetPreferences(new(TimerTabOn: false));
