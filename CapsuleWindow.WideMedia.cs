@@ -33,7 +33,12 @@ public partial class CapsuleWindow
         MediaPane.ColumnDefinitions[1].Width = wide ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
         MediaPane.ColumnDefinitions[2].Width = wide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
         OpenPlayer.Width = OpenPlayer.Height = wide ? WideCover : 44;
-        TrackTitle.FontSize = wide ? 15 : 13.5;
+        TrackTitle.FontSize = wide ? 17 : 14;
+        TrackDetail.FontSize = wide ? 12.5 : 12;
+        TitleBlock.Margin = wide ? new Thickness(6, 0, 10, 0) : new Thickness(2, 0, 6, 0);
+        ToolsPlate.Padding = wide ? new Thickness(5, 4, 5, 4) : new Thickness(0);
+        if (wide) ToolsPlate.SetResourceReference(Border.BackgroundProperty, "ControlFill");
+        else ToolsPlate.ClearValue(Border.BackgroundProperty);
         TrackTitle.MaxWidth = wide ? 230 : 214;
         TrackDetail.MaxWidth = wide ? 230 : double.PositiveInfinity;
 
@@ -43,8 +48,8 @@ public partial class CapsuleWindow
             button.Padding = new Thickness(wide ? 11 : 9);
         }
         Play.Width = Play.Height = wide ? 44 : 34;
-        Play.Padding = new Thickness(wide ? 14 : 11);
-        PlaybackGroup.Margin = wide ? new Thickness(6, 0, 14, 0) : new Thickness(0);
+        UpdatePlayPadding();
+        PlaybackGroup.Margin = wide ? new Thickness(6, 0, 12, 0) : new Thickness(0);
 
         // İkincil düğmeler: küçük, saydam, soluk.
         foreach (var button in new[] { VolumeButton, PinPanel, Options, MoreButton })
@@ -52,7 +57,7 @@ public partial class CapsuleWindow
             if (wide)
             {
                 button.Width = button.Height = 26;
-                button.Padding = new Thickness(6);
+                button.Padding = new Thickness(5);
                 button.Background = Brushes.Transparent;
                 button.SetResourceReference(ForegroundProperty, "MutedInk");
             }

@@ -183,7 +183,7 @@ internal static class Glyphs
     internal const string Previous = "M 4,3 V 17 M 17,3 L 7,10 L 17,17 Z";
     internal const string Next = "M 16,3 V 17 M 3,3 L 13,10 L 3,17 Z";
     internal const string Play = "M 6,3 L 17,10 L 6,17 Z";
-    internal const string Pause = "M 6,3 V 17 M 14,3 V 17";
+    internal const string Pause = "M 5,3 H 7 V 17 H 5 Z M 13,3 H 15 V 17 H 13 Z";
     internal const string Stop = "M 4,4 H 16 V 16 H 4 Z";
     internal const string Reset = "M 16.5,10 A 6.5,6.5 0 1 1 14.6,5.4 M 15,1.5 V 5.6 H 10.9";
     internal const string Flag = "M 4,19 V 2 M 4,3 H 15 L 12.5,7 L 15,11 H 4";

@@ -68,7 +68,7 @@ public partial class CapsuleWindow
             for (int i = 0; i < 3; i++) ControlRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             Grid.SetColumn(QuickLaunch, 0);
             Grid.SetColumn(PlaybackGroup, 1);
-            Grid.SetColumn(RightGroup, 2);
+            Grid.SetColumn(ToolsPlate, 2);
             QuickLaunch.Margin = new Thickness(0, 0, 6, 0);
             PlaybackGroup.Margin = new Thickness(0, 0, 6, 0);
             Stop.Visibility = Visibility.Visible;
@@ -102,7 +102,7 @@ public partial class CapsuleWindow
             ControlRow.ColumnDefinitions.Clear();
             Grid.SetColumn(QuickLaunch, 0);
             Grid.SetColumn(PlaybackGroup, 0);
-            Grid.SetColumn(RightGroup, 0);
+            Grid.SetColumn(ToolsPlate, 0);
             QuickLaunch.Margin = PlaybackGroup.Margin = new Thickness(0);
             Stop.Visibility = Visibility.Collapsed;
             Stop.ClearValue(BackgroundProperty);

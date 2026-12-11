@@ -266,6 +266,11 @@ internal static class SelfTest
             for (int wait = 0; wait < 20 && !(window.ActualWidth > window.ExpectedExpandedWidth - 15 && window.Panel.IsVisible); wait++) await Task.Delay(100);
             Require(window.ActualWidth > window.ExpectedExpandedWidth - 15 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
             Require(AutomationProperties.GetItemStatus(window.Header) == "Genişletildi", "Kapsülün açık durumu");
+            Require(window.TrackTitle.FontSize >= 16 && window.TrackDetail.FontSize >= 12 &&
+                window.ToolsPlate.ActualHeight >= 32 && window.Play.Padding.Left == 13,
+                "Geniş panelde tipografi ve denetim aralıkları korunur");
+            Require(OverlayPalette.Contrast(((SolidColorBrush)window.MediaTab.Background).Color,
+                ((SolidColorBrush)window.MediaTab.Foreground).Color) >= 4.5, "Seçili sekmenin metin kontrastı");
             string originalTime = window.TimeTotal.Text;
             window.TimeTotal.Text = "-12:34:56";
             window.UpdateLayout();

@@ -236,9 +236,14 @@ public partial class CapsuleWindow : Window
     {
         Play.Content = playing ? Loc.T("Duraklat") : Loc.T("Oynat");
         Ui.SetIcon(Play, Glyphs.Parse(playing ? Glyphs.Pause : Glyphs.Play));
-        Ui.SetFilled(Play, !playing);
-        Play.Padding = new Thickness(playing ? 10 : 11);
-        AutomationProperties.SetName(Play, playing ? Loc.T("Duraklat") : Loc.T("Oynat"));
+        Ui.SetFilled(Play, true);
+        AutomationProperties.SetName(Play, (string)Play.Content);
+        UpdatePlayPadding();
+    }
+
+    private void UpdatePlayPadding()
+    {
+        Play.Padding = new Thickness(wideMediaApplied ? 13 : 10);
     }
 
     private void PlayContext(object sender, MouseButtonEventArgs e)
@@ -343,9 +348,9 @@ public partial class CapsuleWindow : Window
         {
             bool selected = content == pane;
             content.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
-            if (selected) tab.SetResourceReference(BackgroundProperty, "Selected");
+            if (selected) tab.SetResourceReference(BackgroundProperty, "Accent");
             else tab.Background = Brushes.Transparent;
-            tab.SetResourceReference(ForegroundProperty, selected ? "Ink" : "MutedInk");
+            tab.SetResourceReference(ForegroundProperty, selected ? "AccentInk" : "MutedInk");
             AutomationProperties.SetItemStatus(tab, selected ? Loc.T("Seçili") : "");
         }
         AudioPane.Visibility = Visibility.Collapsed;
