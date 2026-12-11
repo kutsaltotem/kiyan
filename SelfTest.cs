@@ -756,7 +756,21 @@ internal static class SelfTest
             await window.RefreshAsync();
             Require(window.Cover.HasAnimatedProperties && window.TitleBlock.HasAnimatedProperties,
                 "Yeni kapak ve başlık birlikte belirir");
+            demoMedia.DemoArtwork = null;
+            await demoMedia.SendAsync(MediaAction.Next);
+            await window.RefreshAsync();
+            await demoMedia.SendAsync(MediaAction.Next);
+            await window.RefreshAsync();
+            Require(window.Cover.Fill is null && !window.Cover.HasAnimatedProperties &&
+                window.TrackTitle.Text == "Cam Dalga", "Hızlı geçişte eski kapak ve animasyonu temizlenir");
+            await Task.Delay(3200);
             demoMedia.DemoArtwork = originalCover;
+            await window.RefreshAsync();
+            Require(window.TitleBlock.Opacity == 1 && window.Cover.HasAnimatedProperties &&
+                window.Cover.Fill is ImageBrush latest && latest.ImageSource == originalCover &&
+                window.TrackTitle.Text == "Cam Dalga", "Üç saniyeden geç gelen kapak yalnız resmi canlandırır");
+            await demoMedia.SendAsync(MediaAction.Next);
+            await window.RefreshAsync();
             await demoMedia.SendAsync(MediaAction.Previous);
             motion = false;
             window.ApplyMotionSettings();

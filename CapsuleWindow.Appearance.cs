@@ -27,8 +27,6 @@ public partial class CapsuleWindow
         // (metadata yenilemesi) geçişi ikinci kez oynatmaz.
         bool trackChanged = TrackChange.IsNewTrack(shownTrack, track);
         shownTrack = track is { Sources: > 0 } ? track : null;
-        long now = Environment.TickCount64;
-        if (trackChanged) trackChangedAt = now;
         ImageSource? artwork = track?.Artwork;
         bool artworkChanged = mediaArtwork != artwork;
         if (artworkChanged)
@@ -44,21 +42,28 @@ public partial class CapsuleWindow
         if (artworkChanged) RefreshArtworkAccent();
         if (!hasMedia)
         {
-            trackChangedAt = long.MinValue / 2;
+            awaitingCover = false;
             FadeInTrackVisuals(includeTitle: true, reset: true);
         }
-        else if (trackChanged) FadeInTrackVisuals(includeTitle: true, resetCover: !artworkChanged);
-        // Windows kapağı çoğu zaman parçadan bir okuma sonra gelir; bu gecikmeli kapak da yumuşak belirsin.
-        // Parça geçişi hâlâ sürüyorsa kapak zaten 0'dan çıkıyor; baştan başlatmak görünür bir sıçrama yapardı.
-        else if (artworkChanged && artwork is not null && now - trackChangedAt is >= TrackFadeMs and < LateArtworkWindow)
+        else if (trackChanged)
+        {
+            awaitingCover = artwork is null;
+            FadeInTrackVisuals(includeTitle: true, resetCover: awaitingCover || !artworkChanged);
+        }
+        else if (awaitingCover && artwork is not null)
+        {
+            // İlk gerçek kapak geldiğinde yalnız resmi canlandır. Okuma aralığına
+            // veya sabit bir zaman aşımına bağlı kalma.
+            awaitingCover = false;
             FadeInTrackVisuals(includeTitle: false);
+        }
     }
 
-    private const long LateArtworkWindow = 3000;
+    private bool awaitingCover;
     private const int TrackFadeMs = 200;
     private static readonly Duration TrackFade = new(TimeSpan.FromMilliseconds(TrackFadeMs));
     private Track? shownTrack;
-    private long trackChangedAt = long.MinValue / 2;
+
 
     /// <summary>
     /// Parça değişince yeni kapak ve başlığı ~200 ms'de belirtir. İçerik anında değişir, yalnızca opaklık
