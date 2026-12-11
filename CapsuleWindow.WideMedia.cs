@@ -22,9 +22,9 @@ public partial class CapsuleWindow
     private const double WideCover = 64;
     private bool wideMediaApplied;
     private double mediaWidth = DockLayout.WideWidth;
-    // Ek alanın beşte üçü başlık, kalanı sözler için.
-    private const double TitleBase = 115;
-    private const double TitleShare = .6;
+    // Ek alanı başlık ve sözler arasında eşit paylaş.
+    private const double TitleBase = 130;
+    private const double TitleShare = .5;
 
     internal static double LyricsWidth(double title, double available) =>
         Math.Min(available, Math.Clamp(DockLayout.WideWidth + Math.Ceiling((title - TitleBase) / TitleShare), DockLayout.WideWidth, 920));

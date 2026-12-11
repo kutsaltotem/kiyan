@@ -1084,7 +1084,7 @@ internal static class SelfTest
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             window.UpdateLayout();
             CaptureTheme("uzun-baslik.png");
-            Require(window.LyricViewport.ActualWidth >= 145 + Math.Max(0, window.Width - 720) * .4 && window.LyricNext.IsVisible
+            Require(window.LyricViewport.ActualWidth >= 130 + Math.Max(0, window.Width - 720) * .5 && window.LyricNext.IsVisible
                 && window.TrackTitle.ActualWidth <= 222 && window.Width <= 920,
                 $"Uzun başlıkta söz alanı korunur ({window.LyricViewport.ActualWidth}, {window.Width})");
             Require(CapsuleWindow.LyricsWidth(500, 760) == 760 && CapsuleWindow.LyricsWidth(500, 1400) == 920
