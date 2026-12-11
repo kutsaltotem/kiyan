@@ -59,10 +59,10 @@ public partial class CapsuleWindow
 
     internal void ShowNotice(string icon, string text, double? level = null, int milliseconds = 1800, int? battery = null, Action? onClick = null)
     {
+        if (expanded || hiddenByGesture || closing) return;
         noticeAction = onClick;
         NoticeBattery.Visibility = battery is null ? Visibility.Collapsed : Visibility.Visible;
         NoticeBattery.Value = battery ?? 0;
-        if (expanded || hiddenByGesture || closing) return;
         bool wasShowing = noticeText is not null;
         noticeText = text;
         NoticeIcon.Data = Glyphs.Parse(icon);

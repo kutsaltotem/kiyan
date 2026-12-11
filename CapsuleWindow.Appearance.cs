@@ -95,7 +95,6 @@ public partial class CapsuleWindow
         }
     }
 
-    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     internal string FormatClock(DateTimeOffset moment, bool digitsOnly = false) => preferences.Clock24
         ? moment.ToString("HH:mm", CultureInfo.InvariantCulture)
@@ -132,7 +131,7 @@ public partial class CapsuleWindow
         HeaderText.Visibility = dots ? Visibility.Collapsed : Visibility.Visible;
         HeaderText.FontSize = idle && !classic ? 19 : 12;
         string? lyric = !expanded && preferences.LyricsCompact && isPlaying ? CurrentLyric : null;
-        HeaderText.Text = notice ? noticeText! : classic ? moment.ToString("ddd d MMM", Turkish) + "  ·  " + time
+        HeaderText.Text = notice ? noticeText! : classic ? moment.ToString("ddd d MMM", Loc.Culture) + "  ·  " + time
             : idle ? time : showTimer ? countdownHeader! : activity is not null ? FirstLine(activity.Detail) + (Activities.Count > 1 ? $"  +{Activities.Count - 1}" : "")
             : widget ?? lyric ?? mediaHeader;
         RenderActivityChip(horizontalCompact, hasMedia || showTimer);
@@ -145,7 +144,7 @@ public partial class CapsuleWindow
         HeaderBolt.Visibility = eq && widget is null ? Visibility.Visible : Visibility.Collapsed;        HeaderEq.Visibility = eq ? Visibility.Visible : Visibility.Collapsed;
         HeaderEq.Level = eq ? 60 : 0;
         HeaderChevron.Visibility = eq || notice ? Visibility.Collapsed : Visibility.Visible;
-        AutomationProperties.SetHelpText(Header, ThinHeader.Visibility == Visibility.Visible ? Loc.T("İnce şerit")
-            : time.Length == 0 ? "" : $"Saat {time}");
+        AutomationProperties.SetHelpText(Header, notice ? noticeText! : ThinHeader.Visibility == Visibility.Visible ? Loc.T("İnce şerit")
+            : time.Length == 0 ? "" : Loc.Language == UiLanguage.English ? $"Time {time}" : $"Saat {time}");
     }
 }

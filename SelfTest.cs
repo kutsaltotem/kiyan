@@ -1040,6 +1040,13 @@ internal static class SelfTest
             window.UpdateLayout();
             Require(window.NoticeBattery.IsVisible && window.NoticeBattery.Value == 18, "Kulaklık pil halkası");
             CaptureTheme("kiyan-pil-halkasi.png");
+            Require(AutomationProperties.GetHelpText(window.Header) == window.HeaderText.Text,
+                "Bildirim metni ekran okuyucuda korunur");
+            Click(window.Header);
+            window.ShowNotice(Glyphs.Headphones, "Gizli", battery: 20);
+            Click(window.Header);
+            Require(window.NoticeBattery.Visibility == Visibility.Collapsed && !window.NoticeVisible,
+                "Panel açılıp kapandığında eski pil halkası görünmez");
             window.ShowNotice(Glyphs.Sun, "Parlaklık  %70", 70);
             window.UpdateLayout();
             Require(!window.NoticeBattery.IsVisible && window.NoticeMeter.Value == 70, "Parlaklık göstergesi");

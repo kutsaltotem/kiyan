@@ -585,7 +585,7 @@ public partial class CapsuleWindow : Window
         {
             noticeText = null;
             noticeTimer.Stop();
-            NoticeIcon.Visibility = NoticeMeter.Visibility = Visibility.Collapsed;
+            NoticeIcon.Visibility = NoticeMeter.Visibility = NoticeBattery.Visibility = Visibility.Collapsed;
         }
         Header.Expanded = open;
         horizontalScroll.Reset();
