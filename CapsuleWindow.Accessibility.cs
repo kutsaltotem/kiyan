@@ -55,8 +55,20 @@ public partial class CapsuleWindow
         }
     }
 
+    internal void ApplyMotionSettings()
+    {
+        if (animationsEnabled()) return;
+        SnapToLayout();
+        Shell.BeginAnimation(OpacityProperty, null);
+        Shell.Opacity = idleOpacity;
+        RadarButton.BeginAnimation(OpacityProperty, null);
+        FadeInTrackVisuals(includeTitle: true);
+    }
+
     private void AccessibilitySettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(SystemParameters.ClientAreaAnimation))
+            Dispatcher.BeginInvoke(new Action(ApplyMotionSettings));
         if (e.PropertyName == nameof(SystemParameters.HighContrast))
             Dispatcher.BeginInvoke(new Action(() => ApplyPalette(preferences.Colors)));
     }

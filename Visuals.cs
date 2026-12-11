@@ -9,6 +9,21 @@ using System.Windows.Threading;
 
 namespace Kiyan;
 
+internal static class MotionSettings
+{
+    // Yalnızca yüklenmiş öğeleri statik sistem olayına bağla.
+    internal static void Watch(FrameworkElement element, Action update)
+    {
+        void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(SystemParameters.ClientAreaAnimation))
+                element.Dispatcher.BeginInvoke(update);
+        }
+        element.Loaded += (_, _) => { SystemParameters.StaticPropertyChanged += Changed; update(); };
+        element.Unloaded += (_, _) => SystemParameters.StaticPropertyChanged -= Changed;
+    }
+}
+
 /// <summary>Canlı ses seviyesini birkaç yuvarlak çubukla gösteren küçük ekolayzer.</summary>
 public sealed class EqBars : FrameworkElement
 {
@@ -27,6 +42,7 @@ public sealed class EqBars : FrameworkElement
     public EqBars()
     {
         pulse.Tick += (_, _) => { time += .07; InvalidateVisual(); };
+        MotionSettings.Watch(this, UpdatePulse);
         IsVisibleChanged += (_, _) => UpdatePulse();
     }
 
@@ -98,6 +114,7 @@ public sealed class WaveLine : FrameworkElement
     public WaveLine()
     {
         pulse.Tick += (_, _) => { phase += .35; InvalidateVisual(); };
+        MotionSettings.Watch(this, UpdatePulse);
         IsVisibleChanged += (_, _) => UpdatePulse();
     }
 

@@ -43,7 +43,7 @@ public partial class CapsuleWindow
         RadarButton.SetResourceReference(BackgroundProperty, "Accent");
         RadarButton.SetResourceReference(ForegroundProperty, "AccentInk");
         var pulse = new DoubleAnimation(1, .45, TimeSpan.FromMilliseconds(520)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
-        RadarButton.BeginAnimation(OpacityProperty, pulse);
+        if (animationsEnabled()) RadarButton.BeginAnimation(OpacityProperty, pulse);
         try
         {
             radarTimer.Stop();

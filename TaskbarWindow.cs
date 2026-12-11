@@ -179,7 +179,8 @@ internal sealed class TaskbarWindow : Window
         button.MouseLeave += (_, _) =>
         {
             plate.Background = active ? Hover : Brushes.Transparent;
-            var shrink = new DoubleAnimation(1, TimeSpan.FromMilliseconds(120));
+            var shrink = host.Preferences.TaskbarMagnify && SystemParameters.ClientAreaAnimation
+                ? new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)) : null;
             zoom.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
             zoom.BeginAnimation(ScaleTransform.ScaleYProperty, shrink);
             previewDelay?.Stop();

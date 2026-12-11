@@ -711,6 +711,10 @@ internal static class SelfTest
             Require(window.TitleBlock.HasAnimatedProperties && window.Cover.HasAnimatedProperties && window.HeaderText.HasAnimatedProperties,
                 "Parça değişince kapak ve başlık geçişi");
             motion = false;
+            window.ApplyMotionSettings();
+            Require(!window.TitleBlock.HasAnimatedProperties && !window.Cover.HasAnimatedProperties
+                && window.TitleBlock.Opacity == 1 && !window.Panel.HasAnimatedProperties,
+                "Hareket kapatılınca geçişler hemen tamamlanır");
             await demoMedia.SendAsync(MediaAction.Previous);
             await window.RefreshAsync();
             Require(!window.TitleBlock.HasAnimatedProperties && !window.Cover.HasAnimatedProperties && window.TitleBlock.Opacity == 1

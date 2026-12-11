@@ -135,14 +135,27 @@ internal sealed class PetWindow : Window
         Content = view;
         ToolTip = "Tıkla: zıpla";
         tick.Tick += (_, _) => Step();
-        MouseLeftButtonUp += (_, _) => { if (view.Hop == 0) { hopVelocity = 3.4; view.Sleeping = false; restTicks = 0; } };
+        MouseLeftButtonUp += (_, _) => { if (SystemParameters.ClientAreaAnimation && view.Hop == 0) { hopVelocity = 3.4; view.Sleeping = false; restTicks = 0; } };
         SourceInitialized += (_, _) =>
         {
             handle = new WindowInteropHelper(this).Handle;
             int style = GetWindowLongW(handle, -20);
             SetWindowLongW(handle, -20, style | 0x80 | 0x08000000);
         };
-        IsVisibleChanged += (_, _) => tick.IsEnabled = IsVisible;
+        MotionSettings.Watch(this, UpdateMotion);
+        IsVisibleChanged += (_, _) => UpdateMotion();
+    }
+
+    private void UpdateMotion()
+    {
+        tick.IsEnabled = IsVisible && SystemParameters.ClientAreaAnimation;
+        if (!tick.IsEnabled)
+        {
+            hopVelocity = 0;
+            view.Hop = 0;
+            view.Blink = false;
+            view.InvalidateVisual();
+        }
     }
 
     internal PetKind Kind { get => view.Kind; set { view.Kind = value; view.InvalidateVisual(); } }
