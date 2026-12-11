@@ -101,7 +101,7 @@ public partial class CapsuleWindow
         LyricText.Visibility = preferences.Lyrics || RadarMessage is not null ? Visibility.Visible : Visibility.Collapsed;
         // Geniş adada radar "⋯" menüsünde; düğme yalnız kart düzeninde görünür.
         RadarButton.Visibility = preferences.MusicRadarOn && !wideMediaApplied ? Visibility.Visible : Visibility.Collapsed;
-        if (!preferences.Lyrics) { lyricLines = []; lyricKey = null; currentLyric = null; lyricRequest?.Cancel(); }
+        if (!preferences.Lyrics) ClearLyrics();
         lyricTimer.IsEnabled = preferences.Lyrics && lyricLines.Count > 0;
         UpdateHeaderText();
     }
@@ -118,12 +118,32 @@ public partial class CapsuleWindow
         pet.Follow(bounds, preferences.Edge == DockEdge.Top, Native.DpiScale(handle));
     }
 
+    private void ClearLyrics()
+    {
+        if (lyricKey is null && lyricLines.Count == 0 && currentLyric is null && lyricRequest is null) return;
+        lyricRequest?.Cancel();
+        lyricRequest = null;
+        lyricTimer.Stop();
+        lyricKey = null;
+        lyricLines = [];
+        currentLyric = null;
+        LyricText.ToolTip = null;
+        if (RadarMessage is null) LyricText.Text = "";
+        TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
+        UpdateHeaderText();
+    }
+
     private void TrackLyrics(Track track)
     {
         lyricBase = track.Position;
         lyricStamp = Environment.TickCount64;
         lyricPlaying = track.Playing;
-        if (!preferences.Lyrics || IsDemo || track.Sources == 0) { UpdateLyric(); return; }
+        if (track.Sources == 0 || !preferences.Lyrics)
+        {
+            ClearLyrics();
+            return;
+        }
+        if (IsDemo) { UpdateLyric(); return; }
         // Track.Detail çevrilmemiş ham değerdir; Loc.T ile karşılaştırmak İngilizcede yer tutucuyu sanatçı sanıyordu.
         string artist = track.Detail == TrackChange.NoArtistDetail ? "" : track.Detail;
         string key = artist + "\n" + track.Title;
@@ -164,7 +184,7 @@ public partial class CapsuleWindow
         }
         double position = lyricBase + (lyricPlaying ? (Environment.TickCount64 - lyricStamp) / 1000.0 : 0);
         string? line = Lyrics.At(lyricLines, position);
-        if (line == currentLyric) return;
+        if (line == currentLyric && !(preferences.LyricsExpanded && expanded)) return;
         currentLyric = line;
         if (preferences.LyricsExpanded && expanded)
         {

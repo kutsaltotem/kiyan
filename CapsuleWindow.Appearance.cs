@@ -44,7 +44,12 @@ public partial class CapsuleWindow
         if (artworkChanged) RefreshArtworkAccent();
         UpdateHeaderText();
         UpdateTicker();
-        if (trackChanged) FadeInTrackVisuals(includeTitle: true);
+        if (!hasMedia)
+        {
+            trackChangedAt = long.MinValue / 2;
+            FadeInTrackVisuals(includeTitle: true, reset: true);
+        }
+        else if (trackChanged) FadeInTrackVisuals(includeTitle: true, resetCover: !artworkChanged);
         // Windows kapağı çoğu zaman parçadan bir okuma sonra gelir; bu gecikmeli kapak da yumuşak belirsin.
         // Parça geçişi hâlâ sürüyorsa kapak zaten 0'dan çıkıyor; baştan başlatmak görünür bir sıçrama yapardı.
         else if (artworkChanged && artwork is not null && now - trackChangedAt is >= TrackFadeMs and < LateArtworkWindow)
@@ -63,9 +68,9 @@ public partial class CapsuleWindow
     /// baştan başlar ve her zaman son değişimden en geç 200 ms sonra tam görünür. Azaltılmış harekette
     /// ya da pencere görünmezken animasyon yapılmaz, varsa yarım kalanı temizlenir.
     /// </summary>
-    private void FadeInTrackVisuals(bool includeTitle)
+    private void FadeInTrackVisuals(bool includeTitle, bool resetCover = false, bool reset = false)
     {
-        bool motion = IsVisible && animationsEnabled();
+        bool motion = !reset && IsVisible && animationsEnabled();
         Fade(Cover);
         Fade(HeaderArt);
         Fade(ArtWash);
@@ -77,7 +82,7 @@ public partial class CapsuleWindow
 
         void Fade(UIElement element)
         {
-            if (!motion)
+            if (!motion || resetCover && (element == Cover || element == HeaderArt || element == ArtWash))
             {
                 element.BeginAnimation(OpacityProperty, null);
                 return;

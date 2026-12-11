@@ -708,8 +708,16 @@ internal static class SelfTest
             motion = true;
             await demoMedia.SendAsync(MediaAction.Next);
             await window.RefreshAsync();
-            Require(window.TitleBlock.HasAnimatedProperties && window.Cover.HasAnimatedProperties && window.HeaderText.HasAnimatedProperties,
-                "Parça değişince kapak ve başlık geçişi");
+            Require(window.TitleBlock.HasAnimatedProperties && !window.Cover.HasAnimatedProperties && window.HeaderText.HasAnimatedProperties,
+                "Aynı kapakta yalnız başlık geçişi");
+            var originalCover = demoMedia.DemoArtwork;
+            demoMedia.DemoArtwork = new DrawingImage(image);
+            await demoMedia.SendAsync(MediaAction.Next);
+            await window.RefreshAsync();
+            Require(window.Cover.HasAnimatedProperties && window.TitleBlock.HasAnimatedProperties,
+                "Yeni kapak ve başlık birlikte belirir");
+            demoMedia.DemoArtwork = originalCover;
+            await demoMedia.SendAsync(MediaAction.Previous);
             motion = false;
             window.ApplyMotionSettings();
             Require(!window.TitleBlock.HasAnimatedProperties && !window.Cover.HasAnimatedProperties
@@ -963,7 +971,12 @@ internal static class SelfTest
             window.UpdateLayout();
             CaptureTheme("kiyan-sarki-sozu.png");
             Click(window.Header);
-            window.UseLyrics([], 0, false);
+            demoMedia.HasSession = false;
+            await window.RefreshAsync();
+            Require(window.LyricLines.Count == 0 && window.CurrentLyric is null && window.LyricText.Text == ""
+                && !window.MediaAvailable && window.TimeTotal.Text == "0:00", "Oturum bittiğinde söz ve süre temizlenir");
+            demoMedia.HasSession = true;
+            await window.RefreshAsync();
             window.SetPreferences(new());
             foreach (var kind in new[] { PetKind.Cat, PetKind.Dog, PetKind.Robot, PetKind.Bunny })
             {

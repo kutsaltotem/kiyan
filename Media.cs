@@ -90,7 +90,7 @@ internal sealed class WindowsMedia : IMedia
 
     public async Task<Track> ReadAsync()
     {
-        await ProbeAsync();
+        if (!await ProbeAsync()) throw new InvalidOperationException("SMTC");
         var sessions = manager!.GetSessions();
         chosenSession = sessions.FirstOrDefault(candidate => Equals(candidate, chosenSession));
         var session = chosenSession ?? manager.GetCurrentSession() ?? sessions.FirstOrDefault();
@@ -103,7 +103,7 @@ internal sealed class WindowsMedia : IMedia
             return new("Etkin medya yok", "Bir oynatıcıda müzik veya video başlat");
         }
 
-        var entry = await session.TryGetMediaPropertiesAsync();
+        var entry = await session.TryGetMediaPropertiesAsync() ?? throw new InvalidOperationException("SMTC metadata");
         var playback = session.GetPlaybackInfo();
         var controls = playback?.Controls;
         var identity = new MediaIdentity(session.SourceAppUserModelId ?? "", entry.Title ?? "", entry.Artist ?? "", entry.AlbumTitle ?? "");
@@ -172,7 +172,7 @@ internal sealed class WindowsMedia : IMedia
 
     public async Task<bool> NextSourceAsync()
     {
-        await ProbeAsync();
+        if (!await ProbeAsync()) throw new InvalidOperationException("SMTC");
         var sessions = manager!.GetSessions();
         if (sessions.Count < 2) return false;
         int index = Array.FindIndex(sessions.ToArray(), item => Equals(item, displayedSession));

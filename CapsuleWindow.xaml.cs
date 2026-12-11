@@ -162,7 +162,12 @@ public partial class CapsuleWindow : Window
         reading = true;
         try
         {
-            Track track = await media.ReadAsync();
+            Track track;
+            try { track = await media.ReadAsync(); }
+            catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                track = new("Oturum bekleniyor", "Windows medya oturumu tekrar denenecek");
+            }
             lastTrack = track;
             UpdateMediaAppearance(track);
             TrackTitle.Text = Loc.T(track.Title);
@@ -196,15 +201,6 @@ public partial class CapsuleWindow : Window
             NotifyTrackChange(track);
             TrackLyrics(track);
             UpdateWideExtras();
-        }
-        catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
-        {
-            UpdateMediaAppearance(null);
-            TrackTitle.Text = Loc.T("Oturum bekleniyor");
-            TrackDetail.Text = Loc.T("Windows medya oturumu tekrar denenecek");
-            Previous.IsEnabled = Play.IsEnabled = Next.IsEnabled = Stop.IsEnabled =
-                Timeline.IsEnabled = Source.IsEnabled = OpenPlayer.IsEnabled = false;
-            PlayingBolt.Visibility = Visibility.Collapsed;
         }
         finally { reading = false; }
     }
