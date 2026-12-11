@@ -42,7 +42,6 @@ public partial class CapsuleWindow : Window
     private bool seenInside;
     private long? leftPanelAt;
     private bool autoPopup;
-    private string? lastTrackKey;
     private long lastPopup = long.MinValue / 2;
     private double trackDuration;
     private int trackSources;
@@ -168,6 +167,7 @@ public partial class CapsuleWindow : Window
             {
                 track = new("Oturum bekleniyor", "Windows medya oturumu tekrar denenecek");
             }
+            bool notify = TrackChange.ShouldNotify(lastTrack, track);
             lastTrack = track;
             UpdateMediaAppearance(track);
             TrackTitle.Text = Loc.T(track.Title);
@@ -197,9 +197,10 @@ public partial class CapsuleWindow : Window
             Timeline.IsEnabled = track.CanSeek;
             Timeline.Tag = track.Playing;
             UpdateRemaining(Timeline.Value);
-            UpdateTicker();
-            NotifyTrackChange(track);
             TrackLyrics(track);
+            UpdateHeaderText();
+            UpdateTicker();
+            if (notify) NotifyTrackChange();
             UpdateWideExtras();
         }
         finally { reading = false; }
@@ -834,12 +835,9 @@ public partial class CapsuleWindow : Window
         if (now - (leftPanelAt ??= now) >= delay) Expand(false);
     }
 
-    private void NotifyTrackChange(Track track)
+    private void NotifyTrackChange()
     {
-        string key = track.App + "\n" + track.Title + "\n" + track.Detail;
-        bool changed = lastTrackKey is not null && key != lastTrackKey && track.Sources > 0;
-        lastTrackKey = key;
-        if (!changed || !preferences.TrackPopup || test || expanded || hiddenByGesture || !IsVisible) return;
+        if (!preferences.TrackPopup || test || expanded || hiddenByGesture || !IsVisible) return;
         if (Screen.AllScreens.Any(screen => Native.HasFullscreen(handle, screen))) return;
         long now = Environment.TickCount64;
         if (now - lastPopup < 8000) return;

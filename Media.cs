@@ -54,6 +54,9 @@ internal static class TrackChange
     internal const string UntitledTitle = "Medya oynatılıyor";
     internal const string NoArtistDetail = "Windows medya oturumu";
 
+    internal static bool ShouldNotify(Track? shown, Track next) =>
+        shown is { Sources: 0 } && next.Sources > 0 || IsNewTrack(shown, next);
+
     internal static bool IsNewTrack(Track? shown, Track? next) =>
         shown is { Sources: > 0 } && next is { Sources: > 0 } && !Identity(shown).SameTrackAs(Identity(next));
 

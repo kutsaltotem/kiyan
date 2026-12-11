@@ -55,6 +55,7 @@ public partial class CapsuleWindow
         Resources["EqBar"] = eq;
         Foreground = (Brush)Resources["Ink"];
         UpdateArtworkWash();
+        UpdateCoverGlow();
         PaletteChanged?.Invoke();
     }
 

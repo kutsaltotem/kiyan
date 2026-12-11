@@ -111,6 +111,10 @@ internal static class SelfTest
                 && TrackChange.IsNewTrack(shownSong, shownSong with { Detail = "Başka" })
                 && TrackChange.IsNewTrack(shownSong, shownSong with { App = "Radyo" }),
                 "Geç gelen sanatçı/başlık parça geçişini yeniden oynatmaz");
+            Require(!TrackChange.ShouldNotify(null, shownSong)
+                && !TrackChange.ShouldNotify(shownSong with { Detail = TrackChange.NoArtistDetail }, shownSong)
+                && TrackChange.ShouldNotify(shownSong with { Sources = 0 }, shownSong),
+                "Gecikmiş metadata paneli açmaz, yeni oturum açabilir");
             var windowsTheme = new Windows.UI.ViewManagement.UISettings();
             var systemAccent = windowsTheme.GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
             Require(systemAccent.A > 0, "Windows vurgu rengi salt okunur erişilebilir");
@@ -701,6 +705,12 @@ internal static class SelfTest
             Require(window.HeaderTrackTime.IsVisible && window.HeaderTrackTime.Text.StartsWith('-')
                 && window.HeaderTrackTime.ActualWidth > 20, "Kapalı kapsülde kalan süre");
             CaptureTheme("kiyan-medya-saati.png");
+            double savedPosition = (await demoMedia.ReadAsync()).Position;
+            await demoMedia.SeekAsync(183);
+            await window.RefreshAsync();
+            Require(window.HeaderTrackTime.Text is "-0:01" or "-0:02", "Kapalı süre tek okumada güncellenir");
+            await demoMedia.SeekAsync(savedPosition);
+            await window.RefreshAsync();
             window.SetPreferences(new(ArtworkAmbience: true, Clock: IdleClockStyle.Dots, ClockWhilePlaying: true, CompactTrackTime: false));
             window.UpdateLayout();
             Require(!window.HeaderTrackTime.IsVisible, "Kalan süre kapatılabilir");
@@ -717,6 +727,9 @@ internal static class SelfTest
                 (window.ArtWash.Background as ImageBrush)?.ImageSource == demoMedia.DemoArtwork,
                 "Kapak arka planı görünür");
             CaptureTheme("kiyan-album-arka-plani.png");
+            var glow = window.OpenPlayer.Effect;
+            window.UpdateWideExtras();
+            Require(glow != null && ReferenceEquals(glow, window.OpenPlayer.Effect), "Kapak parıltısı her saniye yeniden üretilmez");
             var mintAccent = OverlayPalette.Create(ColorMode.Dark, AccentChoice.Mint, SystemParameters.HighContrast).Accent;
             window.SetPreferences(window.Preferences with { Accent = AccentChoice.Artwork });
             var coverTone = ArtworkAccent.Sample(demoMedia.DemoArtwork);
@@ -748,7 +761,7 @@ internal static class SelfTest
             Require(!window.TitleBlock.HasAnimatedProperties && !window.Cover.HasAnimatedProperties && window.TitleBlock.Opacity == 1
                 && window.TrackTitle.Text == "Kıyı Işıkları", "Azaltılmış harekette parça geçişi anında");
             window.ApplyPalette(ColorMode.Dark, highContrast: true);
-            Require(!window.ArtWash.IsVisible && window.Cover.IsVisible, "Yüksek kontrastta arka plan kapanır");
+            Require(!window.ArtWash.IsVisible && window.Cover.IsVisible && window.OpenPlayer.Effect is null, "Yüksek kontrastta arka plan kapanır");
             Require(((SolidColorBrush)window.Resources["Accent"]).Color == SystemColors.HighlightColor,
                 "Yüksek kontrastta kapak vurgusu yerine sistem rengi");
             window.ApplyPalette(ColorMode.Dark, highContrast: false);

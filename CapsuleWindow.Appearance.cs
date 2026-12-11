@@ -42,8 +42,6 @@ public partial class CapsuleWindow
         HeaderPulse.Visibility = artwork is null ? Visibility.Visible : Visibility.Collapsed;
         UpdateArtworkWash();
         if (artworkChanged) RefreshArtworkAccent();
-        UpdateHeaderText();
-        UpdateTicker();
         if (!hasMedia)
         {
             trackChangedAt = long.MinValue / 2;

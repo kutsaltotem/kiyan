@@ -79,9 +79,7 @@ public partial class CapsuleWindow
     {
         bool wide = wideMediaApplied;
         // 2) Kapak rengi parıltısı
-        if (wide && Cover.Visibility == Visibility.Visible && Resources["Accent"] is SolidColorBrush accent)
-            OpenPlayer.Effect = new DropShadowEffect { Color = accent.Color, BlurRadius = 30, ShadowDepth = 0, Opacity = .6 };
-        else OpenPlayer.Effect = null;
+        UpdateCoverGlow();
 
         // 6) Müzik yokken pano
         bool noMedia = trackSources == 0 && !IsDemoWithSession;
@@ -100,6 +98,20 @@ public partial class CapsuleWindow
         // Uzun başlıkta orta alan daralır: yarım kesik bilgi ("%1…") göstermek yerine hiç gösterme.
         if (info && MiddleStack.ActualWidth > 0) info = MiddleStack.ActualWidth >= MiddleInfoWidth();
         MiddleInfo.Visibility = info ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateCoverGlow()
+    {
+        if (highContrastAppearance || !wideMediaApplied || Cover.Visibility != Visibility.Visible
+            || Resources["Accent"] is not SolidColorBrush accent)
+        {
+            OpenPlayer.Effect = null;
+            return;
+        }
+        if (OpenPlayer.Effect is DropShadowEffect existing && existing.Color == accent.Color) return;
+        var glow = new DropShadowEffect { Color = accent.Color, BlurRadius = 30, ShadowDepth = 0, Opacity = .6 };
+        glow.Freeze();
+        OpenPlayer.Effect = glow;
     }
 
     private static System.Globalization.CultureInfo UiCulture =>
