@@ -335,7 +335,8 @@ internal static partial class Loc
         ["Tarayıcı İndirmeleri"] = "Browser Downloads", ["İndiriliyor"] = "Downloading", [" · tıkla: göster"] = " · click: show",
         ["İndirilenler klasöründeki Edge / Chrome / Firefox indirmelerinin boyutunu ve hızını gösterir; bitince bildirir."] = "Shows the size and speed of Edge / Chrome / Firefox downloads in the Downloads folder and tells you when they finish.",
         ["Anlık tekrar açık"] = "Instant replay on", [" ile son anları kaydet"] = " to save the last moments", ["Anlık tekrar açıldı"] = "Instant replay on",
-        [" ile kaydet"] = " to save", ["Anlık tekrar kapandı"] = "Instant replay off", ["Kayıt başladı"] = "Recording started", [" ile durdur"] = " to stop",
+        [" ile kaydet"] = " to save", ["Anlık tekrar kapandı"] = "Instant replay off", ["Kayıt başlatılıyor"] = "Starting recording", [" ile durdur"] = " to stop",
+        ["Kayıt durdu · Korumalı içerik"] = "Recording stopped · Protected content", ["NVIDIA kaydı kesildi"] = "NVIDIA recording interrupted",
         ["Anlık tekrar kaydediliyor…"] = "Saving instant replay…",
         ["Oyun kumandası"] = "Gamepad", ["Fare"] = "Mouse", ["Ses cihazı"] = "Audio device", ["bağlandı"] = "connected", ["çıkarıldı"] = "removed",
         ["Bir uygulama mikrofonu veya kamerayı kullanırken kapsülde turuncu / yeşil nokta ve kısa bildirim gösterir. Mikrofon Windows ses sisteminden (o an mikrofondan ses alan uygulama), kamera Windows gizlilik kaydından ve Kiyan'ın kamera aynasından okunur; hiçbir şey kaydedilmez."] =

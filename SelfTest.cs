@@ -912,9 +912,14 @@ internal static class SelfTest
             Require(watcher.Recording, "Başka oturum kapanınca manuel kayıt korunur");
             File.AppendAllText(nvFile, "NVFBC_ERROR_PROTECTED_CONTENT\nCServerImpl::DestroyCaptureSession: IN pArgs[0X7] hSession(0X12)\n");
             var fresh = new NvidiaLogWatch();
-            fresh.Poll(nvFile);
-            Require(watcher.Poll(nvFile).Contains(NvidiaEvent.RecordStop) && !watcher.Recording && !fresh.Recording,
+            Require(fresh.Poll(nvFile).Count == 0, "Eski hatalar açılışta tekrar bildirilmez");
+            Require(watcher.Poll(nvFile).SequenceEqual(new[] { NvidiaEvent.ProtectedContent, NvidiaEvent.RecordStop }) && !watcher.Recording && !fresh.Recording,
                 "Hata ile kapanan kayıt canlı izleme ve yeniden açılışta temizlenir");
+            File.AppendAllText(nvFile, "hSession(0X13) cmd: (START_MANUAL)\nCServerImpl::DestroyCapt");
+            watcher.Poll(nvFile);
+            File.AppendAllText(nvFile, "ureSession: IN hSession(0X13)\n");
+            Require(watcher.Poll(nvFile).Contains(NvidiaEvent.Interrupted) && !watcher.Recording,
+                "İki okumaya bölünen kapanış algılanır, eski hata sonraki kayda taşınmaz");
             window.ShowNvidiaState(replay: true, recording: false);
             Require(window.Activities.Any(a => a.Id == "replay"), "Anlık tekrar açık etkinliği");
             window.ShowNvidiaState(replay: false, recording: false);

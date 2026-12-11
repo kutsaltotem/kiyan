@@ -111,7 +111,7 @@ internal sealed class NvidiaCaptureWatch : IDisposable
     public void Dispose() => watcher?.Dispose();
 }
 
-internal enum NvidiaEvent { ReplayOn, ReplayOff, ReplaySaved, RecordStart, RecordStop }
+internal enum NvidiaEvent { ReplayOn, ReplayOff, ReplaySaved, RecordStart, RecordStop, ProtectedContent, Interrupted }
 
 /// <summary>
 /// NVIDIA'nın kendi günlüğünü (CaptureCore.log) kuyruktan okur: anlık tekrar açıldı/kapandı (Alt+Shift+F10),
@@ -123,6 +123,8 @@ internal sealed class NvidiaLogWatch
         "NVIDIA Corporation", "ShadowPlay", "CaptureCore.log");
     private long offset = -1;
     private string? manualSession;
+    private bool protectedContent;
+    private string pending = "";
     internal bool ReplayActive { get; private set; }
     internal bool Recording { get; private set; }
 
@@ -136,21 +138,36 @@ internal sealed class NvidiaLogWatch
         {
             if (!File.Exists(path)) return events;
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            bool first = offset < 0;
-            if (first || stream.Length < offset) offset = Math.Max(0, stream.Length - 262144);
+            bool first = offset < 0 || stream.Length < offset;
+            if (first)
+            {
+                offset = Math.Max(0, stream.Length - 262144);
+                manualSession = null;
+                pending = "";
+                protectedContent = Recording = ReplayActive = false;
+            }
+            if (stream.Length == offset) return events;
             stream.Seek(offset, SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
-            string text = reader.ReadToEnd();
+            string text = pending + reader.ReadToEnd();
             offset = stream.Position;
-            foreach (var line in text.Split('\n'))
+            int last = text.LastIndexOf('\n') + 1;
+            pending = text.Length - last < 8192 ? text[last..] : "";
+            foreach (var line in text[..last].Split('\n'))
             {
+                if (Recording && line.Contains("NVFBC_ERROR_PROTECTED_CONTENT", StringComparison.Ordinal))
+                    protectedContent = true;
                 NvidiaEvent? found = Parse(line);
                 // Hata ile kapanan oturum STOP_MANUAL göndermeyebilir.
                 if (Recording && manualSession != null &&
                     line.Contains("CServerImpl::DestroyCaptureSession: IN ", StringComparison.Ordinal) &&
                     Session(line) == manualSession)
+                {
+                    if (!first) events.Add(protectedContent ? NvidiaEvent.ProtectedContent : NvidiaEvent.Interrupted);
                     found = NvidiaEvent.RecordStop;
+                }
                 if (found is not { } e) continue;
+                if (e is NvidiaEvent.RecordStart or NvidiaEvent.RecordStop) protectedContent = false;
                 if (e == NvidiaEvent.RecordStart) manualSession = Session(line);
                 if (e == NvidiaEvent.RecordStop) manualSession = null;
                 ReplayActive = e switch { NvidiaEvent.ReplayOn => true, NvidiaEvent.ReplayOff => false, _ => ReplayActive };

@@ -43,7 +43,12 @@ public partial class CapsuleWindow
 
     private void PollNvidiaLog()
     {
-        foreach (var e in nvidiaLog.Poll()) ApplyNvidiaEvent(e);
+        var events = nvidiaLog.Poll();
+        foreach (var e in events)
+        {
+            if (e == NvidiaEvent.RecordStart && !nvidiaLog.Recording) continue;
+            ApplyNvidiaEvent(e);
+        }
         ShowNvidiaState(nvidiaLog.ReplayActive, nvidiaLog.Recording);
     }
 
@@ -77,7 +82,13 @@ public partial class CapsuleWindow
                 break;
             case NvidiaEvent.RecordStart:
                 recordingSince = DateTime.Now;
-                ShowNotice(Glyphs.Record, Loc.T("Kayıt başladı") + " · " + (NvidiaLogWatch.Hotkey("ManualHKey") ?? "Alt+F9") + Loc.T(" ile durdur"), milliseconds: 3000);
+                ShowNotice(Glyphs.Record, Loc.T("Kayıt başlatılıyor") + " · " + (NvidiaLogWatch.Hotkey("ManualHKey") ?? "Alt+F9") + Loc.T(" ile durdur"), milliseconds: 3000);
+                break;
+            case NvidiaEvent.ProtectedContent:
+                ShowNotice(Glyphs.Record, Loc.T("Kayıt durdu · Korumalı içerik"), milliseconds: 6500);
+                break;
+            case NvidiaEvent.Interrupted:
+                ShowNotice(Glyphs.Record, Loc.T("NVIDIA kaydı kesildi"), milliseconds: 5000);
                 break;
             case NvidiaEvent.ReplaySaved:
                 ShowNotice(Glyphs.Record, Loc.T("Anlık tekrar kaydediliyor…"), milliseconds: 2500);
