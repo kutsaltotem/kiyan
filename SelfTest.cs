@@ -249,8 +249,9 @@ internal static class SelfTest
             string? launched = null;
             bool motion = true;
             var clockTime = new DateTimeOffset(2026, 12, 7, 19, 42, 0, TimeSpan.FromHours(3));
+            string? fullscreenDisplay = null;
             window = new CapsuleWindow(demoMedia, test: true, new TimerState(() => elapsed), demoAudio,
-                _ => selection, path => launched = path, demoClipboard, demoShelf, () => motion, demoPeak, () => clockTime);
+                _ => selection, path => launched = path, demoClipboard, demoShelf, () => motion, demoPeak, () => clockTime, screen => screen.DeviceName == fullscreenDisplay);
             window.Show();
             await window.RefreshAsync();
             await Task.Delay(80);
@@ -629,6 +630,32 @@ internal static class SelfTest
             Require(!window.IsVisible, "Sallamayla gizlenir");
             window.ToggleOverlayVisibility();
             Require(window.IsVisible && Native.IsPassive(handle) && Native.Foreground != handle, "Sallamayla odaksız geri gelir");
+            var originalDisplay = window.Preferences;
+            var monitors = Screen.AllScreens;
+            foreach (var monitor in monitors)
+            {
+                var target = originalDisplay with { Monitor = monitor.DeviceName, FollowCursor = false, HideFullscreen = true };
+                window.SetPreferences(target);
+                Require(window.CurrentDisplay == monitor.DeviceName && window.IsVisible, "Monitör seçimi kapsüle yansır");
+                Click(window.Header);
+                fullscreenDisplay = monitor.DeviceName;
+                window.SetPreferences(target);
+                Require(!window.IsVisible && window.Panel.Visibility == Visibility.Collapsed, "Tam ekranda kapsül kapanır");
+                var other = monitors.FirstOrDefault(s => s.DeviceName != monitor.DeviceName);
+                if (other is not null)
+                {
+                    window.SetPreferences(target with { Monitor = other.DeviceName });
+                    Require(window.IsVisible && window.CurrentDisplay == other.DeviceName, "Diğer ekranda kapsül görünür");
+                }
+                window.SetPreferences(target with { HideFullscreen = false });
+                Require(window.IsVisible, "Tam ekranda gizleme tercihine uyulur");
+                fullscreenDisplay = null;
+                window.SetPreferences(target);
+                Require(window.IsVisible && Native.IsPassive(handle) && Native.Foreground != handle,
+                    "Tam ekrandan dönüşte kapsül odak almaz");
+            }
+            window.SetPreferences(originalDisplay);
+            results.Add($"Ekran geçişi: {monitors.Length} gerçek ekran, sentetik tam ekran durumuyla gizlenme, diğer ekranda görünme ve odaksız dönüş geçti.");
             int registrations = 0, unregistrations = 0;
             bool foregroundAllows = true, available = false;
             using (var hotkey = new OverlayHotkey(() => foregroundAllows, window.ToggleOverlayVisibility,

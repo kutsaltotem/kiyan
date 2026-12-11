@@ -29,6 +29,7 @@ public partial class CapsuleWindow : Window
     private readonly TimerState timer;
     private readonly DispatcherTimer timerRefresh = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly bool test;
+    private readonly Func<Screen, bool> fullscreen;
     private readonly DispatcherTimer placementTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly DispatcherTimer pointerTimer = new(DispatcherPriority.Background);
     private readonly EdgeHover edgeHover = new();
@@ -58,7 +59,7 @@ public partial class CapsuleWindow : Window
     internal CapsuleWindow(IMedia media, bool test = false, TimerState? timer = null, IAudioOutput? audio = null,
         Func<ShortcutKind, string?>? pickShortcut = null, Action<string>? startShortcut = null,
         IClipboard? clipboard = null, ClipboardShelf? shelf = null, Func<bool>? animationsEnabled = null,
-        IAudioPeak? audioPeak = null, Func<DateTimeOffset>? wallClock = null)
+        IAudioPeak? audioPeak = null, Func<DateTimeOffset>? wallClock = null, Func<Screen, bool>? fullscreen = null)
     {
         this.media = media;
         this.wallClock = wallClock ?? (() => DateTimeOffset.Now);
@@ -74,6 +75,7 @@ public partial class CapsuleWindow : Window
         this.timer = timer ?? new TimerState();
         if (this.timer.Target is null && this.timer.Elapsed == TimeSpan.Zero) this.timer.SetMode(TimeSpan.FromMinutes(5));
         this.test = test;
+        this.fullscreen = fullscreen ?? (screen => !test && Native.HasFullscreen(handle, screen));
         if (!test && media is not DemoMedia) Loc.Language = OverlayPreferences.Load().Language;
         InitializeComponent();
         Loc.Apply(this);
@@ -679,7 +681,7 @@ public partial class CapsuleWindow : Window
     {
         if (handle == IntPtr.Zero || hiddenByGesture) return;
         var screen = Display();
-        if (!test && preferences.HideFullscreen && Native.HasFullscreen(handle, screen))
+        if (preferences.HideFullscreen && fullscreen(screen))
         {
             EndKeyboardMode();
             ResetHover();
