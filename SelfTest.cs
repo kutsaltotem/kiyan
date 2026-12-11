@@ -173,8 +173,19 @@ internal static class SelfTest
             Require(!Gesture(ShakeSensitivity.Normal, 80, 0, 320), "Yavaş hareket tetiklemez");
             Require(!Gesture(ShakeSensitivity.Low, 80, 0, 70)
                 && Gesture(ShakeSensitivity.High, 60, 0, 70), "Sallama hassasiyet profilleri");
+            var followed = CapsuleWindow.FollowDisplay(true, false, "A", "B");
+            Require(followed == "B" && CapsuleWindow.FollowDisplay(true, true, followed, "A") == "B"
+                && CapsuleWindow.FollowDisplay(true, false, followed, "A") == "A"
+                && CapsuleWindow.FollowDisplay(false, true, followed, "A") is null,
+                "İmleci izleyen panel açıldığı ekranda kalır, kapanınca izlemeye döner");
             foreach (var screen in Screen.AllScreens)
             {
+                var monitorBounds = screen.Bounds;
+                Require(Native.Covers(monitorBounds.Left, monitorBounds.Top, monitorBounds.Right, monitorBounds.Bottom,
+                    monitorBounds.Left + 2, monitorBounds.Top, monitorBounds.Right, monitorBounds.Bottom - 2), "Tam ekran piksel toleransı");
+                foreach (var other in Screen.AllScreens.Where(s => !s.Bounds.IntersectsWith(monitorBounds)))
+                    Require(!Native.Covers(monitorBounds.Left, monitorBounds.Top, monitorBounds.Right, monitorBounds.Bottom, other.Bounds.Left,
+                        other.Bounds.Top, other.Bounds.Right, other.Bounds.Bottom), "Diğer ekrandaki oyun bu ekranı gizlemez");
                 results.Add($"Ekran: {screen.DeviceName} {screen.Bounds.Width}x{screen.Bounds.Height}, ana={screen.Primary}");
                 Require(Native.BottomAutoHideHeight(screen.Bounds, 48) >= 0, "Alt appbar sorgusu salt okunur çalıştı");
             }

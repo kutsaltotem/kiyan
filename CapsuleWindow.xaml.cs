@@ -649,12 +649,21 @@ public partial class CapsuleWindow : Window
         BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
+    private string? followedDisplay;
+
+    // Açık panel imleçle dolaşmaz, açıldığı ekranda kalır.
+    internal static string? FollowDisplay(bool follow, bool open, string? previous, string? pointer) =>
+        !follow ? null : open ? previous : pointer ?? previous;
+
     private Screen Display()
     {
-        if (preferences.FollowCursor && !expanded && !test && handle != IntPtr.Zero && Native.ReadPointer(handle, out var pointer, out _))
-            return Screen.FromPoint(pointer);
-        return Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName == preferences.Monitor)
-            ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
+        string? cursor = preferences.FollowCursor && !expanded && !test && handle != IntPtr.Zero
+            && Native.ReadPointer(handle, out var pointer, out _) ? Screen.FromPoint(pointer).DeviceName : null;
+        followedDisplay = FollowDisplay(preferences.FollowCursor, expanded, followedDisplay, cursor);
+        var screens = Screen.AllScreens;
+        return screens.FirstOrDefault(screen => screen.DeviceName == followedDisplay)
+            ?? screens.FirstOrDefault(screen => screen.DeviceName == preferences.Monitor)
+            ?? Screen.PrimaryScreen ?? screens[0];
     }
 
     internal double UiScale => Math.Clamp(preferences.TextScale, 85, 130) / 100.0;
@@ -1125,7 +1134,7 @@ public partial class CapsuleWindow : Window
 
     internal void SetPreferences(OverlayPreferences value)
     {
-        bool edgeChanged = preferences.EdgeTrigger != value.EdgeTrigger ||
+        bool edgeChanged = preferences.FollowCursor != value.FollowCursor || preferences.EdgeTrigger != value.EdgeTrigger ||
             preferences.Edge != value.Edge || preferences.Monitor != value.Monitor ||
             preferences.HoverResponse != value.HoverResponse || preferences.ThinLine != value.ThinLine;
         bool captureChanged = preferences.CaptureClipboard != value.CaptureClipboard;

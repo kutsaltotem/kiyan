@@ -121,13 +121,21 @@ internal sealed class TaskbarWindow : Window
     {
         var p = host.Preferences;
         var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == screenName);
-        if (screen is null) return;
-        if (!Offscreen && p.TaskbarHideFullscreen && handle != IntPtr.Zero && Native.HasFullscreen(handle, screen))
+        if (screen is null || !Offscreen && p.TaskbarHideFullscreen && handle != IntPtr.Zero && Native.HasFullscreen(handle, screen))
         {
+            previewDelay?.Stop();
+            preview?.Close();
+            preview = null;
+            if (screen is null) RemoveAppBar();
             if (IsVisible) Hide();
             return;
         }
-        if (!IsVisible && !Offscreen) Show();
+        if (!IsVisible && !Offscreen)
+        {
+            if (p.TaskbarReserve && !appBar) EnsureAppBar();
+            Show();
+            Place();
+        }
         var now = DateTime.Now;
         bool vertical = p.TaskbarEdge != DockEdge.Bottom;
         string hour = p.Clock24 ? "HH" : "h";
@@ -276,7 +284,8 @@ internal sealed class TaskbarWindow : Window
     private void Place()
     {
         if (handle == IntPtr.Zero || Offscreen) return;
-        var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == screenName) ?? Screen.PrimaryScreen!;
+        var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == screenName);
+        if (screen is null) return;
         var p = host.Preferences;
         double dpi = Native.DpiScale(handle);
         int width = (int)Math.Round(ActualWidth * dpi), height = (int)Math.Round(ActualHeight * dpi);
@@ -297,7 +306,8 @@ internal sealed class TaskbarWindow : Window
     private void EnsureAppBar()
     {
         if (handle == IntPtr.Zero) return;
-        var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == screenName) ?? Screen.PrimaryScreen!;
+        var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == screenName);
+        if (screen is null) return;
         var p = host.Preferences;
         double dpi = Native.DpiScale(handle);
         int thickness = (int)Math.Round((56 * p.TaskbarScale / 100.0 + (p.TaskbarFloating ? 16 : 0)) * dpi);
