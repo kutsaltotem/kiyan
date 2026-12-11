@@ -88,17 +88,19 @@ public partial class CapsuleWindow
 
         // 6) Müzik yokken pano
         bool noMedia = trackSources == 0 && !IsDemoWithSession;
-        bool dash = wide && noMedia && MediaPane.Visibility == Visibility.Visible;
+        bool radar = RadarMessage is not null;
+        bool dash = wide && noMedia && !radar && MediaPane.Visibility == Visibility.Visible;
         IdleDash.Visibility = dash ? Visibility.Visible : Visibility.Collapsed;
         if (dash) UpdateDash();
 
         // 3) Orta alan: söz varsa sonraki satır, yoksa durum bilgisi
+        LyricText.Visibility = preferences.Lyrics && !radar ? Visibility.Visible : Visibility.Collapsed;
         bool lyric = LyricText.Visibility == Visibility.Visible && LyricText.Text.Length > 0;
         // Genişletilmiş söz modunda orta satır zaten sıradaki satırı gösterir; ikinci kez gösterilmez.
         string? next = wide && lyric && RadarMessage is null && !preferences.LyricsExpanded ? NextLyricLine() : null;
         LyricNext.Text = next ?? "";
         LyricNext.Visibility = next is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-        bool info = wide && !lyric && !noMedia;
+        bool info = wide && !radar && !lyric && !noMedia;
         if (info) MiddleInfo.Text = MiddleInfoText();
         // Uzun başlıkta orta alan daralır: yarım kesik bilgi ("%1…") göstermek yerine hiç gösterme.
         if (info && MiddleStack.ActualWidth > 0) info = MiddleStack.ActualWidth >= MiddleInfoWidth();

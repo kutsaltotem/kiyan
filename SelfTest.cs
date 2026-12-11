@@ -820,6 +820,10 @@ internal static class SelfTest
             Require(!window.WideIsland || window.IdleDash.IsVisible && window.DashClock.Text == "12:00",
                 "Müzik yokken geniş adada saat, pil, pano ve hızlı başlat panosu");
             CaptureTheme("kiyan-bos-pano.png");
+            window.ShowRadarMessage("Deneme");
+            Require(window.RadarResult.IsVisible && !window.IdleDash.IsVisible, "Oturum yokken pano radar sonucunu örtmez");
+            window.ShowRadarMessage(null);
+            Require(window.IdleDash.IsVisible, "Radar kapanınca boşta panosu geri gelir");
             Require(SystemParameters.HighContrast || ((SolidColorBrush)window.Resources["Accent"]).Color == mintAccent,
                 "Kapak yokken albüm vurgusu Nane'ye döner");
             window.SetPreferences(window.Preferences with { Accent = AccentChoice.Mint });
@@ -1055,6 +1059,12 @@ internal static class SelfTest
             Click(window.Header);
             window.UpdateLayout();
             CaptureTheme("kiyan-sarki-sozu.png");
+            window.ShowRadarMessage("Radar", temporary: false);
+            window.UseLyrics(lrc, 9.2, playing: false);
+            Require(window.RadarResult.Text == "Radar" && !window.LyricText.IsVisible && !window.LyricNext.IsVisible,
+                "Radar açıkken söz ilerlemesi sonucu değiştirmez");
+            window.ShowRadarMessage(null);
+            Require(window.LyricText.IsVisible && window.LyricText.Text == "Nakarat", "Radardan güncel söze dönülür");
             Click(window.Header);
             demoMedia.HasSession = false;
             await window.RefreshAsync();
@@ -1325,7 +1335,7 @@ internal static class SelfTest
             Click(window.MediaTab);
             Click(window.RadarButton);
             window.UpdateLayout();
-            Require(window.RadarMessage == "Demo · Kıyı Işıkları" && window.LyricText.IsVisible, "Radar sonucu panelde gösterilir");
+            Require(window.RadarResult.Text == "Demo · Kıyı Işıkları" && window.RadarBadge.IsVisible && !window.MiddleInfo.IsVisible, "Radar sonucu panelde gösterilir");
             CaptureTheme("kiyan-muzik-radari.png");
             window.ShowRadarMessage(null);
             Click(window.Header);

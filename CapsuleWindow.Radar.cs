@@ -19,19 +19,14 @@ public partial class CapsuleWindow
         Closed += (_, _) => radarTimer.Stop();
     }
 
-    internal void ShowRadarMessage(string? message)
+    internal void ShowRadarMessage(string? message, bool temporary = true)
     {
         radarTimer.Stop();
         RadarMessage = message;
-        if (message is null)
-        {
-            LyricText.Text = currentLyric ?? "";
-            LyricText.Visibility = preferences.Lyrics ? Visibility.Visible : Visibility.Collapsed;
-            return;
-        }
-        LyricText.Text = message;
-        LyricText.Visibility = Visibility.Visible;
-        radarTimer.Start();
+        RadarResult.Text = message ?? "";
+        RadarBadge.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateWideExtras();
+        if (temporary && message is not null) radarTimer.Start();
     }
 
     private async void RadarClick(object sender, RoutedEventArgs e)
@@ -46,14 +41,10 @@ public partial class CapsuleWindow
         if (animationsEnabled()) RadarButton.BeginAnimation(OpacityProperty, pulse);
         try
         {
-            radarTimer.Stop();
-            RadarMessage = Loc.T("Dinleniyor…");
-            LyricText.Text = RadarMessage;
-            LyricText.Visibility = Visibility.Visible;
+            ShowRadarMessage(Loc.T("Dinleniyor…"), temporary: false);
             byte[] sample = await MusicRadar.CaptureAsync();
             if (!MusicRadar.HasAudio(sample)) { ShowRadarMessage(Loc.T("Çalan ses algılanmadı")); return; }
-            RadarMessage = Loc.T("Tanınıyor…");
-            LyricText.Text = RadarMessage;
+            ShowRadarMessage(Loc.T("Tanınıyor…"), temporary: false);
             var result = await MusicRadar.RecognizeAsync(sample, token);
             ShowRadarMessage((result.Found ? "♪ " : "") + result.Message);
             if (result.Found) RadarHistory.Add(result.Artist ?? "", result.Title ?? "");

@@ -98,7 +98,7 @@ public partial class CapsuleWindow
         PlaceCompanions();
 
         // Şarkı sözleri
-        LyricText.Visibility = preferences.Lyrics || RadarMessage is not null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateWideExtras();
         // Geniş adada radar "⋯" menüsünde; düğme yalnız kart düzeninde görünür.
         RadarButton.Visibility = preferences.MusicRadarOn && !wideMediaApplied ? Visibility.Visible : Visibility.Collapsed;
         if (!preferences.Lyrics) ClearLyrics();
@@ -128,7 +128,7 @@ public partial class CapsuleWindow
         lyricLines = [];
         currentLyric = null;
         LyricText.ToolTip = null;
-        if (RadarMessage is null) LyricText.Text = "";
+        LyricText.Text = "";
         TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
         UpdateHeaderText();
     }
@@ -191,13 +191,13 @@ public partial class CapsuleWindow
             // Genişletilmiş adada akan söz: sanatçı satırında o anki satır (vurgulu), ortada sıradaki satır (soluk).
             TrackDetail.Text = line ?? "";
             TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Accent");
-            if (RadarMessage is null) LyricText.Text = Lyrics.Next(lyricLines, position) ?? "";
+            LyricText.Text = Lyrics.Next(lyricLines, position) ?? "";
             LyricText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
             return;
         }
         TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
         LyricText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Accent");
-        if (RadarMessage is null) LyricText.Text = line ?? "";
+        LyricText.Text = line ?? "";
         if (preferences.LyricsCompact && !expanded) UpdateHeaderText();
     }
 

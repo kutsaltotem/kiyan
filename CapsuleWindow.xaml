@@ -444,7 +444,7 @@
             <StackPanel Orientation="Horizontal">
               <Path x:Name="PlayingBolt" Width="9" Height="12" Stretch="Uniform" Fill="{DynamicResource Accent}" Margin="0,0,5,0"
                     VerticalAlignment="Center" Data="M 11,1 L 4,11 H 9.5 L 8.5,19 L 16,8.5 H 10.5 Z"/>
-              <TextBlock x:Name="TrackTitle" Text="Etkin medya yok" FontSize="13.5" FontWeight="SemiBold"
+              <TextBlock x:Name="TrackTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Text="Etkin medya yok" FontSize="13.5" FontWeight="SemiBold"
                          TextTrimming="CharacterEllipsis" MaxWidth="214" VerticalAlignment="Center"/>
             </StackPanel>
             <TextBlock x:Name="TrackDetail" Margin="0,3,0,0" FontSize="11.5" Text="Windows medya oturumu bekleniyor"
@@ -460,6 +460,11 @@
                     AutomationProperties.Name="Sonraki medya kaynağı" ToolTip="Windows medya oturumları arasında geç"/>
             <TextBlock x:Name="PeakLabel" Grid.Column="1" Text="Çıkış sinyali" Visibility="Collapsed"/>
             <StackPanel x:Name="MiddleStack" Grid.Column="1" VerticalAlignment="Center" Margin="10,0">
+              <Border x:Name="RadarBadge" Visibility="Collapsed" HorizontalAlignment="Center" CornerRadius="11"
+                      Background="{DynamicResource ControlFill}" Padding="9,4" ToolTip="{Binding Text, ElementName=RadarResult}">
+                <TextBlock x:Name="RadarResult" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="12"
+                           Foreground="{DynamicResource Accent}" AutomationProperties.LiveSetting="Polite"/>
+              </Border>
               <TextBlock x:Name="LyricText" FontSize="11.5" FontWeight="SemiBold" Visibility="Collapsed"
                          Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
                          VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="Şarkı sözü"/>
