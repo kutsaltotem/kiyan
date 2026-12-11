@@ -65,8 +65,10 @@ internal static class Lyrics
             string text = Stamp.Replace(raw, "").Trim();
             foreach (Match match in matches)
             {
-                double seconds = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * 60 +
-                    double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+                if (!int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int minutes)
+                    || !double.TryParse(match.Groups[2].Value, NumberStyles.AllowDecimalPoint,
+                        CultureInfo.InvariantCulture, out double part) || !double.IsFinite(part) || part >= 60) continue;
+                double seconds = minutes * 60d + part;
                 lines.Add(new(seconds, text.Length == 0 ? "♪" : text));
             }
         }

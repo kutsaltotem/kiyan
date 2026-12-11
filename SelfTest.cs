@@ -979,6 +979,10 @@ internal static class SelfTest
             window.ClearNotice();
             window.UpdateLayout();
             Require(window.SideGrip.IsVisible && window.Width == 44, "Yan kenarda tutamağa döner");
+            Require(CapsuleWindow.FormatTime(90061.8) == "25:01:01" && CapsuleWindow.FormatTime(3599.9) == "59:59"
+                && CapsuleWindow.FormatTime(double.NaN) == "0:00", "Uzun kayıtlarda toplam saat korunur");
+            Require(Lyrics.Parse("[99999999999999:20]Hatalı\n[00:65]Hatalı\n[01:04.25]Doğru") is [{ Seconds: 64.25, Text: "Doğru" }],
+                "Bozuk zaman damgaları geçerli söz satırını engellemez");
             var lrc = Lyrics.Parse("[00:01.00]Birinci satır\n[00:05.50]İkinci satır\n[00:09.00][00:12.00]Nakarat\n");
             Require(lrc.Count == 4 && Lyrics.At(lrc, 0.5) is null && Lyrics.At(lrc, 6) == "İkinci satır"
                 && Lyrics.At(lrc, 13) == "Nakarat", "LRC zaman damgaları çözülür");

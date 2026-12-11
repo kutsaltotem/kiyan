@@ -295,10 +295,11 @@ public partial class CapsuleWindow : Window
         TimeTotal.ToolTip = trackDuration <= 0 ? null : Loc.T("Toplam ") + FormatTime(trackDuration);
     }
 
-    private static string FormatTime(double seconds)
+    internal static string FormatTime(double seconds)
     {
-        var time = TimeSpan.FromSeconds(seconds);
-        return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(@"m\:ss");
+        if (!double.IsFinite(seconds) || seconds < 0) return "0:00";
+        long total = (long)Math.Min(seconds, TimeSpan.MaxValue.TotalSeconds);
+        return total >= 3600 ? $"{total / 3600}:{total / 60 % 60:00}:{total % 60:00}" : $"{total / 60}:{total % 60:00}";
     }
 
     private void ShowMedia(object sender, RoutedEventArgs e) => SelectPane(MediaPane);
