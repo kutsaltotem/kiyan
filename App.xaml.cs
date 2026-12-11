@@ -200,13 +200,13 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
-        SessionEnding += (_, _) =>
+        bool empty = Array.Exists(e.Args, argument => argument == "--demo-empty");
+        bool demo = empty || Array.Exists(e.Args, argument => argument == "--demo");
+        if (!demo) SessionEnding += (_, _) =>
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--after-session") { UseShellExecute = false }); }
             catch (Exception error) { AppLog.Error("Oturum sonrası yeniden açıcı başlatılamadı", error); }
         };
-        bool empty = Array.Exists(e.Args, argument => argument == "--demo-empty");
-        bool demo = empty || Array.Exists(e.Args, argument => argument == "--demo");
         if (!demo && !TakeSingleInstance(Array.Exists(e.Args, argument => argument == "--replace")))
         {
             Shutdown(0);

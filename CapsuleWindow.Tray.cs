@@ -58,6 +58,7 @@ public partial class CapsuleWindow
     /// <summary>Harici monitör parlaklığı (DDC/CI) ve Kiyan parlaklık göstergesi.</summary>
     internal async System.Threading.Tasks.Task SetMonitorBrightnessAsync(int index, string name, int percent)
     {
+        if (IsDemo) return;
         bool done = await MonitorBrightness.SetAsync(index, percent);
         SettingsWindow.ForgetMonitors();
         if (!done) { AppLog.Info($"DDC/CI parlaklık ayarlanamadı: {name}"); return; }

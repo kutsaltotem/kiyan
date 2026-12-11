@@ -101,7 +101,7 @@ public partial class CapsuleWindow : Window
         InitializeDownloads();
         SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
-        else preferences = OverlayPreferences.Load();
+        else if (!simulated) preferences = OverlayPreferences.Load();
         visibilityHotkey.Configure(preferences.HotkeyModifiers, preferences.HotkeyKey);
         if (!simulated && preferences.ShortcutPaths is { } saved)
             for (int i = 0; i < Math.Min(saved.Length, shortcutPaths.Length); i++)
@@ -1201,7 +1201,7 @@ public partial class CapsuleWindow : Window
 
     private void SavePreferences()
     {
-        if (test) return;
+        if (IsDemo) return;
         try { preferences.Save(); }
         catch (IOException) { TrackDetail.Text = Loc.T("Tercih bu oturum için geçerli"); }
         catch (UnauthorizedAccessException) { TrackDetail.Text = Loc.T("Tercih bu oturum için geçerli"); }

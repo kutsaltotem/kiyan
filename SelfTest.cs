@@ -1238,6 +1238,10 @@ internal static class SelfTest
                 MusicRadar.SaveToken(" deneme-anahtari ");
                 Require(MusicRadar.HasToken && MusicRadar.LoadToken() == "deneme-anahtari"
                     && !System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(MusicRadar.TokenPath)).Contains("deneme"), "Radar anahtarı şifreli saklanır");
+                var demoHost = new SettingsHost(window);
+                demoHost.SaveRadarToken("demo");
+                demoHost.ClearRadarToken();
+                Require(MusicRadar.LoadToken() == "deneme-anahtari", "Demo mevcut radar anahtarını değiştirmez");
                 MusicRadar.ClearToken();
                 Require(!MusicRadar.HasToken, "Radar anahtarı silinir");
             }

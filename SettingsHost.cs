@@ -80,8 +80,8 @@ internal sealed class SettingsHost(CapsuleWindow window)
         if (!IsDemo) Startup.Apply(enable);
         Update(o => o with { LaunchAtStartup = enable });
     }
-    internal void SaveRadarToken(string token) { if (token.Trim().Length > 0) MusicRadar.SaveToken(token); Update(o => o); }
-    internal void ClearRadarToken() { MusicRadar.ClearToken(); Update(o => o); }
+    internal void SaveRadarToken(string token) { if (!IsDemo && token.Trim().Length > 0) MusicRadar.SaveToken(token); Update(o => o); }
+    internal void ClearRadarToken() { if (!IsDemo) MusicRadar.ClearToken(); Update(o => o); }
     internal void RadarNow() => window.Dispatcher.BeginInvoke(new Action(() =>
     {
         window.PreviewPanel();

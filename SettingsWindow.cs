@@ -386,7 +386,7 @@ internal sealed class SettingsWindow : Window
             Toggle(p.CompactTrackTime, value => host.Update(o => o with { CompactTrackTime = value })), "kalan süre bitiş zaman");
         yield return Card("Müzik Radarı", "Bilgisayarınızda çalan müziği tek tıkla tanıyın. Düğmeye bastığınızda sistem sesinden 7 saniyelik örnek audd.io hizmetine gönderilir; başka veri gönderilmez. Anahtarsız günlük sınırlı deneme kullanılır; kendi AudD anahtarınızı eklerseniz sınır kalkar ve anahtar Windows hesabınıza bağlı şifrelenir.",
             Toggle(p.MusicRadarOn, value => host.Update(o => o with { MusicRadarOn = value })), "müzik tanıma radar shazam audd");
-        if (p.MusicRadarOn)
+        if (p.MusicRadarOn && !host.IsDemo)
         {
             var radarRow = new StackPanel { Orientation = Orientation.Horizontal };
             if (SettingsHost.RadarHasToken)
