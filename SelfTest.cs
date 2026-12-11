@@ -1074,6 +1074,26 @@ internal static class SelfTest
             Click(window.Header);
             window.UpdateLayout();
             CaptureTheme("kiyan-sarki-sozu.png");
+            string originalTitle = window.TrackTitle.Text;
+            string originalArtist = window.TrackDetail.Text;
+            window.TrackTitle.Text = "Gece Yarısından Sonra İstanbul'da Bir Yolculuk (Uzun Konser Kaydı)";
+            window.TrackDetail.Text = "Kıyı Orkestrası ve Konuk Müzisyenler";
+            var longLyrics = Lyrics.Parse("[00:01.00]Gecenin ışıkları kıyıya doğru uzanır\n[00:04.00]Dalgalar usulca kıyıya yaklaşır");
+            window.UseLyrics(longLyrics, 1.2, playing: false);
+            window.UpdateWideExtras();
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+            CaptureTheme("uzun-baslik.png");
+            Require(window.LyricViewport.ActualWidth >= 145 + Math.Max(0, window.Width - 720) * .4 && window.LyricNext.IsVisible
+                && window.TrackTitle.ActualWidth <= 222 && window.Width <= 920,
+                $"Uzun başlıkta söz alanı korunur ({window.LyricViewport.ActualWidth}, {window.Width})");
+            Require(CapsuleWindow.LyricsWidth(500, 760) == 760 && CapsuleWindow.LyricsWidth(500, 1400) == 920
+                && CapsuleWindow.LyricsWidth(86, 1400) == 720, "Söz alanı ekran genişliğiyle sınırlanır");
+            window.TrackTitle.Text = originalTitle;
+            window.TrackDetail.Text = originalArtist;
+            window.UseLyrics(lrc, 5.6, playing: false);
+            window.UpdateWideExtras();
+            window.UpdateLayout();
             motion = true;
             window.UseLyrics(lrc, 9.05, playing: true);
             Require(window.LyricOffset.HasAnimatedProperties && window.LyricOutgoing.Text == "İkinci satır"

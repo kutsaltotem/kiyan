@@ -22,7 +22,7 @@ public partial class CapsuleWindow
         if (TimerPane.Visibility == Visibility.Visible) return new(DockLayout.WideTimerWidth, DockLayout.WideTimerHeight);
         if (ClipboardPane.Visibility == Visibility.Visible) return new(DockLayout.WideClipWidth, DockLayout.WideClipHeight);
         if (ShortcutsPane.Visibility == Visibility.Visible) return new(DockLayout.WideLaunchWidth, DockLayout.WideLaunchHeight);
-        return new(DockLayout.WideWidth, DockLayout.WideHeight);
+        return new(mediaWidth, DockLayout.WideHeight);
     }
 
     internal double ExpectedExpandedWidth => WideSize()?.Width ?? DockLayout.ExpandedWidth;

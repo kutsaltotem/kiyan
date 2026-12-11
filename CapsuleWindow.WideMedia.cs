@@ -21,6 +21,34 @@ public partial class CapsuleWindow
 {
     private const double WideCover = 64;
     private bool wideMediaApplied;
+    private double mediaWidth = DockLayout.WideWidth;
+    // Ek alanın beşte üçü başlık, kalanı sözler için.
+    private const double TitleBase = 115;
+    private const double TitleShare = .6;
+
+    internal static double LyricsWidth(double title, double available) =>
+        Math.Min(available, Math.Clamp(DockLayout.WideWidth + Math.Ceiling((title - TitleBase) / TitleShare), DockLayout.WideWidth, 920));
+
+    private void FitLyrics()
+    {
+        bool reserve = wideMediaApplied && preferences.Lyrics && !preferences.LyricsExpanded && lyricLines.Count > 0;
+        double width = DockLayout.WideWidth;
+        if (reserve)
+        {
+            // Şarkı sözü değiştikçe panelin boyutu oynamasın.
+            double available = Math.Floor(AvailableWorkArea(Display()).Width / Native.DpiScale(handle) / UiScale);
+            width = LyricsWidth(Math.Max(TextWidth(TrackTitle) + 14, TextWidth(TrackDetail)), available);
+        }
+        if (wideMediaApplied)
+        {
+            double budget = Math.Max(70, TitleBase + (width - DockLayout.WideWidth) * TitleShare);
+            TrackTitle.MaxWidth = reserve ? budget - 14 : 230;
+            TrackDetail.MaxWidth = reserve ? budget : 230;
+        }
+        if (mediaWidth == width) return;
+        mediaWidth = width;
+        if (expanded && WideMedia) Animate(WidthProperty, width * UiScale, 200);
+    }
 
     /// <summary>ApplyMediaArrangement'tan çağrılır: geniş ve kart düzeni arasında yalnız bu dosyanın değiştirdiklerini geçirir.</summary>
     private void ApplyWideMedia(bool wide)
@@ -83,6 +111,7 @@ public partial class CapsuleWindow
     internal void UpdateWideExtras()
     {
         bool wide = wideMediaApplied;
+        FitLyrics();
         // 2) Kapak rengi parıltısı
         UpdateCoverGlow();
 
@@ -139,11 +168,13 @@ public partial class CapsuleWindow
         return string.Join("  ·  ", parts);
     }
 
-    private double MiddleInfoWidth()
+    private double MiddleInfoWidth() => TextWidth(MiddleInfo);
+
+    private double TextWidth(TextBlock block)
     {
-        var text = new FormattedText(MiddleInfo.Text, UiCulture, FlowDirection.LeftToRight,
-            new Typeface(MiddleInfo.FontFamily, MiddleInfo.FontStyle, MiddleInfo.FontWeight, MiddleInfo.FontStretch),
-            MiddleInfo.FontSize, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var text = new FormattedText(block.Text, UiCulture, FlowDirection.LeftToRight,
+            new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch),
+            block.FontSize, Brushes.White, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         return text.Width + 4;
     }
 

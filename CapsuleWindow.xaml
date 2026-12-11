@@ -447,7 +447,7 @@
               <TextBlock x:Name="TrackTitle" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Text="Etkin medya yok" FontSize="13.5" FontWeight="SemiBold"
                          TextTrimming="CharacterEllipsis" MaxWidth="214" VerticalAlignment="Center"/>
             </StackPanel>
-            <TextBlock x:Name="TrackDetail" Margin="0,3,0,0" FontSize="11.5" Text="Windows medya oturumu bekleniyor"
+            <TextBlock x:Name="TrackDetail" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,3,0,0" FontSize="11.5" Text="Windows medya oturumu bekleniyor"
                        Foreground="{DynamicResource MutedInk}" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
           <Button x:Name="PinPanel" Grid.Column="2" Style="{StaticResource Round}" Padding="8" VerticalAlignment="Center"
@@ -477,7 +477,7 @@
                   <TextBlock x:Name="LyricText" Height="20" LineHeight="20" LineStackingStrategy="BlockLineHeight"
                              Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" TextAlignment="Center"
                              AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="Şarkı sözü"/>
-                  <TextBlock x:Name="LyricNext" Grid.Row="1" Height="20" LineHeight="20" LineStackingStrategy="BlockLineHeight"
+                  <TextBlock x:Name="LyricNext" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Grid.Row="1" Height="20" LineHeight="20" LineStackingStrategy="BlockLineHeight"
                              Visibility="Collapsed" Foreground="{DynamicResource MutedInk}"
                              TextTrimming="CharacterEllipsis" TextAlignment="Center"/>
                 </Grid>

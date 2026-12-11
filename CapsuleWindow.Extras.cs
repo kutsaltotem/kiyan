@@ -217,6 +217,7 @@ public partial class CapsuleWindow
         TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
         LyricText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Accent");
         LyricText.Text = line ?? "";
+        if (line != null) LyricText.ToolTip = line;
         UpdateWideExtras();
         if (roll)
         {
