@@ -122,27 +122,37 @@ internal sealed class NvidiaLogWatch
     internal static string LogPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "NVIDIA Corporation", "ShadowPlay", "CaptureCore.log");
     private long offset = -1;
+    private string? manualSession;
     internal bool ReplayActive { get; private set; }
     internal bool Recording { get; private set; }
 
     /// <summary>Günlükteki yeni satırları okuyup olayları döndürür. İlk çağrıda yalnız son durumu öğrenir.</summary>
-    internal IReadOnlyList<NvidiaEvent> Poll()
+    internal IReadOnlyList<NvidiaEvent> Poll() => Poll(LogPath);
+
+    internal IReadOnlyList<NvidiaEvent> Poll(string path)
     {
         var events = new List<NvidiaEvent>();
         try
         {
-            if (!File.Exists(LogPath)) return events;
-            using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (!File.Exists(path)) return events;
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             bool first = offset < 0;
             if (first || stream.Length < offset) offset = Math.Max(0, stream.Length - 262144);
             stream.Seek(offset, SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
             string text = reader.ReadToEnd();
-            offset = stream.Length;
+            offset = stream.Position;
             foreach (var line in text.Split('\n'))
             {
                 NvidiaEvent? found = Parse(line);
+                // Hata ile kapanan oturum STOP_MANUAL göndermeyebilir.
+                if (Recording && manualSession != null &&
+                    line.Contains("CServerImpl::DestroyCaptureSession: IN ", StringComparison.Ordinal) &&
+                    Session(line) == manualSession)
+                    found = NvidiaEvent.RecordStop;
                 if (found is not { } e) continue;
+                if (e == NvidiaEvent.RecordStart) manualSession = Session(line);
+                if (e == NvidiaEvent.RecordStop) manualSession = null;
                 ReplayActive = e switch { NvidiaEvent.ReplayOn => true, NvidiaEvent.ReplayOff => false, _ => ReplayActive };
                 Recording = e switch { NvidiaEvent.RecordStart => true, NvidiaEvent.RecordStop => false, _ => Recording };
                 if (!first) events.Add(e);
@@ -150,6 +160,14 @@ internal sealed class NvidiaLogWatch
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         return events;
+    }
+
+    private static string? Session(string line)
+    {
+        int start = line.IndexOf("hSession(", StringComparison.Ordinal);
+        if (start < 0) return null;
+        int end = line.IndexOf(')', start);
+        return end > start + 9 ? line[(start + 9)..end] : null;
     }
 
     internal static NvidiaEvent? Parse(string line)

@@ -905,6 +905,16 @@ internal static class SelfTest
                 && NvidiaLogWatch.Parse("cmd: (STOP_AND_SAVE_MANUAL) controller: (OSCUI)") == NvidiaEvent.RecordStop
                 && NvidiaLogWatch.Parse("cmd: (IR_SAVE) controller: (OSCUI)") == NvidiaEvent.ReplaySaved
                 && NvidiaLogWatch.Parse("başka satır") is null, "NVIDIA günlüğü: anlık tekrar, kayıt, kaydetme");
+            var nvFile = Path.Combine(fixtures, "capture.log");
+            File.WriteAllText(nvFile, "hSession(0X12) cmd: (START_MANUAL)\nCServerImpl::DestroyCaptureSession: IN hSession(0X123)\n");
+            var watcher = new NvidiaLogWatch();
+            watcher.Poll(nvFile);
+            Require(watcher.Recording, "Başka oturum kapanınca manuel kayıt korunur");
+            File.AppendAllText(nvFile, "NVFBC_ERROR_PROTECTED_CONTENT\nCServerImpl::DestroyCaptureSession: IN pArgs[0X7] hSession(0X12)\n");
+            var fresh = new NvidiaLogWatch();
+            fresh.Poll(nvFile);
+            Require(watcher.Poll(nvFile).Contains(NvidiaEvent.RecordStop) && !watcher.Recording && !fresh.Recording,
+                "Hata ile kapanan kayıt canlı izleme ve yeniden açılışta temizlenir");
             window.ShowNvidiaState(replay: true, recording: false);
             Require(window.Activities.Any(a => a.Id == "replay"), "Anlık tekrar açık etkinliği");
             window.ShowNvidiaState(replay: false, recording: false);
