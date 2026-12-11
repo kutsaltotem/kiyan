@@ -101,9 +101,43 @@ public partial class CapsuleWindow
     /// <summary>Kullanıcı ince çizgiyi seçtiyse ya da boştayken otomatik daralma açık ve hiçbir şey çalmıyorsa.</summary>
     internal bool ThinNow => preferences.ThinLine || preferences.IdleThin && !isPlaying && countdownHeader is null;
 
-    private void UpdateArtworkWash() => ArtWash.Visibility =
-        preferences.ArtworkAmbience && !highContrastAppearance && mediaArtwork is not null
+    private void WashSizeChanged(object sender, SizeChangedEventArgs e) => UpdateWashClip();
+
+    // Border.ClipToBounds yalnız dikdörtgeni keser. Bulanık kapak çentik ve kapsül
+    // köşelerinden taşmasın. Boyutlar düzen koordinatlarında, DPI zaten uygulanıyor.
+    private void UpdateWashClip()
+    {
+        double w = WashViewport.ActualWidth, h = WashViewport.ActualHeight;
+        if (w <= 0 || h <= 0 || ArtWash.Visibility != Visibility.Visible) return;
+        var corners = Shell.CornerRadius;
+        double Radius(double value) => Math.Clamp(value - 1, 0, Math.Min(w, h) / 2);
+        double tl = Radius(corners.TopLeft), tr = Radius(corners.TopRight);
+        double bl = Radius(corners.BottomLeft), br = Radius(corners.BottomRight);
+        var clip = new StreamGeometry();
+        using (var path = clip.Open())
+        {
+            void Corner(Point start, Point end, double radius)
+            {
+                path.LineTo(start, true, false);
+                if (radius > 0) path.ArcTo(end, new Size(radius, radius), 0, false, SweepDirection.Clockwise, true, false);
+            }
+            path.BeginFigure(new Point(tl, 0), true, true);
+            Corner(new(w - tr, 0), new(w, tr), tr);
+            Corner(new(w, h - br), new(w - br, h), br);
+            Corner(new(bl, h), new(0, h - bl), bl);
+            Corner(new(0, tl), new(tl, 0), tl);
+        }
+        clip.Freeze();
+        WashViewport.Clip = clip;
+    }
+
+    private void UpdateArtworkWash()
+    {
+        var previous = ArtWash.Visibility;
+        ArtWash.Visibility = preferences.ArtworkAmbience && !highContrastAppearance && mediaArtwork is not null
             ? Visibility.Visible : Visibility.Collapsed;
+        if (previous != ArtWash.Visibility) UpdateWashClip();
+    }
 
     private void UpdateHeaderText()
     {

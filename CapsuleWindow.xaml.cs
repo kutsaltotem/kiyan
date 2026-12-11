@@ -1102,7 +1102,11 @@ public partial class CapsuleWindow : Window
             Shell.SetResourceReference(Border.BackgroundProperty, "Surface");
             Shell.BorderThickness = new Thickness(1);
         }
-        Shell.CornerRadius = layout.Corners;
+        if (Shell.CornerRadius != layout.Corners)
+        {
+            Shell.CornerRadius = layout.Corners;
+            UpdateWashClip();
+        }
         HeaderRow.Height = new GridLength(layout.HeaderHeight);
         UpdateHeaderText();
         return uiScale == 1 ? layout : layout with { Width = layout.Width * uiScale, Height = layout.Height * uiScale, Inset = layout.Inset * uiScale };

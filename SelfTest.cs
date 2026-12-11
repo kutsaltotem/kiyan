@@ -731,6 +731,8 @@ internal static class SelfTest
             Require(window.ArtWash.IsVisible && window.ArtWash.Opacity < .2 && window.Cover.IsVisible &&
                 (window.ArtWash.Background as ImageBrush)?.ImageSource == demoMedia.DemoArtwork,
                 "Kapak arka planı görünür");
+            Require(window.WashViewport.Clip is { } washClip && !washClip.FillContains(new Point(1, 1)) &&
+                washClip.FillContains(new Point(40, 40)), "Kapak arka planı yuvarlak köşelerden taşmaz");
             CaptureTheme("kiyan-album-arka-plani.png");
             var glow = window.OpenPlayer.Effect;
             window.UpdateWideExtras();
