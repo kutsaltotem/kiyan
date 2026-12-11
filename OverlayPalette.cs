@@ -43,7 +43,7 @@ internal sealed record OverlayPalette(Color Ink, Color Surface, Color Outline, C
             ? new OverlayPalette(Hex("#16181C"), Hex("#F4F4F6"), Hex("#C9CBD2"), Hex("#E3E4E9"),
                 Hex("#50545E"), Hex("#147A62"), Colors.White)
             {
-                // #0A5CC8: pano kayıt etiketi (9.5 pt) ControlFill üstünde ≥4.5:1 kalır; eski #0A64D8 ≈4.3:1 idi.
+                // #0A5CC8: pano kayıt etiketi (10.5 DIP) ControlFill üstünde ≥4.5:1 kalır; eski #0A64D8 ≈4.3:1 idi.
                 Seek = Hex("#0A5CC8"), Selected = Hex("#D6DAE6"),
                 SeekTrack = Hex("#B8BBC4"), Danger = Hex("#B42323"), DangerFill = Hex("#F6D9D9"),
                 // Sabit #6FDDC0 açık zeminde ≈1.5:1 kalıyordu; üst uç aşağıda ayarlanmış vurgu rengini alır.
@@ -95,7 +95,7 @@ internal sealed record OverlayPalette(Color Ink, Color Surface, Color Outline, C
         {
             byte Mix(byte channel) => (byte)Math.Round(channel + (target - channel) * step / 100.0);
             Color tone = Color.FromRgb(Mix(requested.R), Mix(requested.G), Mix(requested.B));
-            if (Contrast(tone, surface) >= 4.5 && Contrast(tone, control) >= 3) return tone;
+            if (Contrast(tone, surface) >= 4.5 && Contrast(tone, control) >= 4.5) return tone;
         }
         return light ? Colors.Black : Colors.White;
     }

@@ -48,7 +48,7 @@
     <DataTemplate x:Key="ClipCard">
       <Grid Width="152" ToolTip="{Binding Preview}">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <TextBlock Text="{Binding MetaLabel}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource Seek}" Margin="0,0,0,6"/>
+        <TextBlock Text="{Binding MetaLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Seek}" Margin="0,0,0,6"/>
         <Grid Grid.Row="1" ClipToBounds="True">
           <TextBlock Text="{Binding Body}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
           <Image Source="{Binding Thumbnail}" Stretch="Uniform" VerticalAlignment="Top" HorizontalAlignment="Left"/>
@@ -477,14 +477,14 @@
             </StackPanel>
           </Grid>
 
-          <Grid x:Name="TimelineRow" Grid.Row="2" Grid.ColumnSpan="3">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/><ColumnDefinition Width="38"/></Grid.ColumnDefinitions>
-            <TextBlock x:Name="TimeCurrent" Text="0:00" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center"/>
+          <Grid Typography.NumeralAlignment="Tabular" x:Name="TimelineRow" Grid.Row="2" Grid.ColumnSpan="3">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="34"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" MinWidth="38"/></Grid.ColumnDefinitions>
+            <TextBlock x:Name="TimeCurrent" Margin="0,0,5,0" Text="0:00" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center"/>
             <local:AccessibleSlider x:Name="Timeline" Grid.Column="1" Maximum="1" IsMoveToPointEnabled="True" IsEnabled="False"
                     Style="{StaticResource SeekClassic}" VerticalAlignment="Center" AutomationProperties.Name="Parça konumu"
                     PreviewMouseLeftButtonUp="SeekByMouse" PreviewKeyUp="SeekByKey" ValueChanged="PositionChanged"
                     PreviewMouseWheel="SeekByWheel" ToolTip="Tekerlekle 5 saniye ileri / geri sar"/>
-            <TextBlock x:Name="TimeTotal" Grid.Column="2" Text="0:00" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+            <TextBlock x:Name="TimeTotal" Margin="5,0,0,0" Grid.Column="2" Text="0:00" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
           </Grid>
 
           <Grid x:Name="ControlRow" Grid.Row="3" Grid.ColumnSpan="3" VerticalAlignment="Center">
@@ -757,7 +757,7 @@
                   <Image Source="{Binding Thumbnail}" Width="18" Height="18" VerticalAlignment="Center" Stretch="UniformToFill"/>
                   <StackPanel Grid.Column="1">
                     <TextBlock Text="{Binding Preview}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding MetaLabel}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource Seek}"/>
+                    <TextBlock Text="{Binding MetaLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Seek}"/>
                   </StackPanel>
                 </Grid>
               </DataTemplate>

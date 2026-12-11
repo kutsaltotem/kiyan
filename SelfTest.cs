@@ -40,7 +40,7 @@ internal static class SelfTest
                             OverlayPalette.Contrast(palette.MutedInk, palette.Surface) >= 4.5 &&
                             OverlayPalette.Contrast(palette.Accent, palette.Surface) >= 4.5 &&
                             OverlayPalette.Contrast(palette.Accent, palette.AccentInk) >= 4.5 &&
-                            OverlayPalette.Contrast(palette.Accent, palette.ControlFill) >= 3,
+                            OverlayPalette.Contrast(palette.Accent, palette.ControlFill) >= 4.5,
                             $"Tema kontrastı ({mode}, {accent}, {candidate})");
                     }
                 }
@@ -251,6 +251,13 @@ internal static class SelfTest
             for (int wait = 0; wait < 20 && !(window.ActualWidth > window.ExpectedExpandedWidth - 15 && window.Panel.IsVisible); wait++) await Task.Delay(100);
             Require(window.ActualWidth > window.ExpectedExpandedWidth - 15 && window.Panel.IsVisible, "Kapsül animasyonla açıldı");
             Require(AutomationProperties.GetItemStatus(window.Header) == "Genişletildi", "Kapsülün açık durumu");
+            string originalTime = window.TimeTotal.Text;
+            window.TimeTotal.Text = "-12:34:56";
+            window.UpdateLayout();
+            Require(window.TimeTotal.ActualWidth > 38 && window.Timeline.ActualWidth > 100,
+                "Uzun süre etiketi çizgiyi taşırmadan genişler");
+            window.TimeTotal.Text = originalTime;
+            window.UpdateLayout();
             Require(window.PeakMeter.IsVisible && window.PeakMeter.Value == 62, "Sentetik sinyal göstergesi");
             Require(window.PeakMeter.Template.FindName("PART_Indicator", window.PeakMeter) is Border { ActualWidth: > 5 },
                 "Sinyal çubuğu ekranda doldu");
