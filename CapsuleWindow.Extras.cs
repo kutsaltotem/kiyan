@@ -3,13 +3,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace Kiyan;
 
 public partial class CapsuleWindow
 {
-    private readonly DispatcherTimer lyricTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(300) };
+    private readonly DispatcherTimer lyricTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
+    private int lyricIndex = -1;
+    private bool splitLyrics;
     private DesktopClockWindow? desktopClock;
     private PetWindow? pet;
     private readonly List<TaskbarWindow> taskbars = [];
@@ -127,6 +131,7 @@ public partial class CapsuleWindow
         lyricKey = null;
         lyricLines = [];
         currentLyric = null;
+        ResetRoll();
         LyricText.ToolTip = null;
         LyricText.Text = "";
         TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
@@ -151,6 +156,7 @@ public partial class CapsuleWindow
         lyricKey = key;
         lyricLines = [];
         currentLyric = null;
+        ResetRoll();
         LyricText.Text = "";
         lyricRequest?.Cancel();
         if (artist.Length == 0) { lyricTimer.IsEnabled = false; return; }
@@ -182,33 +188,85 @@ public partial class CapsuleWindow
             UpdateHeaderText();
             return;
         }
-        double position = lyricBase + (lyricPlaying ? (Environment.TickCount64 - lyricStamp) / 1000.0 : 0);
-        string? line = Lyrics.At(lyricLines, position);
-        if (line == currentLyric && !(preferences.LyricsExpanded && expanded)) return;
+        double position = EstimatedPosition;
+        int index = Lyrics.IndexAt(lyricLines, position);
+        bool split = preferences.LyricsExpanded && expanded;
+        if (!lyricPlaying) StopLyricRoll();
+        if (index == lyricIndex && !split && !splitLyrics) return;
+        string? line = index < 0 ? null : lyricLines[index].Text;
+        bool roll = lyricPlaying && !split && !splitLyrics && lyricIndex >= 0 && index == lyricIndex + 1
+            && position - lyricLines[index].Seconds < .45 && !string.IsNullOrEmpty(line)
+            && LyricNext.IsVisible && LyricNext.Text == line && animationsEnabled();
+        StopLyricRoll();
+        if (roll) LyricOutgoing.Text = LyricText.Text;
+        lyricIndex = index;
+        splitLyrics = split;
         currentLyric = line;
-        if (preferences.LyricsExpanded && expanded)
+        string next = Lyrics.Next(lyricLines, position) ?? "";
+        LyricNext.Text = split ? "" : next;
+        if (split)
         {
             // Genişletilmiş adada akan söz: sanatçı satırında o anki satır (vurgulu), ortada sıradaki satır (soluk).
             TrackDetail.Text = line ?? "";
             TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Accent");
-            LyricText.Text = Lyrics.Next(lyricLines, position) ?? "";
+            LyricText.Text = next;
             LyricText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
+            UpdateWideExtras();
             return;
         }
         TrackDetail.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedInk");
         LyricText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Accent");
         LyricText.Text = line ?? "";
+        UpdateWideExtras();
+        if (roll)
+        {
+            double gap = index + 1 < lyricLines.Count ? lyricLines[index + 1].Seconds - position : 2;
+            if (gap > .3) StartLyricRoll(Math.Min(.86, gap * .65));
+        }
         if (preferences.LyricsCompact && !expanded) UpdateHeaderText();
+    }
+
+    private void ResetRoll()
+    {
+        StopLyricRoll();
+        lyricIndex = -1;
+        LyricNext.Text = "";
+        LyricViewport.Visibility = Visibility.Collapsed;
+    }
+
+    private void StopLyricRoll()
+    {
+        if (!LyricOffset.HasAnimatedProperties) return;
+        LyricOffset.BeginAnimation(TranslateTransform.YProperty, null);
+        LyricOutgoing.BeginAnimation(OpacityProperty, null);
+        LyricText.BeginAnimation(OpacityProperty, null);
+        LyricNext.BeginAnimation(OpacityProperty, null);
+        LyricOutgoing.Text = "";
+    }
+
+    private void StartLyricRoll(double seconds)
+    {
+        DoubleAnimation Slide(double from, double to) => new(from, to, TimeSpan.FromSeconds(seconds))
+        {
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        var movement = Slide(LyricText.Height, 0);
+        movement.Completed += (_, _) => StopLyricRoll();
+        LyricOffset.BeginAnimation(TranslateTransform.YProperty, movement);
+        LyricOutgoing.BeginAnimation(OpacityProperty, Slide(1, 0));
+        LyricText.BeginAnimation(OpacityProperty, Slide(.68, 1));
+        LyricNext.BeginAnimation(OpacityProperty, Slide(0, 1));
     }
 
     /// <summary>Öz test için: söz satırlarını doğrudan yükler.</summary>
     internal void UseLyrics(IReadOnlyList<LyricLine> lines, double position, bool playing)
     {
+        if (!ReferenceEquals(lines, lyricLines)) ResetRoll();
         lyricLines = lines;
         lyricBase = position;
         lyricStamp = Environment.TickCount64;
         lyricPlaying = playing;
-        currentLyric = null;
         UpdateLyric();
     }
 }

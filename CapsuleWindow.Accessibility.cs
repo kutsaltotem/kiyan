@@ -58,6 +58,7 @@ public partial class CapsuleWindow
     internal void ApplyMotionSettings()
     {
         if (animationsEnabled()) return;
+        StopLyricRoll();
         SnapToLayout();
         Shell.BeginAnimation(OpacityProperty, null);
         Shell.Opacity = idleOpacity;

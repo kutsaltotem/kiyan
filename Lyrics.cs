@@ -83,14 +83,16 @@ internal static class Lyrics
             if (line.Seconds > seconds + .15 && line.Text.Trim().Length > 0) return line.Text;
         return null;
     }
+    internal static int IndexAt(IReadOnlyList<LyricLine> lines, double seconds)
+    {
+        int i = 0;
+        while (i < lines.Count && lines[i].Seconds <= seconds + .15) i++;
+        return i - 1;
+    }
+
     internal static string? At(IReadOnlyList<LyricLine> lines, double seconds)
     {
-        string? current = null;
-        foreach (var line in lines)
-        {
-            if (line.Seconds > seconds + .15) break;
-            current = line.Text;
-        }
-        return current;
+        int i = IndexAt(lines, seconds);
+        return i >= 0 ? lines[i].Text : null;
     }
 }

@@ -1069,6 +1069,21 @@ internal static class SelfTest
             Click(window.Header);
             window.UpdateLayout();
             CaptureTheme("kiyan-sarki-sozu.png");
+            motion = true;
+            window.UseLyrics(lrc, 9.05, playing: true);
+            Require(window.LyricOffset.HasAnimatedProperties && window.LyricOutgoing.Text == "İkinci satır"
+                && window.LyricText.Text == "Nakarat" && window.LyricNext.Text == "Nakarat",
+                "Etkin satır yukarı akarken sonraki nakarat görünür");
+            window.UseLyrics(lrc, 12.05, playing: true);
+            Require(window.LyricOffset.HasAnimatedProperties && window.LyricNext.Text == "",
+                "Aynı söz farklı zamanda yeniden akar");
+            motion = false;
+            window.ApplyMotionSettings();
+            Require(!window.LyricOffset.HasAnimatedProperties && window.LyricOffset.Y == 0
+                && window.LyricOutgoing.Text == "", "Azaltılmış hareket söz akışını sonlandırır");
+            window.UseLyrics(lrc, 5.6, playing: false);
+            window.UseLyrics(lrc, 9.05, playing: true);
+            Require(!window.LyricOffset.HasAnimatedProperties, "Hareket kapalıyken söz doğrudan değişir");
             window.ShowRadarMessage("Radar", temporary: false);
             window.UseLyrics(lrc, 9.2, playing: false);
             Require(window.RadarResult.Text == "Radar" && !window.LyricText.IsVisible && !window.LyricNext.IsVisible,

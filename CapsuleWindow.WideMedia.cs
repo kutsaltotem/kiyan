@@ -94,12 +94,13 @@ public partial class CapsuleWindow
         if (dash) UpdateDash();
 
         // 3) Orta alan: söz varsa sonraki satır, yoksa durum bilgisi
-        LyricText.Visibility = preferences.Lyrics && !radar ? Visibility.Visible : Visibility.Collapsed;
-        bool lyric = LyricText.Visibility == Visibility.Visible && LyricText.Text.Length > 0;
+        bool lyric = preferences.Lyrics && !radar && LyricText.Text.Length > 0;
+        LyricViewport.Visibility = lyric ? Visibility.Visible : Visibility.Collapsed;
         // Genişletilmiş söz modunda orta satır zaten sıradaki satırı gösterir; ikinci kez gösterilmez.
-        string? next = wide && lyric && RadarMessage is null && !preferences.LyricsExpanded ? NextLyricLine() : null;
-        LyricNext.Text = next ?? "";
-        LyricNext.Visibility = next is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        bool pair = wide && lyric && !preferences.LyricsExpanded;
+        if (!pair) StopLyricRoll();
+        LyricNext.Visibility = !pair ? Visibility.Collapsed :
+            LyricNext.Text.Length > 0 ? Visibility.Visible : Visibility.Hidden;
         bool info = wide && !radar && !lyric && !noMedia;
         if (info) MiddleInfo.Text = MiddleInfoText();
         // Uzun başlıkta orta alan daralır: yarım kesik bilgi ("%1…") göstermek yerine hiç gösterme.
@@ -234,5 +235,4 @@ public partial class CapsuleWindow
         menu.IsOpen = true;
     }
 
-    private string? NextLyricLine() => lyricLines.Count == 0 ? null : Lyrics.Next(lyricLines, EstimatedPosition);
 }
