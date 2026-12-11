@@ -1134,6 +1134,8 @@ public partial class CapsuleWindow : Window
 
     internal void SetPreferences(OverlayPreferences value)
     {
+        bool resizeOpen = preferences.Edge != value.Edge || preferences.WideIsland != value.WideIsland
+            || preferences.TextScale != value.TextScale;
         bool edgeChanged = preferences.FollowCursor != value.FollowCursor || preferences.EdgeTrigger != value.EdgeTrigger ||
             preferences.Edge != value.Edge || preferences.Monitor != value.Monitor ||
             preferences.HoverResponse != value.HoverResponse || preferences.ThinLine != value.ThinLine;
@@ -1158,7 +1160,7 @@ public partial class CapsuleWindow : Window
         ApplyPalette(preferences.Colors);
         if (tabsChanged) ApplyTabAppearance();
         var layout = ApplyLayout();
-        if (!expanded)
+        if (!expanded || resizeOpen)
         {
             Animate(WidthProperty, layout.Width, 190);
             Animate(HeightProperty, layout.Height, 190);

@@ -503,7 +503,11 @@ internal static class SelfTest
             selection = sampleApp;
             File.WriteAllBytes(sampleApp, []);
             window.AssignShortcut(1, ShortcutKind.Application);
-            await Task.Delay(80);
+            for (int wait = 0; wait < 60 && (window.HasAnimatedProperties ||
+                Math.Abs(window.ActualHeight - window.ExpectedExpandedHeight) > .5); wait++) await Task.Delay(50);
+            window.UpdateLayout();
+            Require(!window.HasAnimatedProperties && Math.Abs(window.ActualHeight - DockLayout.WideLaunchHeight) <= .5,
+                "Kısayol görüntüsü son yerleşimi bekler");
             var shortcutsImage = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
                 (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
             shortcutsImage.Render(window.Shell);
@@ -605,6 +609,11 @@ internal static class SelfTest
             motion = false;
             Click(window.Header);
             Require(window.Width == window.ExpectedExpandedWidth && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
+            var beforeResize = window.Preferences;
+            window.SetPreferences(beforeResize with { TextScale = 125, WideIsland = false });
+            Require(window.Width == 1.25 * DockLayout.ExpandedWidth && window.Height == 1.25 * DockLayout.ExpandedHeight,
+                "Açık panel ölçek ve kart düzeni değişikliğine anında uyar");
+            window.SetPreferences(beforeResize);
             Click(window.Header);
             Require(window.Width == DockLayout.TopWidth && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
             window.ToggleOverlayVisibility();
