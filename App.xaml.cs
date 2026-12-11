@@ -9,6 +9,15 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+#if KIYAN_PREVIEW
+        // Önizleme paketinde çift tıklama, kurulu kopyaya sinyal göndermeden demo açar.
+        bool selfTest = e.Args is ["--self-test", _];
+        if (!selfTest && e.Args.Length != 0 && e.Args is not ["--demo"] and not ["--demo-empty"])
+        {
+            Shutdown(2);
+            return;
+        }
+#endif
         if (e.Args.Length == 2 && e.Args[0] == "--self-test")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -202,6 +211,9 @@ public partial class App : Application
         }
         bool empty = Array.Exists(e.Args, argument => argument == "--demo-empty");
         bool demo = empty || Array.Exists(e.Args, argument => argument == "--demo");
+#if KIYAN_PREVIEW
+        demo = true;
+#endif
         if (!demo) SessionEnding += (_, _) =>
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--after-session") { UseShellExecute = false }); }

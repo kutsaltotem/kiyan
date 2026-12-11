@@ -78,6 +78,7 @@ Dynamic Edge 3.0.24 ayarlarının madde madde Kiyan karşılıkları ve doğrula
 - Sekme satırında fare tekerleği veya dokunmatik yüzeyde yatay kaydırma sekmeler arasında geçer.
 - Klavye için **Ayarlar → Etkileşim → Klavye ile Kullan** veya `paket\Kiyan.exe --keyboard`. **Tab** ile gezin, sekmelerde ok tuşlarını kullan, **Esc** ile odağı bırak.
 - Kiyan, Windows'un yüksek kontrast renklerini ve animasyon tercihini izler.
+- Bağımsız Windows önizlemesi için `dotnet publish Kiyan.csproj -c Release -r win-x64 --self-contained -p:KiyanPreview=true -o paket-aday`. Bu pakette çift tıklama demoyu başlatır. Yalnızca `--demo`, `--demo-empty` ve `--self-test <klasör>` seçenekleri kabul edilir. Kurulum ve kurulu kopyayı değiştirme komutları kapalıdır.
 - Sentetik deneme için `paket\Kiyan.exe --demo` (medya oturumu olmayan durum için `--demo-empty`). Demo bilgisayardaki oturuma komut göndermez.
 - **Dil**: Ayarlar → Dil sayfasından Türkçe veya English seçilir; yeniden başlatınca tüm ada, menü ve ayarlara uygulanır.
 - Derleme: `dotnet publish -c Release -r win-x64 --self-contained -o paket`. Paket kendi .NET çalışma zamanını içerir.
