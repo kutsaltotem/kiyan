@@ -7,12 +7,13 @@ namespace Kiyan;
 internal static class MediaRequest
 {
     // Windows iptali hemen kabul etmese de sonraki yenilemeyi engelleme.
-    internal static async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> start, TimeSpan timeout)
+    internal static async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> start, TimeSpan timeout, CancellationToken stop = default)
     {
+        stop.ThrowIfCancellationRequested();
         using var cancellation = new CancellationTokenSource();
         var pending = start(cancellation.Token);
-        try { return await pending.WaitAsync(timeout); }
-        catch (TimeoutException)
+        try { return await pending.WaitAsync(timeout, stop); }
+        catch (Exception error) when (error is TimeoutException || error is OperationCanceledException && stop.IsCancellationRequested)
         {
             _ = DisposeLateResultAsync(pending);
             try { cancellation.Cancel(); }

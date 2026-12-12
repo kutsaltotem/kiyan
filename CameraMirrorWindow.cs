@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -23,6 +24,10 @@ internal sealed class CameraMirrorWindow : Window
     private MediaCapture? capture;
     private MediaFrameReader? reader;
     private WriteableBitmap? bitmap;
+    private readonly CancellationTokenSource lifetime = new();
+    private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(10);
+    private volatile bool closed;
+    private Task? startup;
     private bool busy;
     private static int open;
 
@@ -44,31 +49,61 @@ internal sealed class CameraMirrorWindow : Window
         frame.MouseLeftButtonUp += (_, _) => Close();
         Content = frame;
         status.Text = Loc.T("Kamera açılıyor…");
-        Loaded += async (_, _) => { open++; await StartAsync(); };
-        Closed += async (_, _) => { open = Math.Max(0, open - 1); await StopAsync(); };
+        Loaded += (_, _) =>
+        {
+            if (closed || startup is not null) return;
+            open++;
+            startup = StartAsync(lifetime.Token);
+        };
+        Closed += async (_, _) =>
+        {
+            closed = true;
+            lifetime.Cancel();
+            if (startup is not null)
+            {
+                open--;
+                await startup;
+            }
+            await StopAsync();
+            lifetime.Dispose();
+        };
     }
 
-    private async Task StartAsync()
+    private async Task StartAsync(CancellationToken stop)
     {
         try
         {
-            var groups = await MediaFrameSourceGroup.FindAllAsync();
+            var groups = await MediaRequest.RunAsync(token => MediaFrameSourceGroup.FindAllAsync().AsTask(token), StartupTimeout, stop);
+            stop.ThrowIfCancellationRequested();
             var group = groups.FirstOrDefault(g => g.SourceInfos.Any(s => s.SourceKind == MediaFrameSourceKind.Color));
             if (group is null) { status.Text = Loc.T("Kamera bulunamadı"); return; }
             capture = new MediaCapture();
-            await capture.InitializeAsync(new MediaCaptureInitializationSettings
+            await MediaRequest.RunAsync(async token =>
             {
-                SourceGroup = group, SharingMode = MediaCaptureSharingMode.SharedReadOnly,
-                StreamingCaptureMode = StreamingCaptureMode.Video, MemoryPreference = MediaCaptureMemoryPreference.Cpu
-            });
+                await capture.InitializeAsync(new MediaCaptureInitializationSettings
+                {
+                    SourceGroup = group, SharingMode = MediaCaptureSharingMode.SharedReadOnly,
+                    StreamingCaptureMode = StreamingCaptureMode.Video, MemoryPreference = MediaCaptureMemoryPreference.Cpu
+                }).AsTask(token);
+                return true;
+            }, StartupTimeout, stop);
+            stop.ThrowIfCancellationRequested();
             var source = capture.FrameSources.Values.First(s => s.Info.SourceKind == MediaFrameSourceKind.Color);
-            reader = await capture.CreateFrameReaderAsync(source, Windows.Media.MediaProperties.MediaEncodingSubtypes.Bgra8);
+            reader = await MediaRequest.RunAsync(token =>
+                capture.CreateFrameReaderAsync(source, Windows.Media.MediaProperties.MediaEncodingSubtypes.Bgra8).AsTask(token), StartupTimeout, stop);
+            stop.ThrowIfCancellationRequested();
             reader.FrameArrived += FrameArrived;
-            await reader.StartAsync();
+            var result = await MediaRequest.RunAsync(token => reader.StartAsync().AsTask(token), StartupTimeout, stop);
+            stop.ThrowIfCancellationRequested();
+            if (result != MediaFrameReaderStartStatus.Success) throw new InvalidOperationException(result.ToString());
             status.Text = "";
         }
-        catch (Exception error) when (error is UnauthorizedAccessException or COMException or InvalidOperationException)
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        catch (Exception error) when (error is UnauthorizedAccessException or COMException or InvalidOperationException
+            or OperationCanceledException or TimeoutException or ArgumentException or NotSupportedException)
         {
+            await StopAsync();
+            if (closed) return;
             status.Text = Loc.T("Kameraya erişilemedi (Ayarlar › Gizlilik › Kamera)");
             AppLog.Error("Kamera aynası açılamadı", error);
         }
@@ -76,7 +111,7 @@ internal sealed class CameraMirrorWindow : Window
 
     private void FrameArrived(MediaFrameReader sender, MediaFrameArrivedEventArgs args)
     {
-        if (busy) return;
+        if (closed || busy) return;
         using var frame = sender.TryAcquireLatestFrame();
         var source = frame?.VideoMediaFrame?.SoftwareBitmap;
         if (source is null) return;
@@ -88,6 +123,7 @@ internal sealed class CameraMirrorWindow : Window
         converted.Dispose();
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            if (closed) return;
             if (bitmap is null || bitmap.PixelWidth != width || bitmap.PixelHeight != height)
             {
                 bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Pbgra32, null);
@@ -100,14 +136,20 @@ internal sealed class CameraMirrorWindow : Window
 
     private async Task StopAsync()
     {
+        var current = reader;
+        reader = null;
         try
         {
-            if (reader is not null) { reader.FrameArrived -= FrameArrived; await reader.StopAsync(); reader.Dispose(); }
+            if (current is null) return;
+            current.FrameArrived -= FrameArrived;
+            await current.StopAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
         }
-        catch (Exception error) when (error is COMException or InvalidOperationException or ObjectDisposedException) { }
-        capture?.Dispose();
-        reader = null;
-        capture = null;
+        catch (Exception error) when (error is COMException or InvalidOperationException or OperationCanceledException or TimeoutException) { }
+        finally
+        {
+            try { current?.Dispose(); }
+            finally { capture?.Dispose(); capture = null; }
+        }
     }
 
     /// <summary>Adanın altına ortalı yerleştirir (fiziksel piksel sınırları ve DPI ile).</summary>

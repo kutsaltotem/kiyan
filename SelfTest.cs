@@ -216,6 +216,21 @@ internal static class SelfTest
             delayedRead.SetResult(lateCover);
             await Task.Yield();
             Require(!lateCover.CanRead, "Geç kalan medya akışı kapatılır");
+            using var stopped = new System.Threading.CancellationTokenSource();
+            var delayedCamera = new TaskCompletionSource<MemoryStream>();
+            bool cameraCancelled = false;
+            var pendingCamera = MediaRequest.RunAsync(token =>
+            {
+                token.Register(() => cameraCancelled = true);
+                return delayedCamera.Task;
+            }, TimeSpan.FromSeconds(10), stopped.Token);
+            stopped.Cancel();
+            try { await pendingCamera; Require(false, "Kapanış başlatmayı durdurur"); }
+            catch (OperationCanceledException) { }
+            using var lateCamera = new MemoryStream();
+            delayedCamera.SetResult(lateCamera);
+            await Task.Yield();
+            Require(cameraCancelled && !lateCamera.CanRead, "Kapanıştan sonra gelen kamera kaynağı bırakılır");
             int attempts = 0;
             var command = new TaskCompletionSource<bool>();
             try

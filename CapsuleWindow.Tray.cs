@@ -30,7 +30,7 @@ public partial class CapsuleWindow
                     SetPreferences(preferences with { TrayHintShown = true });
                 }));
         };
-        Closed += (_, _) => { tray?.Dispose(); tray = null; };
+        Closed += (_, _) => { mirror?.Close(); tray?.Dispose(); tray = null; };
     }
 
     internal void ToggleLockOpen()

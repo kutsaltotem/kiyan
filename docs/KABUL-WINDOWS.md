@@ -84,3 +84,7 @@ Windows medya oturumunda hız değişimini destekleyen bir oynatıcıyla video a
 ### Gizli kapsülde zaman
 
 Pomodoro başlat, odağın bitmesine bir dakika kala kapsülü gizle veya FC27'yi tam ekrana al. Kapsül ve bildirim oyunun önüne gelmemeli. Zamanlayıcı sesi açıksa odak bittiğinde bir kez duyulmalı. İki dakika sonra dönünce mola yaklaşık dört dakika kalmış olmalı. Ses kapalıyken aynı geçiş sessiz olmalı.
+
+### Kamera aynası
+
+Yalnız kamerayı kullanmak istediğinde, test kopyasında tepsiden Kamera aynası'nı aç ve “Kamera açılıyor…” sırasında kapat. Kapanıştan sonra görüntü belirmemeli ve başka uygulama kullanmıyorsa kamera ışığı sönmeli. Yeniden aç, görüntü geldikten sonra aynayı kapat. Kamera izni yokken veya aygıt çıkarıldığında hata gösterilmeli ve kapanış takılmamalı. Gerçek kamera görüntüsünü test çıktısına ekleme.
