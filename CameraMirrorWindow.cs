@@ -14,7 +14,7 @@ using Windows.Media.Capture.Frames;
 namespace Kiyan;
 
 /// <summary>
-/// Kamera aynası (NotchNook “Mirror” benzeri): adanın altında küçük, ayna çevrilmiş canlı önizleme. Görüntü kaydedilmez,
+/// Kamera aynası (NotchNook “Mirror” benzeri): adanın yanında küçük, ayna çevrilmiş canlı önizleme. Görüntü kaydedilmez,
 /// hiçbir yere gönderilmez; pencere kapanınca kamera bırakılır.
 /// </summary>
 internal sealed class CameraMirrorWindow : Window
@@ -192,12 +192,7 @@ internal sealed class CameraMirrorWindow : Window
         }
     }
 
-    /// <summary>Adanın altına ortalı yerleştirir (fiziksel piksel sınırları ve DPI ile).</summary>
-    internal void PlaceUnder(Rect islandBounds, double dpi)
-    {
-        Left = (islandBounds.Left + islandBounds.Width / 2) / dpi - Width / 2;
-        Top = islandBounds.Bottom / dpi + 8;
-    }
+
 }
 
 /// <summary>UI kopyası bitene kadar tek kareye izin verir. Görüntü belleğini pencereler arasında paylaşmaz.</summary>

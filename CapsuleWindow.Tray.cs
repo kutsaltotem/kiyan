@@ -45,14 +45,22 @@ public partial class CapsuleWindow
     private CameraMirrorWindow? mirror;
     internal bool MirrorOpen => mirror is not null;
 
-    /// <summary>Kamera aynasını adanın altında açar / kapatır.</summary>
+    /// <summary>Kamera aynasını adanın yanında açar / kapatır.</summary>
     internal void ToggleMirror()
     {
         if (mirror is not null) { mirror.Close(); return; }
         mirror = new CameraMirrorWindow();
         mirror.Closed += (_, _) => mirror = null;
-        if (handle != IntPtr.Zero && Native.WindowBounds(handle, out var bounds)) mirror.PlaceUnder(bounds, Native.DpiScale(handle));
+        mirror.SourceInitialized += (_, _) => PlaceMirror();
         mirror.Show();
+    }
+
+    private void PlaceMirror()
+    {
+        if (mirror is null || handle == IntPtr.Zero || !Native.WindowBounds(handle, out var bounds)) return;
+        var window = new System.Windows.Interop.WindowInteropHelper(mirror).Handle;
+        Native.PlaceAdjacent(window, AvailableWorkArea(System.Windows.Forms.Screen.FromHandle(handle)), bounds,
+            preferences.Edge, mirror.Width, mirror.Height, Native.DpiScale(handle), 8);
     }
 
     /// <summary>Harici monitör parlaklığı (DDC/CI) ve Kiyan parlaklık göstergesi.</summary>

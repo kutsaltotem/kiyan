@@ -125,6 +125,7 @@ public partial class CapsuleWindow
     /// <summary>Evcil hayvanı adanın kenarına yerleştirir; ince çizgi, yan kenar, açık panel ve tam ekranda gizler.</summary>
     private void PlaceCompanions()
     {
+        if (IsVisible && mirror is not null) PlaceMirror();
         if (pet is null) return;
         bool eligible = !test && IsVisible && !expanded && !ThinNow && noticeText is null
             && preferences.Edge is DockEdge.Top or DockEdge.Bottom && handle != IntPtr.Zero;

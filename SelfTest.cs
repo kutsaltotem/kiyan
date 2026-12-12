@@ -126,6 +126,12 @@ internal static class SelfTest
             Require(Native.Covers(left, 0, right, bottom, left, 0, right, bottom), "İkinci ekranda tam ekran");
             Require(!Native.Covers(left, 0, right, bottom, 0, 0, 2560, 1440), "Ana ekran ikinci ekrana karışmaz");
             Require(!Native.Covers(left, 0, right, bottom, left, 0, right, 1032), "Çalışma alanı tam ekran sayılmaz");
+            var workLeft = new System.Drawing.Rectangle(-1920, -104, 1920, 1032);
+            Require(Native.Adjacent(workLeft, new(-120, 882, 120, 46), DockEdge.Bottom, 390, 255, 12) == new System.Drawing.Point(-390, 615)
+                && Native.Adjacent(workLeft, new(-1920, -104, 120, 46), DockEdge.Top, 260, 170, 8) == new System.Drawing.Point(-1920, -50)
+                && Native.Adjacent(workLeft, new(-52, 850, 52, 78), DockEdge.Right, 260, 170, 8) == new System.Drawing.Point(-320, 758)
+                && Native.Adjacent(workLeft, new(-1920, -104, 52, 78), DockEdge.Left, 260, 170, 8) == new System.Drawing.Point(-1860, -104),
+                "Ayna ve önizleme dört kenarda negatif koordinatlı çalışma alanında kalır");
             Require(Native.Anchor(2560, 0, 4480, 1032, 404, 255, 8, DockEdge.Right) == (4068, 388), "Sağ ekran sabitleme");
             Require(Native.Anchor(2560, 0, 4480, 1032, 52, 46, 8, DockEdge.Left) == (2568, 493), "Sol ekran sabitleme");
             Require(Native.Anchor(0, 36, 2560, 1440, 236, 42, 0, DockEdge.Top) == (1162, 36),

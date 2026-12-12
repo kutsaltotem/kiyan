@@ -230,11 +230,11 @@ internal sealed class TaskbarWindow : Window
         previewDelay.Tick += (_, _) =>
         {
             previewDelay?.Stop();
-            if (!anchor.IsMouseOver) return;
+            if (!anchor.IsMouseOver || !anchor.IsVisible || PresentationSource.FromVisual(anchor) is null) return;
             preview?.Close();
             preview = new PreviewWindow(window.Handle, window.Title);
-            var point = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 0));
-            preview.ShowNear(point, host.Preferences.TaskbarEdge, Native.DpiScale(handle));
+            var bounds = new Rect(anchor.PointToScreen(new Point()), anchor.PointToScreen(new Point(anchor.ActualWidth, anchor.ActualHeight)));
+            preview.ShowNear(bounds, Screen.FromHandle(handle).WorkingArea, host.Preferences.TaskbarEdge, Native.DpiScale(handle));
         };
         previewDelay.Start();
     }
@@ -490,8 +490,17 @@ internal sealed class PreviewWindow : Window
             SetWindowLongW(own, -20, style | 0x80 | 0x08000000);
             int round = 2;
             DwmSetWindowAttribute(own, 33, ref round, sizeof(int));
-            if (DwmRegisterThumbnail(own, target, out thumbnail) != 0) return;
-            double dpi = Native.DpiScale(own);
+        };
+        Closed += (_, _) => { if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail); };
+    }
+
+    internal void ShowNear(Rect anchor, System.Drawing.Rectangle work, DockEdge edge, double dpi)
+    {
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        var handle = new WindowInteropHelper(this).EnsureHandle();
+        Native.PlaceAdjacent(handle, work, anchor, edge, Width, Height, dpi, 12);
+        if (DwmRegisterThumbnail(handle, target, out thumbnail) == 0)
+        {
             var props = new ThumbProps
             {
                 dwFlags = 0x1 | 0x8 | 0x10 | 0x4,
@@ -499,19 +508,6 @@ internal sealed class PreviewWindow : Window
                 opacity = 255, fVisible = true, fSourceClientAreaOnly = false
             };
             DwmUpdateThumbnailProperties(thumbnail, ref props);
-        };
-        Closed += (_, _) => { if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail); };
-    }
-
-    internal void ShowNear(Point anchor, DockEdge edge, double dpi)
-    {
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        double x = anchor.X / dpi, y = anchor.Y / dpi;
-        switch (edge)
-        {
-            case DockEdge.Left: Left = x + 40; Top = y - Height / 2 + 20; break;
-            case DockEdge.Right: Left = x - Width - 40; Top = y - Height / 2 + 20; break;
-            default: Left = x - Width / 2; Top = y - Height - 12; break;
         }
         Show();
     }

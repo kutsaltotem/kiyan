@@ -88,3 +88,7 @@ Pomodoro başlat, odağın bitmesine bir dakika kala kapsülü gizle veya FC27'y
 ### Kamera aynası
 
 Yalnız kamerayı kullanmak istediğinde, test kopyasında tepsiden Kamera aynası'nı aç ve “Kamera açılıyor…” sırasında kapat. Kapanıştan sonra görüntü belirmemeli ve başka uygulama kullanmıyorsa kamera ışığı sönmeli. Yeniden aç, görüntü geldikten sonra aynayı kapat. Kamera izni yokken veya aygıt çıkarıldığında hata gösterilmeli ve kapanış takılmamalı. Gerçek kamera görüntüsünü test çıktısına ekleme.
+
+### Yardımcı pencere konumu
+
+İkinci ekranı ana ekranın soluna taşı ve ölçeğini %150 yap. Kapsülü alt kenarın sağ ucuna, sonra sol ve sağ kenarlara al. Ayna alt kenarda kapsülün üstünde, yan kenarlarda iç tarafta kalmalı. Kiyan görev çubuğunda ilk ve son uygulama önizlemeleri başlık ve görüntüyle aynı ekranın çalışma alanına sığmalı. Ekranı ayırınca ayna birincil ekranda erişilebilir kalmalı.
