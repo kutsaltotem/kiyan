@@ -274,15 +274,16 @@ public partial class CapsuleWindow
 
     private void SampleSteam()
     {
-        var current = SteamWatch.ActiveJobs(steamLibraries).ToDictionary(job => job.AppId);
+        var (current, installed) = SteamWatch.Scan(steamLibraries);
         foreach (var finished in steamJobs.Keys.Except(current.Keys).ToList())
         {
             var job = steamJobs[finished];
             steamJobs.Remove(finished);
             ClearActivity("steam:" + finished);
+            if (!installed.Contains(finished)) continue;
             ShowNotice(Glyphs.Download, (job.Updating ? Loc.T("Güncelleme bitti") : Loc.T("İndirme bitti")) + " · " + job.Name, milliseconds: 4000);
         }
-        foreach (var job in current.Values) ApplySteamJob(job);
+        foreach (var job in current.Values) ApplySteamJob(SteamLive.Adjust(job));
     }
 
     internal void ApplySteamJob(SteamJob job)

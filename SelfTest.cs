@@ -1057,6 +1057,21 @@ internal static class SelfTest
             Require(SteamWatch.Parse(steamFile) is { Percent: 50, Updating: true }, "Steam indirme ilerlemesi");
             File.WriteAllText(steamFile, "\"AppState\"\n{\n\"appid\"\t\t\"1\"\n\"name\"\t\t\"Deneme\"\n\"StateFlags\"\t\t\"1030\"\n\"BytesToDownload\"\t\t\"500\"\n\"BytesDownloaded\"\t\t\"500\"\n\"BytesToStage\"\t\t\"1000\"\n\"BytesStaged\"\t\t\"300\"\n}");
             Require(SteamWatch.Parse(steamFile) is { Percent: 30 }, "Steam diske yazma ilerlemesi");
+            var secondLibrary = Directory.CreateDirectory(Path.Combine(folder, "steam-copy")).FullName;
+            var otherManifest = Path.Combine(secondLibrary, "appmanifest_1.acf");
+            File.SetLastWriteTimeUtc(steamFile, DateTime.UtcNow.AddMinutes(-5));
+            void SteamState(int state) => File.WriteAllText(otherManifest, $"\"appid\" \"1\" \"StateFlags\" \"{state}\" \"name\" \"Yeni\"");
+            SteamState(1030);
+            var duplicate = SteamWatch.Scan([secondLibrary, folder]);
+            Require(duplicate.Active.Count == 1 && duplicate.Active["1"].Name == "Yeni", "Steam taşınan oyunu bir kez gösterir");
+            SteamState(512);
+            var paused = SteamWatch.Scan([folder, secondLibrary]);
+            Require(paused.Active.Count == 0 && paused.Installed.Count == 0, "Duraklatılan indirme bitmiş sayılmaz");
+            SteamState(4);
+            Require(SteamWatch.Scan([folder, secondLibrary]).Installed.Contains("1"), "Steam kurulumu doğrular");
+            File.WriteAllText(otherManifest, "eksik");
+            var broken = SteamWatch.Scan([folder, secondLibrary]);
+            Require(broken.Active.Count == 0 && broken.Installed.Count == 0, "Eksik dosya önceki işi canlandırmaz");
             Require(UsbDeviceWatcher.InstanceFromPath(@"\\?\USB#VID_2DC8&PID_3016#74FA23A084#{a5dcbf10-6530-11d2-901f-00c04fb951ed}") == @"USB\VID_2DC8&PID_3016\74FA23A084"
                 && UsbDeviceWatcher.GamepadMaker(@"USB\VID_2DC8&PID_3016\74FA23A084") == "8BitDo kumanda" && UsbDeviceWatcher.GamepadMaker(@"USB\VID_046D&PID_C52B\1") is null,
                 "USB cihaz yolu ve kumanda üreticisi");

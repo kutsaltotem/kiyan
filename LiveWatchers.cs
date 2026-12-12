@@ -216,22 +216,40 @@ internal static class SteamWatch
         return roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    internal static IReadOnlyList<SteamJob> ActiveJobs(IEnumerable<string> libraries)
+    internal static (Dictionary<string, SteamJob> Active, HashSet<string> Installed) Scan(IEnumerable<string> libraries)
     {
-        var jobs = new List<SteamJob>();
+        var latest = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase);
+        var cutoff = DateTime.UtcNow.AddHours(-6);
         foreach (var library in libraries)
         {
-            IEnumerable<FileInfo> manifests;
-            try { manifests = new DirectoryInfo(library).GetFiles("appmanifest_*.acf"); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
-            foreach (var file in manifests.Where(f => DateTime.Now - f.LastWriteTime < TimeSpan.FromHours(6)))
-                if (Parse(file.FullName) is { } job) jobs.Add(SteamLive.Adjust(job));
+            try
+            {
+                foreach (var file in new DirectoryInfo(library).GetFiles("appmanifest_*.acf"))
+                {
+                    if (file.LastWriteTimeUtc < cutoff) continue;
+                    if (!latest.TryGetValue(file.Name, out var old) || file.LastWriteTimeUtc > old.LastWriteTimeUtc)
+                        latest[file.Name] = file;
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
-        return jobs;
+
+        var active = new Dictionary<string, SteamJob>();
+        var installed = new HashSet<string>();
+        foreach (var file in latest.Values)
+        {
+            var job = Parse(file.FullName, out string? installedId);
+            if (job is not null) active[job.AppId] = job;
+            if (installedId is not null) installed.Add(installedId);
+        }
+        return (active, installed);
     }
 
-    internal static SteamJob? Parse(string manifest)
+    internal static SteamJob? Parse(string manifest) => Parse(manifest, out _);
+
+    private static SteamJob? Parse(string manifest, out string? installedId)
     {
+        installedId = null;
         string text;
         try { text = File.ReadAllText(manifest); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
@@ -240,8 +258,12 @@ internal static class SteamWatch
         int flags = (int)Number("StateFlags");
         long toDownload = Number("BytesToDownload"), downloaded = Number("BytesDownloaded");
         long toStage = Number("BytesToStage"), staged = Number("BytesStaged");
-        if (!IsRunning(flags)) return null;
         string appId = Value("appid");
+        if (!uint.TryParse(appId, out uint id) || id == 0
+            || !string.Equals(Path.GetFileName(manifest), $"appmanifest_{id}.acf", StringComparison.OrdinalIgnoreCase)) return null;
+        // Yalnız FullyInstalled. Duraklatma, iptal veya okunamayan dosya bitiş kanıtı değildir.
+        if (flags == 4) installedId = appId;
+        if (!IsRunning(flags)) return null;
         // İndirme bitmediyse ilerleme indirilen bayttır (Steam arayüzü de bunu gösterir); sonra diske yazma (staging).
         bool downloading = toDownload > 0 && downloaded < toDownload;
         long total = downloading ? toDownload : toStage > 0 ? toStage : toDownload;

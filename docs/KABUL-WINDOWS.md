@@ -72,3 +72,7 @@ Test kopyasında özel görev çubuğunu aç, tüm ekranları seç. İkinci ekra
 ### Klavyeyle sarma ve ses
 
 Klavye modunda Tab ile parça zaman çizgisine gel. Page Up ile 10 saniye ileri, Page Down ile 10 saniye geri sar. Tuşu iki saniye basılı tuttuğunda önizleme oynatıcı yenilemesiyle eski konuma dönmemeli. Bırakınca oynatıcı seçilen süreye gitmeli. Ses kaydırıcısında yön tuşları birer, Page Up ve Page Down beşer puan değiştirmeli. Ses seviyesini önceki değerine getir.
+
+### Steam indirmesi
+
+Steam izlemeyi test kopyasında aç. Bir indirmeyi duraklatıp en az iki izleme aralığı (8 saniye) bekle. Etkinlik kaybolmalı ve bitiş bildirimi çıkmamalı. İndirmeyi sürdür, diske yazma bitip Steam kurulu durumunu onayladığında tek bitiş bildirimi bekle. Gerçek Steam dosyalarını elle değiştirme.
