@@ -338,6 +338,7 @@ internal static partial class Loc
         ["USB bellek veya disk takılınca / çıkarılınca kısa bildirim gösterir; tıklayınca sürücüyü açar. Tepsi menüsünde “Güvenli çıkar” bulunur."] =
             "Shows a short notice when a USB stick or disk is plugged in / removed; click it to open the drive. The tray menu has “Safely remove”.",
         ["Windows'ta Rahatsız Etmeyin veya sunum modu açıkken kapsülde küçük bir ay simgesi gösterir."] = "Shows a small moon in the capsule while Do Not Disturb or presentation mode is on in Windows.",
+        ["Sürücü değişti. Menüyü yeniden aç."] = "Drive changed. Reopen the menu.",
         ["Sürücü çıkarıldı"] = "Drive removed", ["Sürücü"] = "Drive", ["Takıldı"] = "Connected", ["Güvenli çıkarılıyor"] = "Safely removing", ["Güvenli çıkar"] = "Safely remove",
         ["Sunum modu"] = "Presentation mode", ["Rahatsız Etmeyin açık"] = "Do Not Disturb on", ["Rahatsız Etmeyin kapandı"] = "Do Not Disturb off",
         ["Kamera bağlantısı kesildi. Aynayı yeniden aç."] = "Camera disconnected. Reopen the mirror.",

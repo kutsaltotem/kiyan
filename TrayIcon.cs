@@ -92,8 +92,8 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(displays);
         foreach (var drive in CapsuleWindow.RemovableDrives())
         {
-            string name = drive.Name.TrimEnd('\\');
-            Add(Loc.T("Güvenli çıkar") + $" · {name} {drive.VolumeLabel}", () => window.EjectDrive(name));
+            string name = drive.Root.TrimEnd('\\');
+            Add(Loc.T("Güvenli çıkar") + $" · {name} {drive.Label.Replace("&", "&&")}", () => window.EjectDrive(drive));
         }
         Add(Loc.T("Windows başlangıcında çalıştır"), () => window.SetStartup(!Startup.IsEnabled()), check: Startup.IsEnabled());
         if (!Installer.RunningInstalled)

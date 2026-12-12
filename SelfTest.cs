@@ -1193,6 +1193,9 @@ internal static class SelfTest
             File.WriteAllText(otherManifest, "eksik");
             var broken = SteamWatch.Scan([folder, secondLibrary]);
             Require(broken.Active.Count == 0 && broken.Installed.Count == 0, "Eksik dosya önceki işi canlandırmaz");
+            var removable = new CapsuleWindow.RemovableVolume(@"T:\", "Test", "volume-A");
+            Require(removable.Matches("VOLUME-a") && !removable.Matches(null) && !removable.Matches("volume-B"),
+                "Sürücü harfi yeniden atandığında eski menü başka birimi çıkarmaz");
             Require(UsbDeviceWatcher.InstanceFromPath(@"\\?\USB#VID_2DC8&PID_3016#74FA23A084#{a5dcbf10-6530-11d2-901f-00c04fb951ed}") == @"USB\VID_2DC8&PID_3016\74FA23A084"
                 && UsbDeviceWatcher.GamepadMaker(@"USB\VID_2DC8&PID_3016\74FA23A084") == "8BitDo kumanda" && UsbDeviceWatcher.GamepadMaker(@"USB\VID_046D&PID_C52B\1") is null,
                 "USB cihaz yolu ve kumanda üreticisi");

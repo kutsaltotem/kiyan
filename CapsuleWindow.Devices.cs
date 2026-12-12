@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Text;
 using System.Linq;
 using System.Management;
 using System.Runtime.InteropServices;
@@ -90,21 +92,60 @@ public partial class CapsuleWindow
     }
 
     /// <summary>Çıkarılabilir sürücüler (tepsi menüsündeki “Güvenli çıkar” için).</summary>
-    internal static DriveInfo[] RemovableDrives()
+    internal sealed record RemovableVolume(string Root, string Label, string Id)
     {
-        try { return DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Removable && d.IsReady).ToArray(); }
-        catch (IOException) { return []; }
+        internal bool Matches(string? current) => Id.Length > 0 && string.Equals(Id, current, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Explorer'ın “Çıkar” komutunu kullanır; sürücü kullanımdaysa Windows kendisi uyarır.</summary>
-    internal void EjectDrive(string drive)
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetVolumeNameForVolumeMountPoint(string root, StringBuilder volume, uint size);
+
+    private static string? VolumeId(string root)
     {
+        var buffer = new StringBuilder(64);
+        return GetVolumeNameForVolumeMountPoint(root, buffer, (uint)buffer.Capacity) ? buffer.ToString() : null;
+    }
+
+    internal static IReadOnlyList<RemovableVolume> RemovableDrives()
+    {
+        var result = new List<RemovableVolume>();
+        DriveInfo[] drives;
+        try { drives = DriveInfo.GetDrives(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return result; }
+        foreach (var drive in drives)
+        {
+            try
+            {
+                if (drive.DriveType != DriveType.Removable || !drive.IsReady || VolumeId(drive.Name) is not { } id) continue;
+                string label = drive.VolumeLabel;
+                if (id == VolumeId(drive.Name)) result.Add(new(drive.Name, label, id));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+        return result;
+    }
+
+    /// <summary>Explorer'ın “Çıkar” komutunu yalnız menüde seçilen birime gönderir.</summary>
+    internal void EjectDrive(RemovableVolume volume)
+    {
+        if (IsDemo || closing) return;
+        string drive = volume.Root.TrimEnd('\\');
+        if (!volume.Matches(VolumeId(volume.Root)))
+        {
+            ShowNotice(Glyphs.Usb, Loc.T("Sürücü değişti. Menüyü yeniden aç."), milliseconds: 3000);
+            return;
+        }
         try
         {
             var type = Type.GetTypeFromProgID("Shell.Application");
             if (type is null) return;
             dynamic shell = Activator.CreateInstance(type)!;
-            try { shell.Namespace(17).ParseName(drive.TrimEnd('\\') + "\\").InvokeVerb("Eject"); }
+            try
+            {
+                dynamic item = shell.Namespace(17).ParseName(volume.Root);
+                if (!volume.Matches(VolumeId(volume.Root))) return;
+                item.InvokeVerb("Eject");
+            }
             finally { Marshal.FinalReleaseComObject(shell); }
             ShowNotice(Glyphs.Usb, Loc.T("Güvenli çıkarılıyor") + $" · {drive}", milliseconds: 2500);
         }
