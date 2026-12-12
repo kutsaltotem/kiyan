@@ -619,10 +619,13 @@ internal static class SelfTest
             Require(window.Panel.IsVisible, "İmleç paneldeyken açık kalır");
             window.UpdateHover(1530, atEdge: false, overPanel: false);
             window.UpdateHover(1979, atEdge: false, overPanel: false);
-            Require(window.Panel.IsVisible, "Çıkış beklemesi sırasında açık kalır");
+            Require(window.Header.Expanded && window.Panel.IsVisible, "449 ms sonra kapanma başlamaz");
             window.UpdateHover(1980, atEdge: false, overPanel: false);
-            await Task.Delay(320);
-            Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanır");
+            Require(!window.Header.Expanded, "450 ms sonra kapanma başlar");
+            // WPF tamamlanma geri çağrısı, yoğun makinelerde bir sonraki çizim turunu bekleyebilir.
+            for (int wait = 0; wait < 40 && window.Panel.IsVisible; wait++)
+                await Task.Delay(50);
+            Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanma animasyonu tamamlanır");
             motion = false;
             Click(window.Header);
             Require(window.Width == window.ExpectedExpandedWidth && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
