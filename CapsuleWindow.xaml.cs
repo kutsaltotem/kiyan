@@ -696,9 +696,11 @@ public partial class CapsuleWindow : Window
             PlaceCompanions();
             return;
         }
+        var work = AvailableWorkArea(screen);
+        if (!test) FitWorkspace(work.Width, Native.DpiScale(handle));
         if (!IsVisible && IsLoaded) { SnapToLayout(); Show(); }
         else if (!expanded && Environment.TickCount64 > animationsSettleAt) EnsureCompactSize();
-        Native.Place(handle, AvailableWorkArea(screen), ActualWidth > 0 ? ActualWidth : Width,
+        Native.Place(handle, work, ActualWidth > 0 ? ActualWidth : Width,
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge,
             CurrentLayout().Inset * UiScale, HorizontalOffset, test,
             // Menü ya da seçim/onay penceresi açıkken kapsül yerinde kalır ama onların üstüne çıkmaz.

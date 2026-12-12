@@ -671,6 +671,13 @@ internal static class SelfTest
             window.SetPreferences(beforeResize with { TextScale = 125, WideIsland = false });
             Require(window.Width == 1.25 * DockLayout.ExpandedWidth && window.Height == 1.25 * DockLayout.ExpandedHeight,
                 "Açık panel ölçek ve kart düzeni değişikliğine anında uyar");
+            window.SetPreferences(beforeResize with { TextScale = 125, WideIsland = true });
+            window.FitWorkspace(1349, 1.5);
+            Require(!window.WideIsland && window.Preferences.WideIsland && window.Width == DockLayout.ExpandedWidth * 1.25,
+                "Dar çalışma alanında geniş ada tercihi korunarak kart kullanılır");
+            window.FitWorkspace(1350, 1.5);
+            Require(window.WideIsland && window.Width == DockLayout.WideWidth * 1.25,
+                "Alan yeterli olunca geniş ada kendiliğinden geri gelir");
             window.SetPreferences(beforeResize);
             Click(window.Header);
             Require(window.Width == DockLayout.TopWidth && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");

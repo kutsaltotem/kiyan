@@ -43,3 +43,10 @@ Hazırlık: `paket\Kiyan.exe --demo` (sentetik medya, gerçek oturuma komut gön
 
 - `docs/onizleme/kapsul.html` tarayıcıda açılabilir; dört durumu (koyu/açık × kapalı/açık) yan yana gösterir, "Sonraki parça", "Kapak geç gelsin" ve "Azaltılmış hareket" ile C1, C3, C4, C7 davranışını temsili olarak canlandırır. Altındaki tablo uygulamadaki WCAG formülüyle renk oranlarını hesaplar. "Açık (eski)" satırı, düzeltilen sabit renk durumunu karşılaştırma için bilerek eşiğin altında gösterir.
 - `--self-test` içinde ekolayzer renkleri için üç kontrol vardır (koyu temada değişmez, açık temada tüm vurgularda ≥3:1, yüksek kontrastta sistem rengi). Bu test yalnız Windows'ta çalışır.
+
+### Dar ekrana geçiş ve klavyeyle gezinme
+
+1. Test kopyasında üst kenar ve geniş ada açıkken Kiyan metin ölçeğini %125, Windows ölçeğini %150 yap. Çalışma alanı en az 1350 fiziksel piksel genişlikteyken panel geniş görünür.
+2. Panel açıkken 1280 piksel genişliğinde aynı ölçekli bir ekrana geç. Kart düzenine geçildiğini ve iki uçtaki kontrollerin erişilebilir kaldığını doğrula. İlk ekrana dönünce geniş düzen geri gelmeli. Geniş ada tercihini elle kapatınca iki ekranda da kart kalmalı.
+3. Sekme çubuğunu gizle, Zaman sekmesini kapat. Klavye modunu başlat. Medya içinden Ctrl+Tab ile Pano'ya, Ctrl+Shift+Tab ile Medya'ya dön. Tab ile odak göstergesini, Ekran Okuyucusu ile hedefin adını kontrol et. Esc ile önceki pencereye dön.
+4. Bir oynatıcıda müzik başlat. Parça değişimi sırasında oynatıcıyı kapatıp yeniden aç. Başlık, kapak ve komutların yeni oturuma ait olduğunu doğrula. Tam ekranda gizleme açıkken FC27'ye geç ve geri dön. Kapsül oyunun üzerine çıkmamalı, dönüşte klavye odağını almamalı.

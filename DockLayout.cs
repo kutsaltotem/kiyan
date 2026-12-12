@@ -26,6 +26,9 @@ internal readonly record struct DockLayout(double Width, double Height, double H
     internal const double SideLineWidth = 14;
     internal const double SideLineHeight = 120;
 
+    internal static bool FitsWide(int availablePixels, double dpiScale, double uiScale) =>
+        System.Math.Round(WideWidth * uiScale * dpiScale) <= availablePixels;
+
     internal static DockLayout For(DockEdge edge, TopShape shape, bool expanded, bool thinLine = false, bool notice = false,
         Size? wide = null)
     {
