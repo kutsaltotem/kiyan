@@ -1133,6 +1133,12 @@ internal static class SelfTest
                 && CapsuleWindow.FormatTime(double.NaN) == "0:00", "Uzun kayıtlarda toplam saat korunur");
             Require(Lyrics.Parse("[99999999999999:20]Hatalı\n[00:65]Hatalı\n[01:04.25]Doğru") is [{ Seconds: 64.25, Text: "Doğru" }],
                 "Bozuk zaman damgaları geçerli söz satırını engellemez");
+            LyricLine[] repeated = [new(1, "A"), new(1, "B"), new(3, " "), new(5, "C")];
+            Require(Lyrics.At(repeated, .84) is null && Lyrics.At(repeated, .85) == "B"
+                && Lyrics.Next(repeated, .85) == "C" && Lyrics.Next(repeated, 5) is null
+                && Lyrics.At(repeated, 5) == "C" && Lyrics.Next(repeated, 0) == "A"
+                && Lyrics.At([], 0) is null && Lyrics.Next([], 0) is null,
+                "Söz araması eşit damga, boş satır ve geriye sarmada sınırları korur");
             var lrc = Lyrics.Parse("[00:01.00]Birinci satır\n[00:05.50]İkinci satır\n[00:09.00][00:12.00]Nakarat\n");
             Require(lrc.Count == 4 && Lyrics.At(lrc, 0.5) is null && Lyrics.At(lrc, 6) == "İkinci satır"
                 && Lyrics.At(lrc, 13) == "Nakarat", "LRC zaman damgaları çözülür");

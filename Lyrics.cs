@@ -76,21 +76,33 @@ internal static class Lyrics
         return lines;
     }
 
-    /// <summary>Şu anki satırdan sonra gelen ilk boş olmayan satır.</summary>
+    // Parse zaman sırasını sağlar. Eşit damgalarda son satır geçerli kalır.
+    private static int FirstUpcoming(IReadOnlyList<LyricLine> lines, double seconds)
+    {
+        int low = 0, high = lines.Count;
+        double boundary = seconds + .15;
+        while (low < high)
+        {
+            int middle = low + (high - low) / 2;
+            if (lines[middle].Seconds > boundary) high = middle;
+            else low = middle + 1;
+        }
+        return low;
+    }
+
     internal static string? Next(IReadOnlyList<LyricLine> lines, double seconds)
     {
-        foreach (var line in lines)
-            if (line.Seconds > seconds + .15 && line.Text.Trim().Length > 0) return line.Text;
+        for (int i = FirstUpcoming(lines, seconds); i < lines.Count; i++)
+        {
+            string text = lines[i].Text;
+            if (!string.IsNullOrWhiteSpace(text)) return text;
+        }
         return null;
     }
+
     internal static string? At(IReadOnlyList<LyricLine> lines, double seconds)
     {
-        string? current = null;
-        foreach (var line in lines)
-        {
-            if (line.Seconds > seconds + .15) break;
-            current = line.Text;
-        }
-        return current;
+        int index = FirstUpcoming(lines, seconds) - 1;
+        return index >= 0 ? lines[index].Text : null;
     }
 }
