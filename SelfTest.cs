@@ -367,6 +367,13 @@ internal static class SelfTest
             ((IRangeValueProvider)seekPeer.GetPattern(PatternInterface.RangeValue)).SetValue(95);
             Require(window.TimeCurrent.Text == "1:35" && window.TimeTotal.Text == "-1:30", "Sarma komutu");
             window.UpdateLayout();
+            window.PreviewSeekAt(new Point(window.Timeline.ActualWidth / 2, 10));
+            Require(window.Timeline.ToolTip is string midpoint && midpoint.StartsWith("1:32 · ")
+                && window.Timeline.Value == 95 && (await demoMedia.ReadAsync()).Position == 95,
+                "Zaman çizgisi önizlemesi oynatıcıyı sarmadan hedef süreyi gösterir");
+            window.PreviewSeekAt(new Point(-10, 10));
+            Require(window.Timeline.ToolTip is string startTip && startTip.StartsWith("0:00 · "), "Önizleme başlangıçla sınırlıdır");
+            window.UpdateLayout();
             CaptureTheme("kiyan-kalan-sure.png");
             Click(window.TimeMode);
             window.UpdateLayout();

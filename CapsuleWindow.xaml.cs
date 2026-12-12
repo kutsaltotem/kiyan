@@ -192,6 +192,7 @@ public partial class CapsuleWindow : Window
             AutomationProperties.SetHelpText(Source, track.Sources > 1 ? Loc.T("Tıklayınca sonraki medya oturumuna geçer") : "");
             Source.Content = track.Sources == 0 ? Loc.T("Oturum yok") : track.App.Length > 0 ? track.App : Loc.T("Kaynak");
             Source.ToolTip = track.Sources > 1 ? (Loc.Language == UiLanguage.English ? $"{track.Sources} media sessions · click for next" : $"{track.Sources} medya oturumu · tıklayınca sonrakine geç") : Loc.T("Windows medya oturumu");
+            if (trackDuration != track.Duration || !track.CanSeek) ResetSeekPreview();
             trackDuration = track.Duration;
             if (!Timeline.IsMouseCaptureWithin)
             {
@@ -282,6 +283,30 @@ public partial class CapsuleWindow : Window
             TrackDetail.Text = Loc.T("Windows bu oynatıcıyı açamadı");
         }
     }
+    private const string SeekHint = "Tekerlekle 5 saniye ileri / geri sar";
+    private long previewSecond = -1;
+
+    private void ResetSeekPreview(object? sender = null, MouseEventArgs? e = null)
+    {
+        if (previewSecond < 0) return;
+        previewSecond = -1;
+        Timeline.ToolTip = Loc.T(SeekHint);
+    }
+
+    private void PreviewSeekTime(object sender, MouseEventArgs e) => PreviewSeekAt(e.GetPosition(Timeline));
+
+    internal void PreviewSeekAt(Point point)
+    {
+        if (!Timeline.IsEnabled || trackDuration <= 0 ||
+            Timeline.Template.FindName("PART_Track", Timeline) is not System.Windows.Controls.Primitives.Track track) return;
+        double value = track.ValueFromPoint(Timeline.TranslatePoint(point, track));
+        if (!double.IsFinite(value)) return;
+        long second = (long)Math.Clamp(value, 0, trackDuration);
+        if (previewSecond == second) return;
+        previewSecond = second;
+        Timeline.ToolTip = $"{FormatTime(second)} · {Loc.T(SeekHint)}";
+    }
+
     private async void SeekByMouse(object sender, MouseButtonEventArgs e) => await CommitSeekAsync();
     private async void SeekByKey(object sender, KeyEventArgs e)
     {

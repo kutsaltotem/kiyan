@@ -488,7 +488,8 @@
             <local:AccessibleSlider x:Name="Timeline" Grid.Column="1" Maximum="1" IsMoveToPointEnabled="True" IsEnabled="False"
                     Style="{StaticResource SeekClassic}" VerticalAlignment="Center" AutomationProperties.Name="Parça konumu"
                     PreviewMouseLeftButtonUp="SeekByMouse" PreviewKeyUp="SeekByKey" ValueChanged="PositionChanged"
-                    PreviewMouseWheel="SeekByWheel" ToolTip="Tekerlekle 5 saniye ileri / geri sar"/>
+                    PreviewMouseWheel="SeekByWheel" MouseMove="PreviewSeekTime" MouseLeave="ResetSeekPreview"
+                    ToolTipService.InitialShowDelay="250" ToolTip="Tekerlekle 5 saniye ileri / geri sar"/>
             <Button x:Name="TimeMode" Grid.Column="2" Click="ToggleTimeMode" Cursor="Hand" IsEnabled="False"
                     FocusVisualStyle="{StaticResource KiyanFocus}" ToolTip="Toplam süreyi göster">
               <Button.Template>
