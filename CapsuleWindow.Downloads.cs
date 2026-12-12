@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -18,8 +19,16 @@ public partial class CapsuleWindow
     private readonly DispatcherTimer downloadTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private readonly Dictionary<string, DownloadSample> downloads = new(StringComparer.OrdinalIgnoreCase);
 
-    internal readonly record struct DownloadSample(long Size, long Tick)
+    // Dosya büyürken her yazma için UI kuyruğuna ayrı olay bırakma.
+    private ConcurrentDictionary<string, byte> observed = new(StringComparer.OrdinalIgnoreCase);
+
+    internal readonly record struct DownloadSample(long Size, long Tick, long? LastChange = null)
     {
+        internal DownloadSample Next(long size, long now) =>
+            new(size, now, size == Size ? LastChange ?? Tick : now);
+
+        internal bool IsStale => LastChange is long changed && Tick - changed >= 120_000;
+
         internal long BytesPerSecond(DownloadSample previous) =>
             Tick <= previous.Tick || Size <= previous.Size ? 0 : (long)((Size - previous.Size) / ((Tick - previous.Tick) / 1000d));
     }
@@ -42,6 +51,7 @@ public partial class CapsuleWindow
         old?.Dispose();
         downloadTimer.Stop();
         downloads.Clear();
+        observed = new(StringComparer.OrdinalIgnoreCase);
         if (!closing) ClearActivity("download");
     }
 
@@ -52,11 +62,22 @@ public partial class CapsuleWindow
         if (downloadWatcher is not null) return;
         try
         {
-            var watcher = downloadWatcher = new FileSystemWatcher(DownloadsFolder) { NotifyFilter = NotifyFilters.FileName };
-            watcher.Created += (_, e) => Dispatcher.BeginInvoke(new Action(() =>
+            var watcher = downloadWatcher = new FileSystemWatcher(DownloadsFolder)
             {
-                if (downloadWatcher == watcher && IsPartial(e.FullPath)) Track(e.FullPath);
-            }));
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size
+            };
+            var pending = observed;
+            void WatchPartial(object sender, FileSystemEventArgs e)
+            {
+                if (!IsPartial(e.FullPath) || !pending.TryAdd(e.FullPath, 0)) return;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (downloadWatcher == watcher) Track(e.FullPath);
+                }));
+            }
+            watcher.Created += WatchPartial;
+            // Kiyan'dan önce açılmış veya yeniden devam eden indirmeyi ilk boyut değişiminde yakala.
+            watcher.Changed += WatchPartial;
             watcher.Renamed += (_, e) => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (downloadWatcher == watcher) Renamed(e.OldFullPath, e.FullPath);
@@ -84,8 +105,10 @@ public partial class CapsuleWindow
 
     private void Renamed(string oldPath, string newPath)
     {
+        observed.TryRemove(oldPath, out _);
         if (IsPartial(newPath))
         {
+            observed.TryAdd(newPath, 0);
             if (downloads.Remove(oldPath, out var previous)) downloads[newPath] = previous;
             else Track(newPath);
             return;
@@ -107,11 +130,22 @@ public partial class CapsuleWindow
         long totalSpeed = 0, totalSize = 0;
         foreach (var path in downloads.Keys.ToList())
         {
-            if (!File.Exists(path)) { downloads.Remove(path); continue; }
+            if (!File.Exists(path))
+            {
+                downloads.Remove(path);
+                observed.TryRemove(path, out _);
+                continue;
+            }
             long size;
             try { size = new FileInfo(path).Length; }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
-            var sample = new DownloadSample(size, Environment.TickCount64);
+            var sample = downloads[path].Next(size, Environment.TickCount64);
+            if (sample.IsStale)
+            {
+                downloads.Remove(path);
+                observed.TryRemove(path, out _);
+                continue;
+            }
             totalSpeed += sample.BytesPerSecond(downloads[path]);
             totalSize += size;
             downloads[path] = sample;

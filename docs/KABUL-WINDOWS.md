@@ -120,3 +120,7 @@ Klavye modunda Hızlı Başlat sekmesine geç. Birinci yuvaya bir deneme klasör
 ### Mikrofon bildirimi
 
 Aktif görüşme yokken, Windows'un varsayılan iletişim mikrofonunu önce sessize al. Yerel ses testi uygulamasını aç. Kiyan'ın mikrofon kullanımı bildirimine tıkla. Windows'ta mikrofon sessizde kalmalı. Uygulamayı kapatıp simgenin kaybolmasını bekle. Başlangıçta mikrofon açıkken tekrar dene. Aynı bildirim bu kez mikrofonu sessize almalı. Testten sonra önceki durumu geri yükle.
+
+### Yarım indirmeler
+
+Bir indirmeyi duraklatıp Kiyan test kopyasını aç. Devam ettirince ilk dosya boyutu değişikliğinden sonra etkinlik görünmeli. Boyut iki dakika değişmezse etkinlik bitiş bildirimi olmadan kaybolmalı. Tekrar devam ettirince geri gelmeli, gerçek dosya adına geçildiğinde tek tamamlanma bildirimi beklenir.

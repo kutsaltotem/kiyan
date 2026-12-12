@@ -1255,6 +1255,10 @@ internal static class SelfTest
             Require(NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.DVR.mp4")
                 && !NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.mp4"), "NVIDIA anlık tekrar adı");
             var previousDownload = new CapsuleWindow.DownloadSample(100_000_000, 500);
+            var unchanged = previousDownload.Next(previousDownload.Size, 60_500);
+            Require(!unchanged.IsStale && unchanged.Next(unchanged.Size, 120_500).IsStale
+                && !unchanged.Next(unchanged.Size + 1, 120_500).IsStale,
+                "İlerlemeyen geçici dosya iki dakika sonra gizlenir, büyüyen dosya izlenir");
             Require(new CapsuleWindow.DownloadSample(102_000_000, 2500).BytesPerSecond(previousDownload) == 1_000_000
                 && new CapsuleWindow.DownloadSample(100, 2500).BytesPerSecond(previousDownload) == 0
                 && new CapsuleWindow.DownloadSample(100_001_000, 500).BytesPerSecond(previousDownload) == 0,
