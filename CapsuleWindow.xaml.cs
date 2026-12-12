@@ -467,7 +467,7 @@ public partial class CapsuleWindow : Window
         int slots = Math.Clamp(preferences.LaunchSlots, 1, Shortcuts.Count);
         bool compact = slots > 5;
         var rows = shortcutPaths.Take(slots).Select((path, index) => new ShortcutRow(index, compact,
-            path is null ? $"Kısayol {index + 1} · boş" : Shortcuts.Label(path), path is not null,
+            path is null ? Loc.Language == UiLanguage.English ? $"Shortcut {index + 1} · empty" : $"Kısayol {index + 1} · boş" : Shortcuts.Label(path), path is not null,
             path is null ? null : AppIcons.For(path),
             path is null || Directory.Exists(path) ? Glyphs.Parse(Glyphs.Folder) : null)).ToArray();
         ShortcutList.ItemsSource = rows;
@@ -503,16 +503,46 @@ public partial class CapsuleWindow : Window
         if (quick.Items.Count > 0) { menu.Items.Add(quick); menu.Items.Add(new Separator()); }
         Add("Uygulama seç…", () => AssignShortcut(index, ShortcutKind.Application));
         Add("Klasör seç…", () => AssignShortcut(index, ShortcutKind.Folder));
-        if (shortcutPaths[index] is not null) Add("Kısayolu kaldır", () => UpdateShortcut(index, null));
+        if (shortcutPaths[index] is not null)
+        {
+            if (ShortcutDestinations(index) is { } destinations) menu.Items.Add(destinations);
+            Add("Kısayolu kaldır", () => UpdateShortcut(index, null));
+        }
         button.ContextMenu = menu;
         menu.IsOpen = true;
 
         void Add(string label, Action select)
         {
-            var item = new MenuItem { Header = label };
+            var item = new MenuItem { Header = Loc.T(label) };
             item.Click += (_, _) => { menu.IsOpen = false; Dispatcher.BeginInvoke(select); };
             menu.Items.Add(item);
         }
+    }
+
+    internal MenuItem? ShortcutDestinations(int index)
+    {
+        if (ShortcutList.Items.Count < 2 || shortcutPaths[index] is not { } source) return null;
+        var menu = new MenuItem { Header = Loc.T("Taşı veya yer değiştir") };
+        foreach (ShortcutRow row in ShortcutList.Items)
+        {
+            int target = row.Index;
+            if (target == index) continue;
+            string? previous = shortcutPaths[target];
+            string action = previous is null ? Loc.T("Boş yuvaya taşı") : Loc.T("Yer değiştir");
+            string label = previous is null ? $"{target + 1} · {action}" : $"{target + 1} · {action} · {row.Label}";
+            var item = new MenuItem { Header = label.Replace("_", "__") };
+            AutomationProperties.SetName(item, label);
+            item.Click += (_, _) =>
+            {
+                if (index >= ShortcutList.Items.Count || target >= ShortcutList.Items.Count
+                    || shortcutPaths[index] != source || shortcutPaths[target] != previous) return;
+                var updated = (string?[])shortcutPaths.Clone();
+                (updated[index], updated[target]) = (previous, source);
+                SaveShortcuts(updated);
+            };
+            menu.Items.Add(item);
+        }
+        return menu;
     }
 
     internal void AssignShortcut(int index, ShortcutKind kind)
@@ -535,12 +565,17 @@ public partial class CapsuleWindow : Window
     {
         string?[] updated = (string?[])shortcutPaths.Clone();
         updated[index] = path;
+        SaveShortcuts(updated);
+    }
+
+    private void SaveShortcuts(string?[] updated)
+    {
         try
         {
             var value = preferences with { ShortcutPaths = updated };
             if (!test && media is not DemoMedia) value.Save();
             preferences = value;
-            shortcutPaths[index] = path;
+            updated.CopyTo(shortcutPaths, 0);
             ShortcutStatus.Text = "";
             RefreshShortcuts();
         }
@@ -562,7 +597,9 @@ public partial class CapsuleWindow : Window
         public double Cell => Compact ? 42 : 50;
         public Thickness TilePadding => new(Compact ? 12 : 15);
         public string EditLabel => Configured ? Loc.T("Düzenle") : Loc.T("Seç…");
-        public string EditName => $"{Index + 1}. kısayolu {(Configured ? Loc.T("düzenle") : Loc.T("seç"))}";
+        public string EditName => Loc.Language == UiLanguage.English
+            ? $"{(Configured ? "Edit" : "Choose")} shortcut {Index + 1}"
+            : $"{Index + 1}. kısayolu {(Configured ? "düzenle" : "seç")}";
         public Visibility OpenVisibility => Configured ? Visibility.Visible : Visibility.Hidden;
         public double EditSize => Configured ? 18 : Tile;
         public Thickness EditPadding => new(Configured ? 4.5 : Compact ? 13 : 16);

@@ -82,6 +82,7 @@ internal static partial class Loc
         ["Raf temizlenemedi."] = "Couldn't clear the shelf.", ["İçerik sürüklenemedi."] = "Couldn't drag the content.", ["Kayıt sabitlenemedi."] = "Couldn't pin the item.",
 
         // Kısayollar
+        ["Taşı veya yer değiştir"] = "Move or swap", ["Boş yuvaya taşı"] = "Move to empty slot", ["Yer değiştir"] = "Swap",
         ["Uygulama seç…"] = "Choose app…", ["Klasör seç…"] = "Choose folder…", ["Kısayolu kaldır"] = "Remove shortcut",
         ["Kısayol kaydedilemedi."] = "Couldn't save the shortcut.", ["Yerel bir uygulama, Windows kısayolu veya klasör seç."] = "Choose a local app, Windows shortcut or folder.",
         ["Düzenle"] = "Edit", ["Seç…"] = "Choose…",

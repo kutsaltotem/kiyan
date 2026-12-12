@@ -623,6 +623,20 @@ internal static class SelfTest
             Require(launched == sampleFolder, "Klasör başlatma yolu");
             Click(ShortcutButton(1));
             Require(launched == sampleApp, "Uygulama başlatma yolu ve seçim iptali");
+            var destinations = window.ShortcutDestinations(0)!;
+            Require(destinations.Items.Count == 2 && window.ShortcutDestinations(2) is null, "Yalnız diğer görünür yuvalar hedef olur");
+            ((MenuItem)destinations.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(window.ShortcutPath(0) == sampleApp && window.ShortcutPath(1) == sampleFolder, "Dolu hedef iki kısayolun yerini değiştirir");
+            ((MenuItem)destinations.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(window.ShortcutPath(2) is null, "Eski menü yeni sırayı değiştirmez");
+            ((MenuItem)window.ShortcutDestinations(1)!.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(window.ShortcutPath(1) is null && window.ShortcutPath(2) == sampleFolder
+                && window.QuickLaunch.Items.Count == 2, "Boş yuvaya taşıma simgeyi çoğaltmaz");
+            ((MenuItem)window.ShortcutDestinations(0)!.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            ((MenuItem)window.ShortcutDestinations(2)!.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            window.UpdateLayout();
+            Require(window.ShortcutPath(0) == sampleFolder && window.ShortcutPath(1) == sampleApp,
+                "Taşıma geri alınabilir");
             var settings = Path.Combine(fixtures, "kısayol-tercihleri.json");
             new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High,
                 Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch, VisibilityHotkey: true,
