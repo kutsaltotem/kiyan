@@ -68,3 +68,7 @@ Test kopyasında özel görev çubuğunu aç, tüm ekranları seç. İkinci ekra
 1. Karıştırmayı ve tekrarı Windows üzerinden destekleyen bir oynatıcıda önce oynatıcının mevcut durumunu not et. Kiyan'da **⋯** menüsünü ve oynat düğmesinin sağ tık menüsünü aç. İşaretler aynı olmalı. Menü açmak oynatmayı etkilememeli.
 2. Karışık çalmayı açıp kapat. Parça, liste ve kapalı tekrar seçeneklerini dene. Her adımda oynatıcıdaki gerçek durumu ve menü yeniden açıldığında işareti doğrula. İlk duruma dön. Komutları sunmayan bir kaynakta seçenekler görünmemeli.
 3. Bir podcast'i 0,5× ve 2× hızda oynat. Konumun okumalar arasında geriye sıçramadığını kontrol et. Çizgide bekleyerek hedef zamanı gör, mevcut konum değişmemeli. Süre düğmesinde Enter ile toplam ve kalan süreyi değiştir.
+
+### Klavyeyle sarma ve ses
+
+Klavye modunda Tab ile parça zaman çizgisine gel. Page Up ile 10 saniye ileri, Page Down ile 10 saniye geri sar. Tuşu iki saniye basılı tuttuğunda önizleme oynatıcı yenilemesiyle eski konuma dönmemeli. Bırakınca oynatıcı seçilen süreye gitmeli. Ses kaydırıcısında yön tuşları birer, Page Up ve Page Down beşer puan değiştirmeli. Ses seviyesini önceki değerine getir.

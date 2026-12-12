@@ -487,7 +487,7 @@
             <TextBlock x:Name="TimeCurrent" Margin="0,0,8,0" Text="0:00" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center"/>
             <local:AccessibleSlider x:Name="Timeline" Grid.Column="1" Maximum="1" IsMoveToPointEnabled="True" IsEnabled="False"
                     Style="{StaticResource SeekClassic}" VerticalAlignment="Center" AutomationProperties.Name="Parça konumu"
-                    PreviewMouseLeftButtonUp="SeekByMouse" PreviewKeyUp="SeekByKey" ValueChanged="PositionChanged"
+                    PreviewMouseLeftButtonUp="SeekByMouse" LargeChange="10" ValueChanged="PositionChanged"
                     PreviewMouseWheel="SeekByWheel" MouseMove="PreviewSeekTime" MouseLeave="ResetSeekPreview"
                     ToolTipService.InitialShowDelay="250" ToolTip="Tekerlekle 5 saniye ileri / geri sar"/>
             <Button x:Name="TimeMode" Grid.Column="2" Click="ToggleTimeMode" Cursor="Hand" IsEnabled="False"
@@ -595,7 +595,7 @@
               <local:AccessibleSlider x:Name="AudioSlider" Grid.Column="1" Maximum="100" IsMoveToPointEnabled="True" Margin="6,0"
                       Style="{StaticResource SeekClassic}" VerticalAlignment="Center"
                       AutomationProperties.Name="Varsayılan ses aygıtı seviyesi" ValueChanged="VolumePreview"
-                      PreviewMouseLeftButtonUp="SetVolumeByMouse" PreviewKeyUp="SetVolumeByKey"
+                      PreviewMouseLeftButtonUp="SetVolumeByMouse" SmallChange="1" LargeChange="5"
                       PreviewMouseWheel="AudioWheel"/>
               <TextBlock x:Name="AudioLevel" Grid.Column="2" Text="%54" FontSize="12" FontWeight="SemiBold"
                          HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Ink}"/>

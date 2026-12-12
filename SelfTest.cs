@@ -366,6 +366,14 @@ internal static class SelfTest
             Click(window.Play);
             Require(Equals(window.Play.Content, "Duraklat"), "Oynat düğmesi");
             Require(window.Timeline.IsEnabled && window.Timeline.Maximum == 185, "Zaman çizgisi");
+            window.Timeline.BeginAdjustment(Key.PageUp, ModifierKeys.None);
+            window.Timeline.Value = 75;
+            await window.RefreshAsync();
+            Require(window.Timeline.Value == 75 && (await demoMedia.ReadAsync()).Position != 75,
+                "Tuş basılıyken medya yenilemesi sarma hedefini silmez");
+            window.Timeline.EndAdjustment(Key.PageUp);
+            Require((await demoMedia.ReadAsync()).Position == 75 && !window.Timeline.IsAdjusting,
+                "Page Up bırakıldığında oynatıcı sarılır");
             var seekPeer = UIElementAutomationPeer.CreatePeerForElement(window.Timeline);
             Require(seekPeer.GetName() == "Parça konumu", "Zaman çizgisinin erişilebilir adı");
             ((IRangeValueProvider)seekPeer.GetPattern(PatternInterface.RangeValue)).SetValue(95);
@@ -521,6 +529,15 @@ internal static class SelfTest
             results.Add("Zaman: Canlı ilerleme, duraklatma, gizliyken tamamlanma, kapsül durumu, sıfırlama, iki milisaniyeli tur ve saat biçimi geçti.");
             Click(window.AudioTab);
             Require(window.AudioLevel.Text == "%54", "Ses paneli açıldı");
+            window.AudioSlider.BeginAdjustment(Key.PageDown, ModifierKeys.None);
+            window.AudioSlider.Value -= window.AudioSlider.LargeChange;
+            window.AudioSlider.EndAdjustment(Key.PageDown);
+            Require(demoAudio.Read().Percent == 49, "Page Down ile ses beş puan azalır");
+            window.AudioSlider.BeginAdjustment(Key.Home, ModifierKeys.None);
+            window.AudioSlider.CancelAdjustment();
+            window.AudioSlider.Value = 0;
+            window.AudioSlider.EndAdjustment(Key.Home);
+            Require(demoAudio.Read().Percent == 49, "İptal edilen ses değişikliği uygulanmaz");
             var volumePeer = UIElementAutomationPeer.CreatePeerForElement(window.AudioSlider);
             Require(volumePeer.GetName() == "Varsayılan ses aygıtı seviyesi", "Ses kaydırıcısının erişilebilir adı");
             ((IRangeValueProvider)volumePeer.GetPattern(PatternInterface.RangeValue)).SetValue(71);

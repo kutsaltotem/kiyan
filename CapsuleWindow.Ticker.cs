@@ -25,7 +25,7 @@ public partial class CapsuleWindow
     private void Tick()
     {
         if (preferences.IdleInfo == IdleWidget.Cpu) SampleCpu();
-        if (isPlaying && trackDuration > 0 && expanded && !Timeline.IsMouseCaptureWithin)
+        if (isPlaying && trackDuration > 0 && expanded && !Timeline.IsAdjusting)
             Timeline.Value = Math.Clamp(EstimatedPosition, 0, trackDuration);
         if (!expanded) UpdateHeaderText();
         else if (wideMediaApplied && (IdleDash.IsVisible || MiddleInfo.IsVisible || LyricNext.IsVisible)) UpdateWideExtras();

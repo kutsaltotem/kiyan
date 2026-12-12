@@ -82,8 +82,8 @@ public partial class CapsuleWindow : Window
         Loc.Apply(this);
         Header.PointerOverBlank = () => EmptyHeaderSpace.IsMouseOver || ThinHeader.IsVisible && !LineMark.IsMouseOver;
         Header.LayoutToggle = () => SetPreferences(preferences with { ThinLine = !preferences.ThinLine });
-        Timeline.CommitFromAutomation = async () => await CommitSeekAsync();
-        AudioSlider.CommitFromAutomation = CommitVolume;
+        Timeline.CommitValue = async () => await CommitSeekAsync();
+        AudioSlider.CommitValue = CommitVolume;
         workspace = [(MediaTab, MediaPane), (TimerTab, TimerPane), (ClipboardTab, ClipboardPane),
             (ShortcutsTab, ShortcutsPane)];
         InitializeWorkspaceTabs();
@@ -180,6 +180,8 @@ public partial class CapsuleWindow : Window
                 track = new("Oturum bekleniyor", "Windows medya oturumu tekrar denenecek");
             }
             bool notify = TrackChange.ShouldNotify(lastTrack, track);
+            if (lastTrack?.App != track.App || lastTrack.Title != track.Title || lastTrack.Detail != track.Detail || !track.CanSeek)
+                Timeline.CancelAdjustment();
             lastTrack = track;
             playbackClock = new(track.Position, Environment.TickCount64, PlaybackClock.EffectiveRate(track.Playing, track.PlaybackRate));
             UpdateMediaAppearance(track);
@@ -203,7 +205,7 @@ public partial class CapsuleWindow : Window
             Source.ToolTip = track.Sources > 1 ? (Loc.Language == UiLanguage.English ? $"{track.Sources} media sessions · click for next" : $"{track.Sources} medya oturumu · tıklayınca sonrakine geç") : Loc.T("Windows medya oturumu");
             if (trackDuration != track.Duration || !track.CanSeek) ResetSeekPreview();
             trackDuration = track.Duration;
-            if (!Timeline.IsMouseCaptureWithin)
+            if (!Timeline.IsAdjusting)
             {
                 Timeline.Maximum = Math.Max(1, track.Duration);
                 Timeline.Value = track.Position;
@@ -357,12 +359,6 @@ public partial class CapsuleWindow : Window
     }
 
     private async void SeekByMouse(object sender, MouseButtonEventArgs e) => await CommitSeekAsync();
-    private async void SeekByKey(object sender, KeyEventArgs e)
-    {
-        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End)
-            await CommitSeekAsync();
-    }
-
     internal Task CommitSeekAsync() => Timeline.IsEnabled
         ? ChangeAsync(() => media.SeekAsync(Timeline.Value))
         : Task.CompletedTask;
@@ -569,8 +565,8 @@ public partial class CapsuleWindow : Window
         try
         {
             var state = audio.Read();
-            if (!AudioSlider.IsMouseCaptureWithin) AudioSlider.Value = state.Percent;
-            if (!AudioSlider.IsMouseCaptureWithin) AudioLevel.Text = $"%{state.Percent}";
+            if (!AudioSlider.IsAdjusting) AudioSlider.Value = state.Percent;
+            if (!AudioSlider.IsAdjusting) AudioLevel.Text = $"%{state.Percent}";
             Mute.Content = state.Muted ? Loc.T("Sesi aç") : Loc.T("Sessize al");
             Ui.SetIcon(Mute, Glyphs.Parse(state.Muted ? Glyphs.Muted : Glyphs.Speaker));
             Ui.SetIcon(VolumeButton, Glyphs.Parse(state.Muted ? Glyphs.Muted : Glyphs.Speaker));
@@ -618,11 +614,6 @@ public partial class CapsuleWindow : Window
 
     internal void CommitVolume() => ChangeAudio(() => audio.SetLevel((int)Math.Round(AudioSlider.Value)));
     private void SetVolumeByMouse(object sender, MouseButtonEventArgs e) => CommitVolume();
-    private void SetVolumeByKey(object sender, KeyEventArgs e)
-    {
-        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End) CommitVolume();
-    }
-
     private void VolumePreview(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (AudioLevel is not null) AudioLevel.Text = $"%{Math.Round(e.NewValue)}";
