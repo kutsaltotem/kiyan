@@ -85,13 +85,29 @@ internal sealed class WindowsMedia : IMedia
     private int artworkTries;
     private const int ArtworkTriesPerTrack = 3;
 
+    private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
+
     internal async Task<bool> ProbeAsync()
     {
-        manager ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+        manager ??= await MediaRequest.RunAsync(token => GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask(token), ReadTimeout);
         return manager is not null;
     }
 
     public async Task<Track> ReadAsync()
+    {
+        try { return await ReadSessionAsync(); }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or TimeoutException
+            or OperationCanceledException or ObjectDisposedException)
+        {
+            manager = null;
+            chosenSession = displayedSession = null;
+            artworkIdentity = null;
+            artwork = null;
+            throw;
+        }
+    }
+
+    private async Task<Track> ReadSessionAsync()
     {
         if (!await ProbeAsync()) throw new InvalidOperationException("SMTC");
         var sessions = manager!.GetSessions();
@@ -106,7 +122,8 @@ internal sealed class WindowsMedia : IMedia
             return new("Etkin medya yok", "Bir oynatıcıda müzik veya video başlat");
         }
 
-        var entry = await session.TryGetMediaPropertiesAsync() ?? throw new InvalidOperationException("SMTC metadata");
+        var entry = await MediaRequest.RunAsync(token => session.TryGetMediaPropertiesAsync().AsTask(token), ReadTimeout)
+            ?? throw new InvalidOperationException("SMTC metadata");
         var playback = session.GetPlaybackInfo();
         var controls = playback?.Controls;
         var identity = new MediaIdentity(session.SourceAppUserModelId ?? "", entry.Title ?? "", entry.Artist ?? "", entry.AlbumTitle ?? "");
@@ -152,7 +169,7 @@ internal sealed class WindowsMedia : IMedia
     {
         try
         {
-            using var stream = await thumbnail.OpenReadAsync();
+            using var stream = await MediaRequest.RunAsync(token => thumbnail.OpenReadAsync().AsTask(token), TimeSpan.FromSeconds(2));
             if (stream.Size is not (> 0 and <= 8388608)) return null;
             using var input = stream.AsStreamForRead();
             var picture = new BitmapImage();
@@ -165,7 +182,7 @@ internal sealed class WindowsMedia : IMedia
             return picture;
         }
         catch (Exception error) when (error is IOException or ArgumentException or NotSupportedException or
-            System.Runtime.InteropServices.COMException or FileFormatException)
+            System.Runtime.InteropServices.COMException or FileFormatException or TimeoutException or OperationCanceledException or ObjectDisposedException)
         {
             return null;
         }

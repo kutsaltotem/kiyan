@@ -194,6 +194,25 @@ internal static class SelfTest
                 Require(Native.BottomAutoHideHeight(screen.Bounds, 48) >= 0, "Alt appbar sorgusu salt okunur çalıştı");
             }
 
+            var delayedRead = new TaskCompletionSource<MemoryStream>();
+            bool cancelRequested = false;
+            try
+            {
+                await MediaRequest.RunAsync(token =>
+                {
+                    token.Register(() => cancelRequested = true);
+                    return delayedRead.Task;
+                }, TimeSpan.Zero);
+                throw new InvalidOperationException("Geciken medya isteği zaman aşımına uğramadı");
+            }
+            catch (TimeoutException) { }
+            Require(cancelRequested && await MediaRequest.RunAsync(_ => Task.FromResult(42), TimeSpan.Zero) == 42,
+                "Medya isteği iptal edilince sonraki okuma beklemez");
+            using var lateCover = new MemoryStream();
+            delayedRead.SetResult(lateCover);
+            await Task.Yield();
+            Require(!lateCover.CanRead, "Geç kalan medya akışı kapatılır");
+
             try
             {
                 var windows = new WindowsMedia();

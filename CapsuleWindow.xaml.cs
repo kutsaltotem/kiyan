@@ -165,7 +165,8 @@ public partial class CapsuleWindow : Window
         {
             Track track;
             try { track = await media.ReadAsync(); }
-            catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException
+                or TimeoutException or OperationCanceledException)
             {
                 track = new("Oturum bekleniyor", "Windows medya oturumu tekrar denenecek");
             }
@@ -218,7 +219,8 @@ public partial class CapsuleWindow : Window
             await RefreshAsync();
             if (!sent) TrackDetail.Text = Loc.T("Oynatıcı bu komutu kabul etmedi");
         }
-        catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        catch (Exception error) when (error is InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException
+                or TimeoutException or OperationCanceledException)
         {
             TrackDetail.Text = Loc.T("Oynatıcı şu anda yanıt vermiyor");
         }
