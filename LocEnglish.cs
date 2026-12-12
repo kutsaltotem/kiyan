@@ -52,6 +52,7 @@ internal static partial class Loc
 
         // Zaman
         ["Zamanlayıcı"] = "Timer", ["Kronometre"] = "Stopwatch", ["Başlat"] = "Start", ["Sürdür"] = "Resume", ["Sıfırla"] = "Reset",
+        ["Tur süresi"] = "Lap time", ["Toplam süre ile tur süresi arasında geçiş yap"] = "Switch between total and lap times",
         ["Tur"] = "Lap", ["Turlar"] = "Laps", ["Henüz tur yok"] = "No laps yet", ["Kronometre tur listesi"] = "Stopwatch lap list",
         ["Geri sayım ilerlemesi"] = "Countdown progress", ["Hazır"] = "Ready", ["Sürüyor"] = "Running", ["Duraklatıldı"] = "Paused",
         ["Süre doldu"] = "Time's up", ["Zaman · Süre doldu"] = "Time · Time's up", ["Zaman · "] = "Time · ",

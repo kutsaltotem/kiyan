@@ -395,9 +395,14 @@ internal static class SelfTest
             Click(window.LapButton);
             Require(window.LapHistory.Items.Count == 2 && (string)window.LapHistory.Items[0] == "Tur 1  ·  00:07.250"
                 && (string)window.LapHistory.Items[1] == "Tur 2  ·  00:12.251", "Milisaniye cinsinden iki kronometre turu");
+            Click(window.LapView);
+            Require((string)window.LapHistory.Items[0] == "Tur 1  ·  00:07.250"
+                && (string)window.LapHistory.Items[1] == "Tur 2  ·  00:05.001", "Tur süreleri ardışık kayıtlardan hesaplanır");
             Click(window.TimerToggle);
             elapsed += TimeSpan.FromSeconds(10);
             window.RefreshTimer();
+            Click(window.LapView);
+            Require((string)window.LapHistory.Items[1] == "Tur 2  ·  00:12.251", "Toplam süreler korunur");
             Click(window.StopwatchMode);
             Require(window.LapHistory.Items.Count == 2 && window.TimerTime.Text == "00:12.251" && !window.LapButton.IsEnabled, "Duraklatılmış kronometre tur kaydetmez");
             window.ApplyPalette(ColorMode.Light, highContrast: true, accent: AccentChoice.Rose);

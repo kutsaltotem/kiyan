@@ -10,6 +10,23 @@ public partial class CapsuleWindow
 {
     private string? countdownHeader;
     private int displayedLaps;
+    private bool showLapDurations;
+
+    private void ToggleLapView(object sender, RoutedEventArgs e)
+    {
+        showLapDurations = !showLapDurations;
+        LapView.Content = Loc.T(showLapDurations ? "Tur süresi" : "Toplam");
+        RefreshLapRows();
+    }
+
+    private void RefreshLapRows()
+    {
+        LapHistory.ItemsSource = timer.Laps.Select((time, index) =>
+        {
+            var value = showLapDurations && index > 0 ? time - timer.Laps[index - 1] : time;
+            return $"{Loc.T("Tur")} {index + 1}  ·  {FormatStopwatch(value)}";
+        }).ToArray();
+    }
 
     private void Preset(object sender, RoutedEventArgs e)
     {
@@ -120,7 +137,7 @@ public partial class CapsuleWindow
 
         if (displayedLaps == timer.Laps.Count) return;
         displayedLaps = timer.Laps.Count;
-        LapHistory.ItemsSource = timer.Laps.Select((time, index) => $"Tur {index + 1}  ·  {FormatStopwatch(time)}").ToArray();
+        RefreshLapRows();
         LapEmpty.Visibility = displayedLaps == 0 ? Visibility.Visible : Visibility.Collapsed;
         LapScroll.Visibility = displayedLaps == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (displayedLaps > 0) LapScroll.ScrollToEnd();

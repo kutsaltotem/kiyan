@@ -628,7 +628,10 @@
             <Border x:Name="LapPanel" Grid.Column="1" Width="118" Background="{DynamicResource ControlFill}" CornerRadius="12"
                     Padding="10,6" Margin="8,4,0,4" Visibility="Collapsed">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Turlar" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                <Button x:Name="LapView" DockPanel.Dock="Top" Style="{StaticResource Chip}" Padding="3,0" Height="20"
+                        Content="Toplam" Click="ToggleLapView" Margin="0,0,0,3"
+                        local:Ui.Icon="M 3,6 H 17 L 13,2 M 17,14 H 3 L 7,18"
+                        ToolTip="Toplam süre ile tur süresi arasında geçiş yap"/>
                 <TextBlock x:Name="LapEmpty" Text="Henüz tur yok" FontSize="11" Foreground="{DynamicResource MutedInk}"/>
                 <ScrollViewer x:Name="LapScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
                               Focusable="True" FocusVisualStyle="{StaticResource KiyanFocus}"
