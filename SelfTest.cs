@@ -1104,6 +1104,21 @@ internal static class SelfTest
                 && NvidiaLogWatch.Parse("cmd: (STOP_AND_SAVE_MANUAL) controller: (OSCUI)") == NvidiaEvent.RecordStop
                 && NvidiaLogWatch.Parse("cmd: (IR_SAVE) controller: (OSCUI)") == NvidiaEvent.ReplaySaved
                 && NvidiaLogWatch.Parse("başka satır") is null, "NVIDIA günlüğü: anlık tekrar, kayıt, kaydetme");
+            string captureLog = Path.Combine(folder, "capture-test.log");
+            var captureWatch = new NvidiaLogWatch();
+            File.WriteAllText(captureLog, "DVR Active = true\n");
+            Require(captureWatch.Poll(captureLog).Count == 0 && captureWatch.ReplayActive, "Başlangıçta eski olay bildirilmez");
+            File.AppendAllText(captureLog, "cmd: (START_");
+            Require(captureWatch.Poll(captureLog).Count == 0, "Yarım komut bekler");
+            File.AppendAllText(captureLog, "MANUAL)\r\n");
+            Require(captureWatch.Poll(captureLog) is [NvidiaEvent.RecordStart] && captureWatch.Recording
+                && captureWatch.Poll(captureLog).Count == 0, "Bölünen kayıt tek kez algılanır");
+            File.WriteAllText(captureLog, "yeni\n");
+            Require(captureWatch.Poll(captureLog).Count == 0 && !captureWatch.Recording && !captureWatch.ReplayActive,
+                "Günlük sıfırlandığında eski kayıt temizlenir");
+            window.ShowNvidiaState(false, true, 0);
+            window.ShowNvidiaState(false, true, 3_661_000);
+            Require(window.Activities.Any(a => a.Id == "capture" && a.Short == "● 1:01:01"), "Kayıt süresi saat başında sıfırlanmaz");
             window.ShowNvidiaState(replay: true, recording: false);
             Require(window.Activities.Any(a => a.Id == "replay"), "Anlık tekrar açık etkinliği");
             window.ShowNvidiaState(replay: false, recording: false);

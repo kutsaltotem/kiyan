@@ -24,7 +24,7 @@ public partial class CapsuleWindow
 
     private readonly DispatcherTimer nvidiaLogTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private readonly NvidiaLogWatch nvidiaLog = new();
-    private DateTime recordingSince;
+    private long? recordingSince;
 
     private void InitializeNvidiaLog()
     {
@@ -36,19 +36,26 @@ public partial class CapsuleWindow
     private void UpdateNvidiaLog()
     {
         if (IsDemo) return;
-        nvidiaLogTimer.IsEnabled = preferences.NvidiaWatch && File.Exists(NvidiaLogWatch.LogPath);
-        if (!nvidiaLogTimer.IsEnabled) { ClearActivity("replay"); ClearActivity("capture"); return; }
+        nvidiaLogTimer.IsEnabled = preferences.NvidiaWatch;
+        if (!nvidiaLogTimer.IsEnabled)
+        {
+            nvidiaLog.Reset();
+            ShowNvidiaState(false, false);
+            return;
+        }
         PollNvidiaLog();
     }
 
     private void PollNvidiaLog()
     {
+        var interval = TimeSpan.FromSeconds(File.Exists(NvidiaLogWatch.LogPath) ? 1 : 15);
+        if (nvidiaLogTimer.Interval != interval) nvidiaLogTimer.Interval = interval;
         foreach (var e in nvidiaLog.Poll()) ApplyNvidiaEvent(e);
         ShowNvidiaState(nvidiaLog.ReplayActive, nvidiaLog.Recording);
     }
 
     /// <summary>Kalıcı durum: anlık tekrar açıkken küçük “IR” etkinliği, kayıt sürerken süre sayacı.</summary>
-    internal void ShowNvidiaState(bool replay, bool recording)
+    internal void ShowNvidiaState(bool replay, bool recording, long? now = null)
     {
         if (replay)
         {
@@ -58,9 +65,10 @@ public partial class CapsuleWindow
         else ClearActivity("replay");
         if (recording)
         {
-            if (recordingSince == default) recordingSince = DateTime.Now;
-            var elapsed = DateTime.Now - recordingSince;
-            SetActivity(new("capture", Glyphs.Record, $"● {elapsed:m\\:ss}", Loc.T("Kayıt sürüyor") + $" · {elapsed:m\\:ss}", 40, ActivityTone.Danger));
+            long stamp = now ?? Environment.TickCount64;
+            recordingSince ??= stamp;
+            string elapsed = FormatTime((stamp - recordingSince.Value) / 1000d);
+            SetActivity(new("capture", Glyphs.Record, $"● {elapsed}", Loc.T("Kayıt sürüyor") + $" · {elapsed}", 40, ActivityTone.Danger));
         }
         else { recordingSince = default; ClearActivity("capture"); }
     }
@@ -76,7 +84,7 @@ public partial class CapsuleWindow
                 ShowNotice(Glyphs.Record, Loc.T("Anlık tekrar kapandı"), milliseconds: 2500);
                 break;
             case NvidiaEvent.RecordStart:
-                recordingSince = DateTime.Now;
+                recordingSince = Environment.TickCount64;
                 ShowNotice(Glyphs.Record, Loc.T("Kayıt başladı") + " · " + (NvidiaLogWatch.Hotkey("ManualHKey") ?? "Alt+F9") + Loc.T(" ile durdur"), milliseconds: 3000);
                 break;
             case NvidiaEvent.ReplaySaved:

@@ -122,24 +122,38 @@ internal sealed class NvidiaLogWatch
     internal static string LogPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "NVIDIA Corporation", "ShadowPlay", "CaptureCore.log");
     private long offset = -1;
+    private string partialLine = "";
+
+    internal void Reset()
+    {
+        offset = -1;
+        partialLine = "";
+        Recording = ReplayActive = false;
+    }
     internal bool ReplayActive { get; private set; }
     internal bool Recording { get; private set; }
 
     /// <summary>Günlükteki yeni satırları okuyup olayları döndürür. İlk çağrıda yalnız son durumu öğrenir.</summary>
-    internal IReadOnlyList<NvidiaEvent> Poll()
+    internal IReadOnlyList<NvidiaEvent> Poll(string? path = null)
     {
         var events = new List<NvidiaEvent>();
         try
         {
-            if (!File.Exists(LogPath)) return events;
-            using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            path ??= LogPath;
+            if (!File.Exists(path)) { Reset(); return events; }
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (stream.Length < offset) Reset();
             bool first = offset < 0;
-            if (first || stream.Length < offset) offset = Math.Max(0, stream.Length - 262144);
+            if (first) offset = Math.Max(0, stream.Length - 262144);
+            if (stream.Length == offset) return events;
             stream.Seek(offset, SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
-            string text = reader.ReadToEnd();
-            offset = stream.Length;
-            foreach (var line in text.Split('\n'))
+            string text = partialLine + reader.ReadToEnd();
+            offset = stream.Position;
+            // Bir komut iki yoklama arasına bölünebilir. Yalnız tamamlanan satırları işle.
+            int end = text.LastIndexOf('\n') + 1;
+            partialLine = text[Math.Max(end, text.Length - 4096)..];
+            foreach (var line in text[..end].Split('\n'))
             {
                 NvidiaEvent? found = Parse(line);
                 if (found is not { } e) continue;
