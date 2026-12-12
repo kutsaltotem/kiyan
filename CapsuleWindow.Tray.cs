@@ -49,6 +49,7 @@ public partial class CapsuleWindow
     internal void ToggleMirror()
     {
         if (mirror is not null) { mirror.Close(); return; }
+        if (!IsVisible || closing) return;
         mirror = new CameraMirrorWindow();
         mirror.Closed += (_, _) => mirror = null;
         mirror.SourceInitialized += (_, _) => PlaceMirror();

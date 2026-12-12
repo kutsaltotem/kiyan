@@ -104,3 +104,7 @@ Test kopyasında Dosya Tepsisi yerine klasöre kopyalamayı seç. Boş bir geçi
 ### Müzik Radarı
 
 Ses çıkışı sessizken Müzik Radarı'nı başlat. “Çalan ses algılanmadı” mesajı gelmeli. Kayıt sırasında yeniden tıklayıp iptal et ve hemen yeni bir deneme başlat. Örnek kaydı tamamlamak AudD'ye sistem sesi gönderir. Bu adım için yalnız paylaşmak istediğin bir müzik örneğini kullan. 24 bit ve 32 bit çıkış seçenekleri varsa aynı parçayı her iki biçimde kontrol et. Kulaklık çıkarıldığında uygulama kapanmamalı.
+
+### Tam ekranda geçici pencereler
+
+Tam ekranda gizleme açıkken bir Kiyan menüsü açık halde FC27'ye geç. Kapsül ve menü kaybolmalı. Oyun sırasında gelen parlaklık veya ses bildirimi dönüşte yeniden gösterilmemeli. Ayna açıksa aynı geçişte kapanmalı. Kamera oyun sonrasında kendiliğinden yeniden başlamamalı. Kapsüle dönüp menüyü tekrar açarak dışarı tıklayınca kapandığını kontrol et.

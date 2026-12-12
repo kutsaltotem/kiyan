@@ -40,6 +40,7 @@ public partial class CapsuleWindow : Window
     private readonly DispatcherTimer popupTimer = new() { Interval = TimeSpan.FromSeconds(3.5) };
     private SettingsWindow? settingsWindow;
     private int openMenus;
+    private readonly System.Collections.Generic.HashSet<ContextMenu> visibleMenus = new();
     private bool seenInside;
     private long? leftPanelAt;
     private bool autoPopup;
@@ -134,7 +135,20 @@ public partial class CapsuleWindow : Window
             await RefreshAsync();
         };
         SizeChanged += (_, _) => PlaceAndCheck();
-        IsVisibleChanged += (_, _) => { horizontalScroll.Reset(); UpdatePeakMeter(); RefreshTimer(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible)
+            {
+                // WPF açılır menüleri ve ayna ayrı pencerelerdir. Gizli kamerayı açık bırakma.
+                foreach (var menu in visibleMenus.ToArray()) menu.IsOpen = false;
+                mirror?.Close();
+                ResetNotice();
+                DropStatus.Visibility = Visibility.Collapsed;
+            }
+            horizontalScroll.Reset();
+            UpdatePeakMeter();
+            RefreshTimer();
+        };
         SystemParameters.StaticPropertyChanged += AccessibilitySettingsChanged;
         Deactivated += (_, _) => EndKeyboardMode();
         Closing += (_, _) => { closing = true; visibilityHotkey.Dispose(); settingsWindow?.Close(); };
@@ -718,12 +732,7 @@ public partial class CapsuleWindow : Window
             if (!keyboardMode && handle != IntPtr.Zero) Native.AllowActivation(handle, false);
             if (ClipSearch.Visibility == Visibility.Visible) { ClipSearch.Clear(); ClipSearch.Visibility = Visibility.Collapsed; }
         }
-        else if (noticeText is not null)
-        {
-            noticeText = null;
-            noticeTimer.Stop();
-            NoticeIcon.Visibility = NoticeMeter.Visibility = NoticeBattery.Visibility = Visibility.Collapsed;
-        }
+        else ResetNotice();
         Header.Expanded = open;
         horizontalScroll.Reset();
         if (open) Panel.Visibility = Visibility.Visible;
@@ -934,14 +943,28 @@ public partial class CapsuleWindow : Window
 
     private ContextMenu TrackMenu(ContextMenu menu)
     {
-        openMenus++;
-        // Kapsül odak almadığından menü dışına (başka uygulamaya) tıklanınca WPF menüyü kapatmıyor; dışarı tıklama izlenir.
         ClickWatcher? watch = null;
-        menu.Opened += (_, _) => watch ??= new ClickWatcher((x, y) => Dispatcher.BeginInvoke(new Action(() =>
+        menu.Opened += (_, _) =>
         {
-            if (menu.IsOpen && !PointerOverMenu(menu, x, y)) menu.IsOpen = false;
-        })));
-        menu.Closed += (_, _) => { watch?.Dispose(); watch = null; openMenus = Math.Max(0, openMenus - 1); leftPanelAt = null; PlaceAndCheck(); };
+            if (!IsVisible || closing) { menu.IsOpen = false; return; }
+            if (!visibleMenus.Add(menu)) return;
+            openMenus++;
+            if (test) return;
+            // Kapsül odak almadığından WPF başka uygulamadaki tıklamayı algılamayabilir.
+            watch = new ClickWatcher((x, y) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (menu.IsOpen && !PointerOverMenu(menu, x, y)) menu.IsOpen = false;
+            })));
+        };
+        menu.Closed += (_, _) =>
+        {
+            watch?.Dispose();
+            watch = null;
+            if (!visibleMenus.Remove(menu)) return;
+            openMenus--;
+            leftPanelAt = null;
+            if (IsVisible && !closing) PlaceAndCheck();
+        };
         return menu;
     }
 

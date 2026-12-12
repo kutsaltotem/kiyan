@@ -864,8 +864,10 @@ internal static class SelfTest
             window.SetPreferences(beforeResize);
             Click(window.Header);
             Require(window.Width == DockLayout.TopWidth && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
+            window.ShowNotice(Glyphs.Sun, "Önceki bildirim");
+            Require(window.NoticeVisible, "Gizlemeden önce bildirim açık");
             window.ToggleOverlayVisibility();
-            Require(!window.IsVisible, "Sallamayla gizlenir");
+            Require(!window.IsVisible && !window.NoticeVisible, "Gizlenirken eski bildirim kapanır");
             window.ToggleOverlayVisibility();
             Require(window.IsVisible && Native.IsPassive(handle) && Native.Foreground != handle, "Sallamayla odaksız geri gelir");
             var originalDisplay = window.Preferences;
@@ -879,6 +881,8 @@ internal static class SelfTest
                 fullscreenDisplay = monitor.DeviceName;
                 window.SetPreferences(target);
                 Require(!window.IsVisible && window.Panel.Visibility == Visibility.Collapsed, "Tam ekranda kapsül kapanır");
+                window.ShowNotice(Glyphs.Sun, "Gizli bildirim");
+                Require(!window.NoticeVisible && !window.IsVisible, "Tam ekranda yeni gösterge açılmaz");
                 var other = monitors.FirstOrDefault(s => s.DeviceName != monitor.DeviceName);
                 if (other is not null)
                 {
