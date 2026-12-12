@@ -212,6 +212,21 @@ internal static class SelfTest
             delayedRead.SetResult(lateCover);
             await Task.Yield();
             Require(!lateCover.CanRead, "Geç kalan medya akışı kapatılır");
+            int attempts = 0;
+            var command = new TaskCompletionSource<bool>();
+            try
+            {
+                await MediaRequest.RunAsync(token =>
+                {
+                    attempts++;
+                    token.Register(() => command.TrySetCanceled(token));
+                    return command.Task;
+                }, TimeSpan.Zero);
+                throw new InvalidOperationException("Yanıtsız komut beklemeyi bırakmadı");
+            }
+            catch (TimeoutException) { }
+            Require(command.Task.IsCanceled && attempts == 1, "Yanıtsız komut tek kez gönderilir ve iptal edilir");
+            Require(await MediaRequest.RunAsync(_ => Task.FromResult(true), TimeSpan.Zero), "Sonraki komut çalışır");
 
             try
             {

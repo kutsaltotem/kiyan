@@ -200,6 +200,10 @@ internal sealed class WindowsMedia : IMedia
         return true;
     }
 
+    // Oynat/duraklat ve atlama yinelenirse istenmeyen ikinci bir işlem olur.
+    private static Task<bool> SendOnceAsync(Windows.Foundation.IAsyncOperation<bool> operation) =>
+        MediaRequest.RunAsync(token => operation.AsTask(token), TimeSpan.FromSeconds(4));
+
     public async Task<bool> SeekAsync(double seconds)
     {
         var session = displayedSession;
@@ -208,7 +212,7 @@ internal sealed class WindowsMedia : IMedia
         var lower = timeline.MinSeekTime > timeline.StartTime ? timeline.MinSeekTime : timeline.StartTime;
         var upper = timeline.MaxSeekTime > lower && timeline.MaxSeekTime < timeline.EndTime ? timeline.MaxSeekTime : timeline.EndTime;
         var position = timeline.StartTime + TimeSpan.FromSeconds(Math.Max(0, seconds));
-        return upper > lower && await session.TryChangePlaybackPositionAsync(Math.Clamp(position.Ticks, lower.Ticks, upper.Ticks));
+        return upper > lower && await SendOnceAsync(session.TryChangePlaybackPositionAsync(Math.Clamp(position.Ticks, lower.Ticks, upper.Ticks)));
     }
 
     public async Task<bool> SendAsync(MediaAction action)
@@ -218,12 +222,12 @@ internal sealed class WindowsMedia : IMedia
         var playback = session.GetPlaybackInfo();
         return action switch
         {
-            MediaAction.Previous => await session.TrySkipPreviousAsync(),
-            MediaAction.Next => await session.TrySkipNextAsync(),
-            MediaAction.Stop => playback?.Controls.IsStopEnabled == true && await session.TryStopAsync(),
-            _ when playback?.Controls.IsPlayPauseToggleEnabled == true => await session.TryTogglePlayPauseAsync(),
-            _ when playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing => await session.TryPauseAsync(),
-            _ => await session.TryPlayAsync()
+            MediaAction.Previous => await SendOnceAsync(session.TrySkipPreviousAsync()),
+            MediaAction.Next => await SendOnceAsync(session.TrySkipNextAsync()),
+            MediaAction.Stop => playback?.Controls.IsStopEnabled == true && await SendOnceAsync(session.TryStopAsync()),
+            _ when playback?.Controls.IsPlayPauseToggleEnabled == true => await SendOnceAsync(session.TryTogglePlayPauseAsync()),
+            _ when playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing => await SendOnceAsync(session.TryPauseAsync()),
+            _ => await SendOnceAsync(session.TryPlayAsync())
         };
     }
 }
