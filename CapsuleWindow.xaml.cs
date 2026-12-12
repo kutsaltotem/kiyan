@@ -173,6 +173,7 @@ public partial class CapsuleWindow : Window
             }
             bool notify = TrackChange.ShouldNotify(lastTrack, track);
             lastTrack = track;
+            playbackClock = new(track.Position, Environment.TickCount64, PlaybackClock.EffectiveRate(track.Playing, track.PlaybackRate));
             UpdateMediaAppearance(track);
             TrackTitle.Text = Loc.T(track.Title);
             TrackDetail.Text = Loc.T(track.Detail);

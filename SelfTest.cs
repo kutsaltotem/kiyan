@@ -102,6 +102,10 @@ internal static class SelfTest
                 && MediaIdentity.Step(song, song with { Artist = "Başka" }, true, true) == ArtworkStep.Clear
                 && MediaIdentity.Step(song, song with { App = "Chrome" }, true, true) == ArtworkStep.Clear,
                 "Kapak: parça değişimi, aynı albüm ve metadata yenilemesi ayrılır");
+            Require(new PlaybackClock(10, 1000, 2).At(2500) == 13 && new PlaybackClock(10, 1000, .5).At(2500) == 10.75
+                && new PlaybackClock(10, 1000, -1).At(2500) == 8.5 && new PlaybackClock(10, 1000, 1).At(900) == 10
+                && PlaybackClock.EffectiveRate(false, 2) == 0 && PlaybackClock.EffectiveRate(true, double.NaN) == 1
+                && PlaybackClock.EffectiveRate(true, null) == 1, "Oynatma hızı sözleri ve süre tahminini birlikte ilerletir");
             var shownSong = new Track("Kıyı", "Ada", Sources: 1, App: "Spotify");
             Require(!TrackChange.IsNewTrack(null, shownSong) && !TrackChange.IsNewTrack(shownSong, shownSong with { Playing = true, Position = 9 })
                 && !TrackChange.IsNewTrack(shownSong with { Detail = TrackChange.NoArtistDetail }, shownSong)

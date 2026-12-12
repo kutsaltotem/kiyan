@@ -8,6 +8,7 @@ public partial class CapsuleWindow
 {
     // Saniyelik sayaç: açık panelde zaman çizgisini, kapalı kapsülde kalan süreyi ve boştaki bileşeni akıcı günceller.
     private readonly DispatcherTimer ticker = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+    private PlaybackClock playbackClock;
     private long cpuIdle, cpuTotal;
     private int cpuPercent = -1;
 
@@ -31,7 +32,7 @@ public partial class CapsuleWindow
     }
 
     /// <summary>Son okumadan bu yana geçen süreyle tahmini konum.</summary>
-    internal double EstimatedPosition => lyricBase + (lyricPlaying ? (Environment.TickCount64 - lyricStamp) / 1000.0 : 0);
+    internal double EstimatedPosition => playbackClock.At(Environment.TickCount64);
 
     internal string? CompactTrackTime => preferences.CompactTrackTime && isPlaying && trackDuration > 0
         ? "-" + FormatTime(Math.Max(0, trackDuration - Math.Clamp(EstimatedPosition, 0, trackDuration))) : null;

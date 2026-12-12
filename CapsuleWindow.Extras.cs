@@ -17,9 +17,6 @@ public partial class CapsuleWindow
     private IReadOnlyList<LyricLine> lyricLines = [];
     private string? lyricKey;
     private CancellationTokenSource? lyricRequest;
-    private double lyricBase;
-    private long lyricStamp;
-    private bool lyricPlaying;
     private string? currentLyric;
 
     internal string? CurrentLyric => currentLyric;
@@ -152,9 +149,6 @@ public partial class CapsuleWindow
 
     private void TrackLyrics(Track track)
     {
-        lyricBase = track.Position;
-        lyricStamp = Environment.TickCount64;
-        lyricPlaying = track.Playing;
         if (track.Sources == 0 || !preferences.Lyrics)
         {
             ClearLyrics();
@@ -199,7 +193,7 @@ public partial class CapsuleWindow
             UpdateHeaderText();
             return;
         }
-        double position = lyricBase + (lyricPlaying ? (Environment.TickCount64 - lyricStamp) / 1000.0 : 0);
+        double position = EstimatedPosition;
         string? line = Lyrics.At(lyricLines, position);
         if (line == currentLyric && !(preferences.LyricsExpanded && expanded)) return;
         currentLyric = line;
@@ -222,9 +216,7 @@ public partial class CapsuleWindow
     internal void UseLyrics(IReadOnlyList<LyricLine> lines, double position, bool playing)
     {
         lyricLines = lines;
-        lyricBase = position;
-        lyricStamp = Environment.TickCount64;
-        lyricPlaying = playing;
+        playbackClock = new(position, Environment.TickCount64, playing ? 1 : 0);
         currentLyric = null;
         UpdateLyric();
     }

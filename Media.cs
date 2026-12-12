@@ -12,7 +12,15 @@ internal enum MediaAction { Previous, Toggle, Next, Stop }
 
 internal record Track(string Title, string Detail, bool Playing = false, bool CanPrevious = false,
     bool CanToggle = false, bool CanNext = false, ImageSource? Artwork = null, double Position = 0, double Duration = 0,
-    bool CanSeek = false, int Sources = 0, bool CanStop = false, bool CanOpenSource = false, string App = "");
+    bool CanSeek = false, int Sources = 0, bool CanStop = false, bool CanOpenSource = false, string App = "", double PlaybackRate = 1);
+
+internal readonly record struct PlaybackClock(double Position, long Stamp, double Rate)
+{
+    internal static double EffectiveRate(bool playing, double? rate) =>
+        !playing ? 0 : rate is double value && double.IsFinite(value) ? value : 1;
+
+    internal double At(long now) => Position + Math.Max(0, now - Stamp) / 1000d * Rate;
+}
 
 internal enum ArtworkStep { Keep, KeepAndReload, KeepSameAlbum, Clear }
 
@@ -151,18 +159,18 @@ internal sealed class WindowsMedia : IMedia
         var timeline = session.GetTimelineProperties();
         double duration = Math.Max(0, (timeline.EndTime - timeline.StartTime).TotalSeconds);
         double offset = (timeline.Position - timeline.StartTime).TotalSeconds;
-        if (playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
-            offset += Math.Clamp((DateTimeOffset.UtcNow - timeline.LastUpdatedTime).TotalSeconds, 0, 120)
-                * (playback.PlaybackRate ?? 1);
+        bool playing = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        double rate = PlaybackClock.EffectiveRate(playing, playback?.PlaybackRate);
+        if (playing) offset += Math.Clamp((DateTimeOffset.UtcNow - timeline.LastUpdatedTime).TotalSeconds, 0, 120) * rate;
         return new(string.IsNullOrWhiteSpace(entry.Title) ? TrackChange.UntitledTitle : entry.Title, detail,
-            playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
+            playing,
             controls?.IsPreviousEnabled == true,
             controls?.IsPlayPauseToggleEnabled == true || (playback?.PlaybackStatus ==
                 GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing ? controls?.IsPauseEnabled == true : controls?.IsPlayEnabled == true),
             controls?.IsNextEnabled == true, artwork, Math.Clamp(offset, 0, duration), duration,
             controls?.IsPlaybackPositionEnabled == true && duration > 0, sessions.Count,
             controls?.IsStopEnabled == true, !string.IsNullOrWhiteSpace(session.SourceAppUserModelId),
-            MediaSourceApp.ShortName(session.SourceAppUserModelId));
+            MediaSourceApp.ShortName(session.SourceAppUserModelId), rate);
     }
 
     private static async Task<ImageSource?> LoadArtworkAsync(Windows.Storage.Streams.IRandomAccessStreamReference thumbnail)
