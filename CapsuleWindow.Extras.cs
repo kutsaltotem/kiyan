@@ -127,7 +127,7 @@ public partial class CapsuleWindow
     {
         if (IsVisible && mirror is not null) PlaceMirror();
         if (pet is null) return;
-        bool eligible = !test && IsVisible && !expanded && !ThinNow && noticeText is null
+        bool eligible = !test && IsVisible && idleOpacity > 0 && !expanded && !ThinNow && noticeText is null
             && preferences.Edge is DockEdge.Top or DockEdge.Bottom && handle != IntPtr.Zero;
         if (!eligible) { if (pet.IsVisible) pet.Hide(); return; }
         if (!Native.WindowBounds(handle, out var bounds)) return;

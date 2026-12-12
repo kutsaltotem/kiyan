@@ -864,6 +864,18 @@ internal static class SelfTest
             window.SetPreferences(beforeResize);
             Click(window.Header);
             Require(window.Width == DockLayout.TopWidth && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
+            var idleBefore = window.Preferences;
+            var idleOnly = idleBefore with { EdgeTrigger = false, AutoRetract = false, Shake = ShakeSensitivity.Off, IdleHide = true };
+            Require(CapsuleWindow.NeedsPointer(idleOnly, true, false, false)
+                && !CapsuleWindow.NeedsPointer(idleOnly, false, false, false)
+                && CapsuleWindow.NeedsPointer(idleOnly with { Shake = ShakeSensitivity.High }, false, false, false),
+                "Boşta gizleme tek başına çalışır, gizli pencerede yalnız sallama izlenir");
+            window.SetPreferences(idleOnly);
+            window.SetIdleVisibility(false);
+            Require(!window.Shell.IsHitTestVisible && window.Shell.Opacity == 0, "Boşta gizlenen kapsül tıklamayı engellemez");
+            window.SetPreferences(idleOnly with { IdleHide = false });
+            Require(window.Shell.IsHitTestVisible && window.Shell.Opacity == 1, "Boşta gizleme kapanınca kapsül anında geri gelir");
+            window.SetPreferences(idleBefore);
             window.ShowNotice(Glyphs.Sun, "Önceki bildirim");
             Require(window.NoticeVisible, "Gizlemeden önce bildirim açık");
             window.ToggleOverlayVisibility();

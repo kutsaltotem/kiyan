@@ -146,6 +146,7 @@ public partial class CapsuleWindow : Window
                 DropStatus.Visibility = Visibility.Collapsed;
             }
             horizontalScroll.Reset();
+            if (IsLoaded && !closing) UpdatePointerTimer();
             UpdatePeakMeter();
             RefreshTimer();
         };
@@ -901,8 +902,11 @@ public partial class CapsuleWindow : Window
         if (handle == IntPtr.Zero) return;
         bool shake = preferences.Shake != ShakeSensitivity.Off && !keyboardMode;
         bool hover = preferences.EdgeTrigger && IsVisible;
-        CheckRetract();
-        CheckIdleHide();
+        if (IsVisible)
+        {
+            CheckRetract();
+            CheckIdleHide();
+        }
         if (!shake && !hover) { mouseShake.Reset(); return; }
         var screen = Display();
         if (Native.HasFullscreen(handle, screen) || !Native.ReadPointer(handle, out var point, out bool overPanel))
@@ -933,12 +937,16 @@ public partial class CapsuleWindow : Window
         }
     }
 
+    internal static bool NeedsPointer(OverlayPreferences settings, bool visible, bool open, bool popup) =>
+        settings.Shake != ShakeSensitivity.Off || visible && (settings.EdgeTrigger || settings.IdleHide
+            || open && (settings.AutoRetract || popup));
+
     private void UpdatePointerTimer()
     {
         bool shake = preferences.Shake != ShakeSensitivity.Off;
         pointerTimer.Interval = TimeSpan.FromMilliseconds(shake ? 50 : 75);
-        pointerTimer.IsEnabled = !test && (shake || preferences.EdgeTrigger || preferences.IdleHide
-            || expanded && (preferences.AutoRetract || autoPopup));
+        pointerTimer.IsEnabled = !test && !closing && NeedsPointer(preferences, IsVisible, expanded, autoPopup);
+        if (!preferences.IdleHide || expanded) SetIdleVisibility(true);
     }
 
     private ContextMenu TrackMenu(ContextMenu menu)
@@ -1277,16 +1285,21 @@ public partial class CapsuleWindow : Window
     private void CheckIdleHide()
     {
         bool idle = preferences.IdleHide && !expanded && !hasMedia && countdownHeader is null && noticeText is null && !keyboardMode;
-        double target = 1;
+        bool visible = true;
         if (idle && Native.ReadPointer(handle, out var pointer, out bool over) && Native.WindowBounds(handle, out var bounds))
         {
             double reach = 70 * Native.DpiScale(handle);
-            bool near = over || pointer.X > bounds.Left - reach && pointer.X < bounds.Right + reach
+            visible = over || pointer.X > bounds.Left - reach && pointer.X < bounds.Right + reach
                 && pointer.Y > bounds.Top - reach && pointer.Y < bounds.Bottom + reach;
-            target = near ? 1 : 0;
         }
-        Shell.IsHitTestVisible = target > 0;
+        SetIdleVisibility(visible);
+    }
+
+    internal void SetIdleVisibility(bool visible)
+    {
+        double target = visible ? 1 : 0;
         if (target == idleOpacity) return;
+        Shell.IsHitTestVisible = visible;
         idleOpacity = target;
         if (animationsEnabled()) Shell.BeginAnimation(OpacityProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(220)));
         else { Shell.BeginAnimation(OpacityProperty, null); Shell.Opacity = target; }
@@ -1309,6 +1322,9 @@ public partial class CapsuleWindow : Window
             preferences.HoverResponse != value.HoverResponse || preferences.ThinLine != value.ThinLine;
         bool captureChanged = preferences.CaptureClipboard != value.CaptureClipboard;
         bool shakeChanged = preferences.Shake != value.Shake;
+        bool pointerChanged = edgeChanged || shakeChanged || preferences.IdleHide != value.IdleHide
+            || preferences.AutoRetract != value.AutoRetract;
+        if (preferences.AutoRetract != value.AutoRetract) leftPanelAt = null;
         bool tabsChanged = preferences.Tabs != value.Tabs || preferences.TimerTabOn != value.TimerTabOn
             || preferences.ClipboardTabOn != value.ClipboardTabOn || preferences.LaunchTabOn != value.LaunchTabOn;
         bool startupChanged = preferences.LaunchAtStartup != value.LaunchAtStartup;
@@ -1324,7 +1340,7 @@ public partial class CapsuleWindow : Window
         if (captureChanged) UpdateCapture();
         if (edgeChanged) ResetHover();
         if (shakeChanged) mouseShake.Reset();
-        if (edgeChanged || shakeChanged) UpdatePointerTimer();
+        if (pointerChanged) UpdatePointerTimer();
         ApplyPalette(preferences.Colors);
         if (tabsChanged) ApplyTabAppearance();
         var layout = ApplyLayout();
