@@ -1002,6 +1002,11 @@ internal static class SelfTest
                 "USB cihaz yolu ve kumanda üreticisi");
             Require(NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.DVR.mp4")
                 && !NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.mp4"), "NVIDIA anlık tekrar adı");
+            var previousDownload = new CapsuleWindow.DownloadSample(100_000_000, 500);
+            Require(new CapsuleWindow.DownloadSample(102_000_000, 2500).BytesPerSecond(previousDownload) == 1_000_000
+                && new CapsuleWindow.DownloadSample(100, 2500).BytesPerSecond(previousDownload) == 0
+                && new CapsuleWindow.DownloadSample(100_001_000, 500).BytesPerSecond(previousDownload) == 0,
+                "İndirme hızında önceki boyut, yeniden başlatma ve eşzamanlı ölçüm");
             var piOutput = "jellyfin|Up 3 days (healthy)\nradarr|Exited (1) 2 minutes ago\neski|Exited (0) 3 months ago\nbot|Up 2 days (unhealthy)\nFAILED:1";
             var pi = PiHealth.Parse(piOutput, new HashSet<string> { "jellyfin", "radarr", "bot" });
             Require(pi.Reachable && pi.Running == 2 && pi.Problems.Count == 3 && !pi.Problems.Any(p => p.StartsWith("eski")),
