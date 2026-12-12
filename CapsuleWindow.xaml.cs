@@ -1045,15 +1045,20 @@ public partial class CapsuleWindow : Window
         if (hiddenByGesture) Hide();
         else PlaceAndCheck();
         PlaceCompanions();
+        if (traceF10) AppLog.Info($"F10 toggle: visible={IsVisible}");
     }
 
+    private readonly bool traceF10 = Environment.GetEnvironmentVariable("KIYAN_TRACE_F10") == "1";
     private bool CanUseVisibilityHotkey() => preferences.VisibilityHotkey && !test && media is not DemoMedia
         && !closing && !keyboardMode && handle != IntPtr.Zero
         && !Screen.AllScreens.Any(screen => Native.HasFullscreen(handle, screen));
 
     private void UpdateVisibilityHotkey()
     {
+        bool registered = visibilityHotkey.Registered;
         visibilityHotkey.Update(handle, CanUseVisibilityHotkey());
+        if (traceF10 && registered != visibilityHotkey.Registered && preferences.HotkeyModifiers == 0 && preferences.HotkeyKey == OverlayHotkey.KeyF10)
+            AppLog.Info($"F10 registered={visibilityHotkey.Registered}, visible={IsVisible}");
         if (visibilityHotkey.RegistrationFailed && hiddenByGesture && preferences.Shake == ShakeSensitivity.Off)
             ToggleOverlayVisibility();
     }

@@ -892,7 +892,7 @@ internal sealed class SettingsWindow : Window
             Text = OverlayHotkey.Describe(p.HotkeyModifiers, p.HotkeyKey), Width = 130, IsReadOnly = true, IsReadOnlyCaretVisible = false,
             Padding = new Thickness(8, 6, 8, 6), Background = Hover, Foreground = Ink, BorderBrush = CardLine, BorderThickness = new Thickness(1),
             FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, Cursor = Cursors.Hand,
-            ToolTip = "Tıklayıp yeni tuş birleşimine basın (ör. Ctrl+Alt+K)"
+            ToolTip = Loc.T("F10 veya tuş birleşimi (ör. Ctrl+Alt+K)")
         };
         box.Template = RoundedTextBox();
         AutomationProperties.SetName(box, "Görünürlük kısayolu");
@@ -909,8 +909,8 @@ internal sealed class SettingsWindow : Window
             if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) modifiers |= 0x2;
             if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) modifiers |= 0x4;
             if (Keyboard.Modifiers.HasFlag(ModifierKeys.Windows)) modifiers |= 0x8;
-            if (modifiers == 0) { box.Text = "Ctrl, Alt veya Win ile"; return; }
             uint virtualKey = (uint)KeyInterop.VirtualKeyFromKey(key);
+            if (!OverlayHotkey.Allows(modifiers, virtualKey)) { box.Text = Loc.T("F10 veya birleşim"); return; }
             host.Update(o => o with { HotkeyModifiers = modifiers, HotkeyKey = virtualKey, VisibilityHotkey = true });
         };
         row.Children.Add(box);

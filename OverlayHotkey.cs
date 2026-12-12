@@ -9,6 +9,8 @@ internal sealed class OverlayHotkey(Func<bool> canInvoke, Action toggle,
 {
     internal const int Message = 0x0312, Id = 0x4B48;
     internal const uint Alt = 0x0001, KeyH = 0x48;
+    internal const uint KeyF10 = 0x79;
+    internal static bool Allows(uint modifiers, uint key) => key != 0 && ((modifiers & 0xf) != 0 || key == KeyF10);
     private const uint NoRepeat = 0x4000;
     private IntPtr attemptedWindow;
     internal bool Registered { get; private set; }
@@ -18,7 +20,7 @@ internal sealed class OverlayHotkey(Func<bool> canInvoke, Action toggle,
     internal void Configure(uint newModifiers, uint newKey)
     {
         newModifiers &= 0x000f;
-        if (newModifiers == 0 || newKey == 0) { newModifiers = Alt; newKey = KeyH; }
+        if (!Allows(newModifiers, newKey)) { newModifiers = Alt; newKey = KeyH; }
         if (newModifiers == modifiers && newKey == key) return;
         IntPtr window = attemptedWindow;
         Dispose();

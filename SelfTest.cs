@@ -1784,6 +1784,25 @@ internal static class SelfTest
                 ComponentDispatcher.RaiseThreadMessage(ref oldChord);
                 Require(toggles == 1 && custom.Registered, "Değiştirilen kısayol yalnız yeni birleşimde çalışır");
             }
+            Require(OverlayHotkey.Describe(0, OverlayHotkey.KeyF10) == "F10"
+                && Enumerable.Range(0, 256).All(k => OverlayHotkey.Allows(0, (uint)k) == (k == 0x79)),
+                "Yalnız F10 tek başına atanabilir");
+            using (var single = new OverlayHotkey(() => true, () => toggles++, _ => true, _ => { }))
+            {
+                single.Configure(0, OverlayHotkey.KeyF10);
+                single.Update(handle, eligible: true);
+                var f10 = new MSG { hwnd = handle, message = OverlayHotkey.Message, wParam = new IntPtr(OverlayHotkey.Id), lParam = new IntPtr(0x79 << 16) };
+                var altF10 = f10 with { lParam = new IntPtr((0x79 << 16) | 1) };
+                ComponentDispatcher.RaiseThreadMessage(ref altF10);
+                Require(toggles == 1, "Alt+F10 tek F10 yerine geçmez");
+                ComponentDispatcher.RaiseThreadMessage(ref f10);
+                Require(toggles == 2, "Tek F10 çalışır");
+                single.Configure(0, 0x41);
+                ComponentDispatcher.RaiseThreadMessage(ref f10);
+                var fallback = f10 with { lParam = new IntPtr((0x48 << 16) | 1) };
+                ComponentDispatcher.RaiseThreadMessage(ref fallback);
+                Require(toggles == 3, "Geçersiz tek tuşta Alt+H korunur");
+            }
             window.SetPreferences(new(LaunchSlots: 6));
             window.UpdateLayout();
             Require(window.ShortcutList.Items.Count == 6, "Hızlı Başlat yuva sayısı artırılabilir");
