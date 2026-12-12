@@ -1239,6 +1239,15 @@ internal static class SelfTest
             window.SetPreferences(new(Tabs: TabAppearance.Hidden));
             window.UpdateLayout();
             Require(window.TabRow.Visibility != Visibility.Visible && window.ClipboardPane.Visibility == Visibility.Visible, "Sekme değiştirici kapatılabilir");
+            Require(CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.None) == 0
+                && CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.Shift) == 0
+                && CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.Control | ModifierKeys.Alt) == 0,
+                "Standart sekme gezinmesi ve diğer birleşimler korunur");
+            window.SetPreferences(new(Tabs: TabAppearance.Hidden, TimerTabOn: false));
+            window.CycleWorkspace(CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.Control | ModifierKeys.Shift));
+            Require(window.MediaPane.IsVisible, "Ctrl+Shift+Tab gizli çubukta kapalı sekmeyi atlar");
+            window.CycleWorkspace(CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.Control));
+            Require(window.ClipboardPane.IsVisible, "Ctrl+Tab gizli çubukta sonraki etkin sekmeye geçer");
             window.ClipSearch.Text = "zzz-bulunmaz";
             Require(window.ClipList.Items.Count == 0, "Pano araması süzer");
             window.ClipSearch.Text = "";

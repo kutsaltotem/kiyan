@@ -24,7 +24,15 @@ public partial class CapsuleWindow
         UpdateVisibilityHotkey();
         Native.AllowActivation(handle, true);
         if (!Activate()) { EndKeyboardMode(); return; }
-        Keyboard.Focus(Array.Find(workspace, item => item.Pane.Visibility == Visibility.Visible).Tab ?? (IInputElement)Header);
+        FocusWorkspace();
+    }
+
+    private void FocusWorkspace()
+    {
+        var current = Array.Find(workspace, item => item.Pane.Visibility == Visibility.Visible);
+        if (current.Tab is { IsVisible: true }) Keyboard.Focus(current.Tab);
+        else if (current.Pane is null || !current.Pane.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)))
+            Keyboard.Focus(Header);
     }
 
     private void EndKeyboardMode(bool returnFocus = false)
@@ -40,10 +48,24 @@ public partial class CapsuleWindow
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(PlaceAndCheck));
     }
 
+    internal static int WorkspaceDirection(Key key, ModifierKeys modifiers) => key != Key.Tab ? 0 : modifiers switch
+    {
+        ModifierKeys.Control => 1,
+        ModifierKeys.Control | ModifierKeys.Shift => -1,
+        _ => 0
+    };
+
     private void KeyboardCommand(object sender, KeyEventArgs e)
     {
         if (!keyboardMode) return;
-        if (e.Key == Key.Escape)
+        int direction = WorkspaceDirection(e.Key, Keyboard.Modifiers);
+        if (direction != 0)
+        {
+            CycleWorkspace(direction);
+            FocusWorkspace();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
         {
             EndKeyboardMode(returnFocus: true);
             e.Handled = true;

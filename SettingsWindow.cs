@@ -356,7 +356,7 @@ internal sealed class SettingsWindow : Window
         if (!host.IsDemo)
             yield return Card("Windows Başlangıcında Çalıştır", "Windows'a giriş yaptığınızda Kiyan otomatik olarak başlar (yalnız bu kullanıcı).",
                 Toggle(Startup.IsEnabled(), host.SetStartup), "otomatik başlangıç");
-        yield return Card("Klavye ile Kullan", "Tab ile gezin, sekmelerde ok tuşlarını kullanın, Esc ile odağı bırakın.",
+        yield return Card("Klavye ile Kullan", "Tab ile gezin. Sekme çubuğu gizliyken de Ctrl+Tab ile ileri, Ctrl+Shift+Tab ile geri gidin. Esc ile odağı bırakın.",
             PillButton("Klavye modunu başlat", host.KeyboardMode));
     }
 
