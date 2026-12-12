@@ -151,7 +151,7 @@ public partial class CapsuleWindow : Window
         };
         audioTimer.Tick += (_, _) => RefreshAudio();
         peakTimer.Tick += (_, _) => RefreshPeak();
-        timerRefresh.Tick += (_, _) => RefreshTimer();
+        timerRefresh.Tick += (_, _) => RefreshTimer(periodic: true);
         layoutCheck.Tick += (_, _) =>
         {
             layoutCheck.Stop();

@@ -449,6 +449,15 @@ internal static class SelfTest
             Click(window.TimerToggle);
             elapsed += TimeSpan.FromSeconds(750);
             window.RefreshTimer();
+            var pausedGlyph = Ui.GetIcon(window.TimerToggle);
+            Require(pausedGlyph is { IsFrozen: true } && ReferenceEquals(pausedGlyph, Glyphs.Parse(Glyphs.Pause)),
+                "Zaman düğmesi paylaşılan donmuş simgeyi kullanır");
+            elapsed += TimeSpan.FromMilliseconds(100);
+            window.RefreshTimer(periodic: true);
+            Require(window.CountdownMeter.Value > 50 && ReferenceEquals(pausedGlyph, Ui.GetIcon(window.TimerToggle)),
+                "Ara karede simge aynı kalırken ilerleme güncellenir");
+            elapsed -= TimeSpan.FromMilliseconds(100);
+            window.RefreshTimer(periodic: true);
             Require(window.TimerTime.Text == "12:30" && window.CountdownMeter.Value == 50, "Geri sayımın yarısı");
             await Task.Delay(60);
             Require(window.CountdownMeter.Template.FindName("PART_Indicator", window.CountdownMeter) is Border { ActualWidth: > 100 },

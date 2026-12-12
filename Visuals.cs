@@ -220,11 +220,19 @@ internal static class Glyphs
     internal const string Sun = "M 10,6.5 A 3.5,3.5 0 1 1 9.99,6.5 M 10,1 V 3 M 10,17 V 19 M 1,10 H 3 M 17,10 H 19 M 3.6,3.6 L 5,5 M 15,15 L 16.4,16.4 M 3.6,16.4 L 5,15 M 15,5 L 16.4,3.6";
     internal const string Edit = "M 3,17 L 4,13 L 13,4 L 16,7 L 7,16 Z M 11.5,5.5 L 14.5,8.5";
 
+    // Donmuş çizimler farklı düğmeler ve Dispatcher iş parçacıkları arasında paylaşılabilir.
+    private static readonly Dictionary<string, Geometry> icons = new(StringComparer.Ordinal);
+
     internal static Geometry Parse(string data)
     {
-        var geometry = Geometry.Parse(data);
-        geometry.Freeze();
-        return geometry;
+        lock (icons)
+        {
+            if (icons.TryGetValue(data, out var cached)) return cached;
+            var geometry = Geometry.Parse(data);
+            geometry.Freeze();
+            if (icons.Count < 128) icons.Add(data, geometry);
+            return geometry;
+        }
     }
 }
 

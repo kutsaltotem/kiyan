@@ -87,7 +87,7 @@ public partial class CapsuleWindow
     private void ToggleTimer(object sender, RoutedEventArgs e) { timer.Toggle(); RefreshTimer(); }
     private void AddLap(object sender, RoutedEventArgs e) { timer.Lap(); RefreshTimer(); }
 
-    internal void RefreshTimer()
+    internal void RefreshTimer(bool periodic = false)
     {
         timer.Tick();
         var value = timer.Display;
@@ -98,6 +98,7 @@ public partial class CapsuleWindow
         string display = countdown ? FormatTime(Math.Ceiling(value.TotalSeconds)) : FormatStopwatch(value);
 
         string label = pomodoro == 0 ? Loc.T("Zaman") : PomodoroBreak ? Loc.T("Mola") : Loc.T("Odak");
+        string? previousHeader = countdownHeader;
         countdownHeader = !countdown ? null : complete && pomodoro == 0 ? Loc.T("Zaman · Süre doldu")
             : timer.Running || started ? $"{label} · {display}" : null;
         if (complete && !completionAnnounced)
@@ -107,15 +108,19 @@ public partial class CapsuleWindow
             if (pomodoro > 0) { Dispatcher.BeginInvoke(new Action(AdvancePomodoro)); return; }
         }
         else if (!complete) completionAnnounced = false;
-        if (IsVisible) UpdateHeaderText();
+        if (IsVisible && (!periodic || previousHeader != countdownHeader)) UpdateHeaderText();
         // Tam ekran veya kullanıcı gizlemesi geri sayım ve mola geçişini durdurmaz.
         var interval = TimeSpan.FromMilliseconds(showTimer ? 50 : IsVisible ? 250 : 1000);
         if (timerRefresh.Interval != interval) timerRefresh.Interval = interval;
         timerRefresh.IsEnabled = !closing && timer.Running && (showTimer || countdown);
         if (!showTimer) return;
 
-        TimerTime.Text = display;
+        if (TimerTime.Text != display) TimerTime.Text = display;
+        if (timer.Target is { } target)
+            CountdownMeter.Value = Math.Clamp((1 - value.TotalMilliseconds / target.TotalMilliseconds) * 100, 0, 100);
         TimerTime.FontSize = countdown ? 34 : display.Length > 9 ? 24 : 28;
+        // Kullanıcı eylemleri ve bitiş tam güncelleme yapar. Ara karelerde yalnız süre ve çubuk değişir.
+        if (periodic && timer.Running) return;
         TimerToggle.Content = timer.Running ? Loc.T("Duraklat") : started ? Loc.T("Sürdür") : Loc.T("Başlat");
         Ui.SetIcon(TimerToggle, Glyphs.Parse(timer.Running ? Glyphs.Pause : Glyphs.Play));
         Ui.SetFilled(TimerToggle, !timer.Running);
@@ -130,8 +135,6 @@ public partial class CapsuleWindow
         CountdownMode.SetResourceReference(ForegroundProperty, countdown ? "AccentInk" : "Ink");
         StopwatchMode.SetResourceReference(BackgroundProperty, countdown ? "ControlFill" : "Accent");
         StopwatchMode.SetResourceReference(ForegroundProperty, countdown ? "Ink" : "AccentInk");
-        if (timer.Target is { } target)
-            CountdownMeter.Value = Math.Clamp((1 - value.TotalMilliseconds / target.TotalMilliseconds) * 100, 0, 100);
 
         string status = complete ? Loc.T("Süre doldu") : timer.Running ? Loc.T("Sürüyor") : started ? Loc.T("Duraklatıldı") : Loc.T("Hazır");
         if (TimerStatus.Text != status)
