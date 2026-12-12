@@ -482,7 +482,22 @@ internal static class SelfTest
                 && !window.TimerToggle.IsEnabled, "Geri sayım bitti");
             Click(window.TimerReset);
             Require(window.TimerStatus.Text == "Hazır" && window.CountdownMeter.Value == 0, "Geri sayım sıfırlanır");
+            Click(window.TimerToggle);
+            elapsed += TimeSpan.FromSeconds(30);
+            Click(window.AddMinuteButton);
+            Require(window.TimerTime.Text == "25:30" && window.TimerStatus.Text == "Sürüyor"
+                && AutomationProperties.GetName(window.AddMinuteButton) == "Geri sayıma bir dakika ekle",
+                "Bir dakika eklemek çalışan sayacı durdurmaz");
+            Click(window.TimerToggle);
+            Click(window.AddMinuteButton);
+            elapsed += TimeSpan.FromMinutes(1);
+            window.RefreshTimer();
+            Require(window.TimerTime.Text == "26:30" && window.TimerStatus.Text == "Duraklatıldı",
+                "Bir dakika eklemek duraklatılmış sayacı başlatmaz");
+            Click(window.TimerReset);
+            Require(window.TimerTime.Text == "25:00" && !window.AddMinuteButton.IsVisible, "Sıfırla ilk süreye döner");
             Click(window.PomodoroPreset);
+            Require(!window.AddMinuteButton.IsVisible, "Pomodoro süreleri sabit kalır");
             Click(window.MediaTab);
             elapsed += TimeSpan.FromMinutes(25);
             for (int wait = 0; wait < 40 && !window.PomodoroBreak; wait++) await Task.Delay(50);

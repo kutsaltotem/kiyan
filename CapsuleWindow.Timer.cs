@@ -85,6 +85,13 @@ public partial class CapsuleWindow
         BeginPomodoroStep(next);
     }
     private void ToggleTimer(object sender, RoutedEventArgs e) { timer.Toggle(); RefreshTimer(); }
+    private void ExtendCountdown(object sender, RoutedEventArgs e)
+    {
+        if (pomodoro != 0) return;
+        timer.AddMinute();
+        RefreshTimer();
+    }
+
     private void AddLap(object sender, RoutedEventArgs e) { timer.Lap(); RefreshTimer(); }
 
     internal void RefreshTimer(bool periodic = false)
@@ -125,6 +132,7 @@ public partial class CapsuleWindow
         Ui.SetIcon(TimerToggle, Glyphs.Parse(timer.Running ? Glyphs.Pause : Glyphs.Play));
         Ui.SetFilled(TimerToggle, !timer.Running);
         TimerToggle.IsEnabled = !complete;
+        AddMinuteButton.Visibility = pomodoro == 0 && timer.CanExtend ? Visibility.Visible : Visibility.Collapsed;
         LapButton.Visibility = countdown ? Visibility.Collapsed : Visibility.Visible;
         LapButton.IsEnabled = timer.Running && timer.Laps.Count < TimerState.MaxLaps;
         LapPanel.Visibility = countdown ? Visibility.Collapsed : Visibility.Visible;

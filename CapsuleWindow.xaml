@@ -636,6 +636,9 @@
                 <Button x:Name="TimerToggle" Style="{StaticResource Round}" Width="34" Height="34" Padding="11" Content="Başlat"
                         Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentInk}" Margin="0,0,8,0" Click="ToggleTimer"
                         local:Ui.Icon="M 6,3 L 17,10 L 6,17 Z" local:Ui.Filled="True"/>
+                <Button x:Name="AddMinuteButton" Style="{StaticResource Chip}" Height="30" Content="+1 dk" Margin="0,0,8,0"
+                        ToolTip="Geri sayıma bir dakika ekle" AutomationProperties.Name="Geri sayıma bir dakika ekle"
+                        Visibility="Collapsed" Click="ExtendCountdown"/>
                 <Button x:Name="LapButton" Style="{StaticResource Round}" Width="34" Height="34" Padding="10" Content="Tur" Margin="0,0,8,0" Click="AddLap"
                         local:Ui.Icon="M 4,19 V 2 M 4,3 H 15 L 12.5,7 L 15,11 H 4"/>
                 <Button x:Name="TimerReset" Style="{StaticResource Round}" Width="34" Height="34" Padding="10" Content="Sıfırla" Click="ResetTimer"

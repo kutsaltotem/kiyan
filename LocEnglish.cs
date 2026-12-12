@@ -55,6 +55,7 @@ internal static partial class Loc
         ["Tercih bu oturum için geçerli"] = "Preference applies to this session",
 
         // Zaman
+        ["+1 dk"] = "+1 min", ["Geri sayıma bir dakika ekle"] = "Add one minute to the countdown",
         ["Zamanlayıcı"] = "Timer", ["Kronometre"] = "Stopwatch", ["Başlat"] = "Start", ["Sürdür"] = "Resume", ["Sıfırla"] = "Reset",
         ["Tur süresi"] = "Lap time", ["Toplam süre ile tur süresi arasında geçiş yap"] = "Switch between total and lap times",
         ["Tur"] = "Lap", ["Turlar"] = "Laps", ["Henüz tur yok"] = "No laps yet", ["Kronometre tur listesi"] = "Stopwatch lap list",
