@@ -246,6 +246,7 @@ internal static partial class Loc
         ["Kurulum tamamlanamadı: "] = "Installation couldn't finish: ",
         ["Kiyan bu bilgisayardan kaldırılsın mı? Başlat menüsü ve masaüstü kısayolları, başlangıç girdisi ve kurulum klasörü silinir.\n\nAyarlarını da silmek için Evet, ayarları saklamak için Hayır seç."] =
             "Remove Kiyan from this PC? The Start menu and desktop shortcuts, the startup entry and the install folder are deleted.\n\nChoose Yes to also delete your settings, No to keep them.",
+        ["Toplam süreyi göster"] = "Show total duration", ["Kalan süreyi göster"] = "Show time remaining",
         ["Pil yok · AC güç"] = "No battery · AC power", ["Şarjda"] = "Charging", ["Pil"] = "Battery", ["Kalan süre"] = "Time remaining",
         ["Boştaki Kapsül Bileşeni"] = "Idle Capsule Widget", ["Medya yokken küçük kapsülün içinde hangi bilginin gösterileceğini seçin."] = "Choose what the small capsule shows when no media is playing.",
         ["Saat"] = "Clock", ["İşlemci"] = "CPU", ["Yok"] = "None",

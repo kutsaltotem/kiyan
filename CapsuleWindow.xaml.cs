@@ -45,6 +45,7 @@ public partial class CapsuleWindow : Window
     private bool autoPopup;
     private long lastPopup = long.MinValue / 2;
     private double trackDuration;
+    private bool showTotalDuration;
     private int trackSources;
     private OverlayPreferences preferences = new();
     private IntPtr handle;
@@ -298,11 +299,24 @@ public partial class CapsuleWindow : Window
         UpdateRemaining(e.NewValue);
     }
 
+    private void ToggleTimeMode(object sender, RoutedEventArgs e)
+    {
+        showTotalDuration = !showTotalDuration;
+        UpdateRemaining(Timeline.Value);
+    }
+
     private void UpdateRemaining(double position)
     {
         if (TimeTotal is null) return;
-        TimeTotal.Text = trackDuration <= 0 ? "0:00" : "-" + FormatTime(Math.Max(0, trackDuration - position));
-        TimeTotal.ToolTip = trackDuration <= 0 ? null : Loc.T("Toplam ") + FormatTime(trackDuration);
+        TimeMode.IsEnabled = trackDuration > 0;
+        string total = FormatTime(trackDuration);
+        string remaining = FormatTime(Math.Max(0, trackDuration - position));
+        TimeTotal.Text = trackDuration <= 0 ? "0:00" : showTotalDuration ? total : "-" + remaining;
+        string label = Loc.T(showTotalDuration ? "Toplam" : "Kalan süre");
+        string action = Loc.T(showTotalDuration ? "Kalan süreyi göster" : "Toplam süreyi göster");
+        AutomationProperties.SetName(TimeMode, $"{label} {TimeTotal.Text}");
+        AutomationProperties.SetHelpText(TimeMode, TimeMode.IsEnabled ? action : "");
+        TimeMode.ToolTip = !TimeMode.IsEnabled ? null : $"{action} · {(showTotalDuration ? remaining : total)}";
     }
 
     internal static string FormatTime(double seconds)

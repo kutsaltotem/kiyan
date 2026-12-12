@@ -32,7 +32,7 @@ Bildirim alanındaki Kiyan simgesine sol tıklamak Ayarlar'ı açar. Sağ tık m
 - Yuvarlak albüm kapağı vurgu halkasıyla gösterilir; kapağa tıklamak eşleşen oynatıcıyı öne getirir.
 - Parça adının altındaki **kaynak rozeti** (ör. *Edge*, *Spotify*) oynatıcının adını gösterir. Birden fazla Windows medya oturumu varsa rozete tıklamak sonrakine geçer.
 - Sağdaki ekolayzer, varsayılan ses aygıtının karışık çıkışını Windows ses seviyesi uygulanmadan önce ölçer. Panel kapalıyken örnekleme durur.
-- Zaman çizgisinde geçen süre solda, kalan süre sağda (`-2:37`) görünür. Oynatıcı destekliyorsa sürükleyerek konum değiştirebilirsin. **Ayarlar → Ada Sekmeleri → İlerleme Çubuğu Stili** ile *Klasik Çizgi* veya oynarken hareket eden *Dalgalı* seçilebilir.
+- Zaman çizgisinde geçen süre solda, kalan süre sağda (`-2:37`) görünür. Sağdaki süreye tıklayarak veya klavye modunda düğmeye gelip Enter’a basarak toplam süreyle kalan süre arasında geçiş yapabilirsin. Bu seçim uygulama kapanana kadar korunur. Oynatıcı destekliyorsa sürükleyerek konum değiştirebilirsin. **Ayarlar → Ada Sekmeleri → İlerleme Çubuğu Stili** ile *Klasik Çizgi* veya oynarken hareket eden *Dalgalı* seçilebilir.
 - Alt satır: solda Hızlı Başlat uygulamaları, ortada önceki / oynat-duraklat / sonraki, sağda ses ve ayarlar. Oynat düğmesine sağ tıklamak **Durdur** ve **Sonraki medya kaynağı** seçeneklerini açar.
 - Ses düğmesi açılır bir ses denetimi gösterir (sessize al, kaydırıcı, yüzde). Ses düğmesi veya kaydırıcı üzerindeyken tekerlek iki puanlık adımlarla çalışır.
 

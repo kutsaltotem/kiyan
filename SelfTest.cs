@@ -365,7 +365,18 @@ internal static class SelfTest
             var seekPeer = UIElementAutomationPeer.CreatePeerForElement(window.Timeline);
             Require(seekPeer.GetName() == "Parça konumu", "Zaman çizgisinin erişilebilir adı");
             ((IRangeValueProvider)seekPeer.GetPattern(PatternInterface.RangeValue)).SetValue(95);
-            Require(window.TimeCurrent.Text == "1:35", "Sarma komutu");
+            Require(window.TimeCurrent.Text == "1:35" && window.TimeTotal.Text == "-1:30", "Sarma komutu");
+            window.UpdateLayout();
+            CaptureTheme("kiyan-kalan-sure.png");
+            Click(window.TimeMode);
+            window.UpdateLayout();
+            Require(window.TimeTotal.Text == "3:05" && AutomationProperties.GetHelpText(window.TimeMode) == "Kalan süreyi göster",
+                "Toplam süre ve erişilebilir mod açıklaması");
+            CaptureTheme("kiyan-toplam-sure.png");
+            await window.RefreshAsync();
+            Require(window.TimeTotal.Text == "3:05" && window.Timeline.Value == 95, "Yenilemede süre seçimi ve konum korunur");
+            Click(window.TimeMode);
+            Require(window.TimeTotal.Text == "-1:30", "Kalan süreye dönüş");
             Click(window.Source);
             Require(window.TrackTitle.Text == "Akşam Sinyali", "Kaynak değişimi");
             Click(window.OpenPlayer);
@@ -1139,7 +1150,7 @@ internal static class SelfTest
             demoMedia.HasSession = false;
             await window.RefreshAsync();
             Require(window.LyricLines.Count == 0 && window.CurrentLyric is null && window.LyricText.Text == ""
-                && !window.MediaAvailable && window.TimeTotal.Text == "0:00", "Oturum bittiğinde söz ve süre temizlenir");
+                && !window.MediaAvailable && !window.TimeMode.IsEnabled && window.TimeTotal.Text == "0:00", "Oturum bittiğinde söz ve süre temizlenir");
             demoMedia.HasSession = true;
             await window.RefreshAsync();
             window.SetPreferences(new());

@@ -489,7 +489,23 @@
                     Style="{StaticResource SeekClassic}" VerticalAlignment="Center" AutomationProperties.Name="Parça konumu"
                     PreviewMouseLeftButtonUp="SeekByMouse" PreviewKeyUp="SeekByKey" ValueChanged="PositionChanged"
                     PreviewMouseWheel="SeekByWheel" ToolTip="Tekerlekle 5 saniye ileri / geri sar"/>
-            <TextBlock x:Name="TimeTotal" Margin="8,0,0,0" Grid.Column="2" Text="0:00" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+            <Button x:Name="TimeMode" Grid.Column="2" Click="ToggleTimeMode" Cursor="Hand" IsEnabled="False"
+                    FocusVisualStyle="{StaticResource KiyanFocus}" ToolTip="Toplam süreyi göster">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border Background="Transparent" Padding="8,0,0,0">
+                    <ContentPresenter HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+              <Button.Style>
+                <Style TargetType="Button"><Setter Property="Foreground" Value="{DynamicResource MutedInk}"/></Style>
+              </Button.Style>
+              <TextBlock x:Name="TimeTotal" Text="0:00" FontSize="11.5" FontWeight="SemiBold"/>
+            </Button>
           </Grid>
 
           <Grid x:Name="ControlRow" Grid.Row="3" Grid.ColumnSpan="3" VerticalAlignment="Center">
