@@ -80,7 +80,7 @@ internal sealed class TrayIcon : IDisposable
                 var item = new ToolStripMenuItem($"%{level}") { Checked = Math.Abs(monitor.Percent - level) < 3, ForeColor = DarkRenderer.Ink };
                 var chosen = monitor;
                 item.Click += (_, _) => window.Dispatcher.BeginInvoke(new Action(async () =>
-                    await window.SetMonitorBrightnessAsync(chosen.Index, chosen.Name, level)));
+                    await window.SetMonitorBrightnessAsync(chosen, level)));
                 brightness.DropDownItems.Add(item);
             }
             brightness.DropDown.BackColor = DarkRenderer.Back;

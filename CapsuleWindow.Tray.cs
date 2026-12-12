@@ -21,6 +21,7 @@ public partial class CapsuleWindow
         Loaded += (_, _) =>
         {
             if (IsDemo || tray is not null) return;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += MonitorBrightness.DisplaysChanged;
             try { tray = new TrayIcon(this); }
             catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { tray = null; }
             if (tray is not null && !preferences.TrayHintShown)
@@ -30,7 +31,13 @@ public partial class CapsuleWindow
                     SetPreferences(preferences with { TrayHintShown = true });
                 }));
         };
-        Closed += (_, _) => { mirror?.Close(); tray?.Dispose(); tray = null; };
+        Closed += (_, _) =>
+        {
+            if (!IsDemo) Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= MonitorBrightness.DisplaysChanged;
+            mirror?.Close();
+            tray?.Dispose();
+            tray = null;
+        };
     }
 
     internal void ToggleLockOpen()
@@ -65,12 +72,17 @@ public partial class CapsuleWindow
     }
 
     /// <summary>Harici monitör parlaklığı (DDC/CI) ve Kiyan parlaklık göstergesi.</summary>
-    internal async System.Threading.Tasks.Task SetMonitorBrightnessAsync(int index, string name, int percent)
+    internal async System.Threading.Tasks.Task SetMonitorBrightnessAsync(ExternalMonitor monitor, int percent)
     {
         if (IsDemo) return;
-        bool done = await MonitorBrightness.SetAsync(index, percent);
+        bool done = await MonitorBrightness.SetAsync(monitor, percent);
         SettingsWindow.ForgetMonitors();
-        if (!done) { AppLog.Info($"DDC/CI parlaklık ayarlanamadı: {name}"); return; }
+        if (!done)
+        {
+            AppLog.Info($"DDC/CI parlaklık ayarlanamadı: {monitor.Name}");
+            ShowNotice(Glyphs.Sun, Loc.T("Parlaklık değişmedi. Ekranı yeniden seç."), milliseconds: 3500);
+            return;
+        }
         if (preferences.BrightnessOsd && !expanded) ShowNotice(Glyphs.Sun, Loc.T("Parlaklık") + $"  %{percent}", percent);
     }
 

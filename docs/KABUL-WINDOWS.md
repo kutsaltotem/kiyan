@@ -112,3 +112,7 @@ Tam ekranda gizleme açıkken bir Kiyan menüsü açık halde FC27'ye geç. Kaps
 ### Hızlı Başlat klavye erişimi
 
 Klavye modunda Hızlı Başlat sekmesine geç. Birinci yuvaya bir deneme klasörü yerleştir, Ctrl+1'e basılı tut. Klasör bir kez açılmalı. Sayısal tuş takımı da Num Lock açıkken çalışmalı. Ctrl+0 onuncu yuvayı seçer. Boş veya gizli yuva, başka sekme ve AltGr ile işlem yapılmamalı.
+
+### Harici monitör parlaklığı
+
+İki DDC/CI ekranının başlangıç değerlerini not et. Ekranlar sayfası açıkken birini çıkar. Eski satırdan parlaklık değiştirmeyi dene. Bağlı kalan ekranın değeri değişmemeli. Sayfayı veya tepsi menüsünü yeniden aç. İki ekranı bağlayıp doğru monitörü seçerek küçük bir değişiklik yap ve ilk değeri geri yükle.

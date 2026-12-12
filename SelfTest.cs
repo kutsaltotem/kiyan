@@ -126,6 +126,12 @@ internal static class SelfTest
             Require(Native.Covers(left, 0, right, bottom, left, 0, right, bottom), "İkinci ekranda tam ekran");
             Require(!Native.Covers(left, 0, right, bottom, 0, 0, 2560, 1440), "Ana ekran ikinci ekrana karışmaz");
             Require(!Native.Covers(left, 0, right, bottom, left, 0, right, 1032), "Çalışma alanı tam ekran sayılmaz");
+            var panelDdc = new ExternalMonitor(1, "Panel", "D2", 10, 60, 110, (IntPtr)42, 0, 7);
+            Require(panelDdc.Percent == 50 && panelDdc.Matches((IntPtr)42, "D2", 0, "Panel", 7)
+                && !panelDdc.Matches((IntPtr)41, "D1", 0, "Panel", 7)
+                && !panelDdc.Matches((IntPtr)42, "D2", 1, "Panel", 7)
+                && !panelDdc.Matches((IntPtr)42, "D2", 0, "Panel", 8),
+                "DDC hedefi ekran sırasına göre başka panele kaymaz");
             var workLeft = new System.Drawing.Rectangle(-1920, -104, 1920, 1032);
             Require(Native.Adjacent(workLeft, new(-120, 882, 120, 46), DockEdge.Bottom, 390, 255, 12) == new System.Drawing.Point(-390, 615)
                 && Native.Adjacent(workLeft, new(-1920, -104, 120, 46), DockEdge.Top, 260, 170, 8) == new System.Drawing.Point(-1920, -50)

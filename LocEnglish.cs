@@ -315,6 +315,7 @@ internal static partial class Loc
         ["Ağ gecikmesi yüksek"] = "High network latency", ["İnternet bağlantısı kesildi"] = "Internet connection lost", ["İnternet geri geldi"] = "Internet is back",
         ["Güncelleme bitti"] = "Update finished", ["İndirme bitti"] = "Download finished", ["Steam güncelliyor"] = "Steam updating", ["Steam indiriyor"] = "Steam downloading",
         ["Kayıt sürüyor"] = "Recording", ["Anlık tekrar kaydedildi"] = "Instant replay saved", ["Kayıt kaydedildi"] = "Recording saved", [" · tıkla: klasörü aç"] = " · click: open folder",
+        ["Parlaklık değişmedi. Ekranı yeniden seç."] = "Brightness unchanged. Select the display again.",
         ["DDC/CI ile monitörün kendi parlaklığı. Kaydırıcıyı bırakınca uygulanır."] = "The monitor's own brightness via DDC/CI. Applied when you release the slider.",
         ["Raspberry Pi Servis Sağlığı"] = "Raspberry Pi Service Health", ["Pi Sunucusu"] = "Pi Host", ["SSH yapılandırmandaki takma ad."] = "Alias from your SSH configuration.",
         ["Otomatik"] = "Automatic", ["~/.ssh/config içinde bulunamadı"] = "not found in ~/.ssh/config",

@@ -272,10 +272,9 @@ internal sealed class SettingsWindow : Window
             Toggle(host.Preferences.FollowCursor, value => host.Update(o => o with { FollowCursor = value })), "monitör imleç");
         foreach (var monitor in CachedMonitors())
         {
-            int ddcIndex = monitor.Index;
             string name = monitor.Name;
             yield return Card(Loc.T("Parlaklık") + " · " + name, Loc.T("DDC/CI ile monitörün kendi parlaklığı. Kaydırıcıyı bırakınca uygulanır."),
-                SliderControl(0, 100, monitor.Percent, value => $"%{value}", value => host.SetMonitorBrightness(ddcIndex, name, value)),
+                SliderControl(0, 100, monitor.Percent, value => $"%{value}", value => host.SetMonitorBrightness(monitor, value)),
                 "parlaklık monitör ddc ekran");
         }
         internalBrightness ??= BrightnessWatcher.Read() ?? -1;
@@ -301,12 +300,14 @@ internal sealed class SettingsWindow : Window
 
     private static IReadOnlyList<ExternalMonitor> monitorCache = [];
     private static DateTime monitorCacheTime;
+    private static int monitorGeneration;
 
     /// <summary>DDC çağrıları yavaş; ayar sayfası her yenilendiğinde değil, en fazla 30 sn'de bir okunur.</summary>
     internal static IReadOnlyList<ExternalMonitor> CachedMonitors()
     {
-        if (DateTime.Now - monitorCacheTime > TimeSpan.FromSeconds(30))
+        if (monitorGeneration != MonitorBrightness.Generation || DateTime.Now - monitorCacheTime > TimeSpan.FromSeconds(30))
         {
+            monitorGeneration = MonitorBrightness.Generation;
             monitorCache = MonitorBrightness.List();
             monitorCacheTime = DateTime.Now;
         }
