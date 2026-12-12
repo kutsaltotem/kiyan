@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
 
 namespace Kiyan;
 
@@ -47,6 +48,44 @@ public partial class CapsuleWindow
         if (TopActivity?.Click is not { } click) return;
         e.Handled = true;
         click();
+    }
+
+    internal void FillActivityList(ItemsControl list)
+    {
+        foreach (var activity in orderedActivities)
+        {
+            var row = new MenuItem
+            {
+                Header = new TextBlock { Text = activity.Detail, TextWrapping = TextWrapping.Wrap, MaxWidth = 360 },
+                StaysOpenOnClick = activity.Click is null
+            };
+            AutomationProperties.SetName(row, activity.Detail);
+            if (activity.Click is not null)
+                row.Click += (_, _) =>
+                {
+                    if (activities.TryGetValue(activity.Id, out var current) && current == activity)
+                        current.Click?.Invoke();
+                };
+            list.Items.Add(row);
+        }
+    }
+
+    private void AddActivityMenu(ContextMenu menu)
+    {
+        if (orderedActivities.Length == 0) return;
+        var list = new MenuItem { Header = Loc.T("Canlı Etkinlikler") + $" ({orderedActivities.Length})",
+            InputGestureText = "Ctrl+Shift+A" };
+        FillActivityList(list);
+        menu.Items.Add(list);
+    }
+
+    private void OpenActivityList()
+    {
+        var menu = TrackMenu(new ContextMenu { PlacementTarget = Panel,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom });
+        AutomationProperties.SetName(menu, Loc.T("Canlı Etkinlikler"));
+        FillActivityList(menu);
+        menu.IsOpen = true;
     }
 
     private void RenderActivityChip(bool horizontalCompact, bool headerBusy)

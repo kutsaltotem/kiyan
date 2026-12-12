@@ -1013,6 +1013,19 @@ internal static class SelfTest
             window.ClearActivity("steam:1");
             window.ClearNotice();
             Require(window.Activities.Count == 0 && !window.ActivityChip.IsVisible, "Etkinlikler temizlenir");
+            int activityClicks = 0;
+            for (int priority = 1; priority <= 5; priority++)
+                window.SetActivity(new("test-" + priority, Glyphs.Timer, priority.ToString(), $"Test {priority}", priority,
+                    Click: () => activityClicks++));
+            var allActivities = new ContextMenu();
+            window.FillActivityList(allActivities);
+            var lastActivity = (MenuItem)allActivities.Items[4];
+            Require(window.ActivityStrip.Children.Count == 4 && allActivities.Items.Count == 5
+                && AutomationProperties.GetName(lastActivity) == "Test 1", "Etkinlik listesi şeride sığmayan satırı içerir");
+            lastActivity.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            for (int index = 1; index <= 5; index++) window.ClearActivity("test-" + index);
+            lastActivity.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(activityClicks == 1, "Sona eren etkinliğin eski menü eylemi çalışmaz");
             var steamFile = Path.Combine(folder, "appmanifest_1.acf");
             File.WriteAllText(steamFile, "\"AppState\"\n{\n\"appid\"\t\t\"1\"\n\"name\"\t\t\"Deneme\"\n\"StateFlags\"\t\t\"1026\"\n\"BytesToDownload\"\t\t\"1000\"\n\"BytesDownloaded\"\t\t\"250\"\n}");
             Require(SteamWatch.Parse(steamFile) is { Percent: 25, Updating: false, Name: "Deneme" }, "Steam appmanifest okuma");

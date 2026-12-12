@@ -288,6 +288,7 @@ public partial class CapsuleWindow : Window
         stop.Click += async (_, _) => await ChangeAsync(() => media.SendAsync(MediaAction.Stop));
         menu.Items.Add(stop);
         AddPlaybackModes(menu);
+        AddActivityMenu(menu);
         var source = new MenuItem { Header = Loc.T("Sonraki medya kaynağı"), IsEnabled = trackSources > 1 };
         source.Click += async (_, _) => await ChangeAsync(media.NextSourceAsync);
         menu.Items.Add(source);

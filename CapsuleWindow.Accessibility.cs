@@ -59,7 +59,12 @@ public partial class CapsuleWindow
     {
         if (!keyboardMode) return;
         int direction = WorkspaceDirection(e.Key, Keyboard.Modifiers);
-        if (direction != 0)
+        if (e.Key == Key.A && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && orderedActivities.Length > 0)
+        {
+            OpenActivityList();
+            e.Handled = true;
+        }
+        else if (direction != 0)
         {
             CycleWorkspace(direction);
             FocusWorkspace();

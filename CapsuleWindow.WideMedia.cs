@@ -214,6 +214,7 @@ public partial class CapsuleWindow
         stop.Click += (_, _) => StopTrack(Stop, new RoutedEventArgs());
         menu.Items.Add(stop);
         AddPlaybackModes(menu);
+        AddActivityMenu(menu);
         if (preferences.MusicRadarOn)
         {
             var radar = new MenuItem { Header = RadarAction };
