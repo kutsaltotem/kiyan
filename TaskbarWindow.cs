@@ -38,7 +38,11 @@ internal sealed class TaskbarWindow : Window
     private readonly StackPanel row = new();
     private readonly StackPanel apps = new();
     private readonly TextBlock clock = new() { Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
-    private readonly Grid mediaSlot = new();
+    private readonly StackPanel mediaSlot = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly Ellipse mediaArt = new() { Width = 26, Height = 26, Stroke = Mint, StrokeThickness = 1.4, Margin = new Thickness(4, 2, 4, 2) };
+    private readonly Path mediaGlyph = new() { Width = 10, Height = 10, Stretch = Stretch.Uniform, Stroke = Brushes.Black, StrokeThickness = 1.8 };
+    internal Button MediaButton { get; } = new() { Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(2) };
+    private TaskbarMedia? displayedMedia;
     private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private readonly ScaleTransform scale = new(1, 1);
     private PreviewWindow? preview;
@@ -66,6 +70,14 @@ internal sealed class TaskbarWindow : Window
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+        MediaButton.Content = new Grid
+        {
+            Width = 28, Height = 28,
+            Children = { new Ellipse { Fill = Mint }, mediaGlyph }
+        };
+        MediaButton.Click += (_, _) => { if (displayedMedia is not null) this.togglePlay(); };
+        mediaSlot.Children.Add(mediaArt);
+        mediaSlot.Children.Add(MediaButton);
         shell.Child = row;
         shell.Background = Fill;
         shell.BorderBrush = Line;
@@ -89,7 +101,7 @@ internal sealed class TaskbarWindow : Window
         var p = host.Preferences;
         bool vertical = p.TaskbarEdge != DockEdge.Bottom;
         scale.ScaleX = scale.ScaleY = p.TaskbarScale / 100.0;
-        row.Orientation = apps.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
+        row.Orientation = apps.Orientation = mediaSlot.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
         shell.Padding = vertical ? new Thickness(6, 10, 6, 10) : new Thickness(10, 6, 10, 6);
         shell.CornerRadius = p.TaskbarFloating ? new CornerRadius(22) : p.TaskbarEdge switch
         {
@@ -312,35 +324,27 @@ internal sealed class TaskbarWindow : Window
         previewDelay.Start();
     }
 
-    private void UpdateMedia(bool enabled)
+    internal void UpdateMedia(bool enabled)
     {
         var state = enabled ? media() : null;
+        if (state == displayedMedia && mediaSlot.Visibility == (state is null ? Visibility.Collapsed : Visibility.Visible)) return;
+        var previous = displayedMedia;
+        displayedMedia = state;
         mediaSlot.Visibility = state is null ? Visibility.Collapsed : Visibility.Visible;
-        if (state is null) return;
-        bool vertical = host.Preferences.TaskbarEdge != DockEdge.Bottom;
-        mediaSlot.Children.Clear();
-        var stack = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var art = new Ellipse { Width = 26, Height = 26, Stroke = Mint, StrokeThickness = 1.4, Margin = new Thickness(4, 2, 4, 2) };
-        art.Fill = state.Artwork is null ? Hover : new ImageBrush(state.Artwork) { Stretch = Stretch.UniformToFill };
-        stack.Children.Add(art);
-        var play = new Button
+        MediaButton.ToolTip = state?.Title;
+        AutomationProperties.SetHelpText(MediaButton, state?.Title ?? "");
+        if (state is null)
         {
-            Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(2), ToolTip = state.Title,
-            Content = new Grid
-            {
-                Width = 28, Height = 28,
-                Children =
-                {
-                    new Ellipse { Fill = Mint },
-                    new Path { Data = Glyphs.Parse(state.Playing ? Glyphs.Pause : Glyphs.Play), Width = 10, Height = 10, Stretch = Stretch.Uniform,
-                        Stroke = Brushes.Black, Fill = state.Playing ? null : Brushes.Black, StrokeThickness = 1.8 }
-                }
-            }
-        };
-        AutomationProperties.SetName(play, state.Playing ? "Duraklat" : "Oynat");
-        play.Click += (_, _) => togglePlay();
-        stack.Children.Add(play);
-        mediaSlot.Children.Add(stack);
+            mediaArt.Fill = null;
+            AutomationProperties.SetName(MediaButton, "");
+            return;
+        }
+        if (previous is null || previous.Artwork != state.Artwork)
+            mediaArt.Fill = state.Artwork is null ? Hover : new ImageBrush(state.Artwork) { Stretch = Stretch.UniformToFill };
+        if (previous?.Playing == state.Playing) return;
+        mediaGlyph.Data = Glyphs.Parse(state.Playing ? Glyphs.Pause : Glyphs.Play);
+        mediaGlyph.Fill = state.Playing ? null : Brushes.Black;
+        AutomationProperties.SetName(MediaButton, Loc.T(state.Playing ? "Duraklat" : "Oynat"));
     }
 
     private FrameworkElement StartButton()
@@ -350,8 +354,8 @@ internal sealed class TaskbarWindow : Window
             logo.Children.Add(new Rectangle { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(0x4C, 0xB3, 0xFF)), RadiusX = 1, RadiusY = 1,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(x, y, 0, 0) });
         var cell = new Grid { Width = 40, Height = 40, Background = Brushes.Transparent, Children = { logo } };
-        var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, ToolTip = "Başlat" };
-        AutomationProperties.SetName(button, "Başlat menüsü");
+        var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, ToolTip = Loc.T("Başlat") };
+        AutomationProperties.SetName(button, Loc.T("Başlat menüsü"));
         button.Click += (_, _) => { keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero); };
         return button;
     }

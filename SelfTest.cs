@@ -1469,9 +1469,25 @@ internal static class SelfTest
             var openWindows = TaskbarWindow.TopWindows();
             Require(openWindows.All(w => w.Handle != IntPtr.Zero && w.Title.Length > 0), "Açık pencere listesi salt okunur okundu");
             window.SetPreferences(new(Taskbar: false, TaskbarMedia: true));
-            var bar = new TaskbarWindow(new SettingsHost(window), Screen.PrimaryScreen!, () => new TaskbarMedia("Kıyı Işıkları", null, true), () => { })
+            TaskbarMedia? barTrack = new("Kıyı Işıkları", null, true);
+            int barCommands = 0;
+            var bar = new TaskbarWindow(new SettingsHost(window), Screen.PrimaryScreen!, () => barTrack, () => barCommands++)
             { Offscreen = true, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000 };
             bar.Show();
+            var barPlay = bar.MediaButton;
+            bar.UpdateMedia(true);
+            barTrack = new("Cam Dalga", null, false);
+            bar.UpdateMedia(true);
+            Click(barPlay);
+            Require(ReferenceEquals(barPlay, bar.MediaButton) && barCommands == 1
+                && AutomationProperties.GetHelpText(barPlay) == "Cam Dalga" && AutomationProperties.GetName(barPlay) == "Oynat",
+                "Görev çubuğunda medya düğmesi yenileme sırasında korunur");
+            barTrack = null;
+            bar.UpdateMedia(true);
+            Click(barPlay);
+            Require(barCommands == 1 && barPlay.ToolTip is null, "Kapanan oturuma komut gönderilmez");
+            barTrack = new("Kıyı Işıkları", null, true);
+            bar.UpdateMedia(true);
             bar.UpdateLayout();
             await Task.Delay(60);
             var barImage = new RenderTargetBitmap((int)Math.Ceiling(bar.ActualWidth), (int)Math.Ceiling(bar.ActualHeight), 96, 96, PixelFormats.Pbgra32);
