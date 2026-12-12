@@ -116,6 +116,7 @@ public partial class CapsuleWindow
         // Şarkı sözleri
         UpdateWideExtras();
         // Geniş adada radar "⋯" menüsünde; düğme yalnız kart düzeninde görünür.
+        if (!preferences.MusicRadarOn) radarRequest?.Cancel();
         RadarButton.Visibility = preferences.MusicRadarOn && !wideMediaApplied ? Visibility.Visible : Visibility.Collapsed;
         if (!preferences.Lyrics) ClearLyrics();
         lyricTimer.IsEnabled = preferences.Lyrics && lyricLines.Count > 0;

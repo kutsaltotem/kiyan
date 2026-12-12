@@ -14,7 +14,7 @@ internal sealed record RadarResult(bool Found, string Message, string? Artist = 
 
 /// <summary>
 /// Müzik Radarı: varsayılan ses çıkışından kısa bir örnek kaydeder ve AudD (audd.io) hizmetine sorar.
-/// Yalnızca kullanıcı düğmeye bastığında ve kendi API anahtarını kaydettiyse çalışır. Anahtar DPAPI ile şifrelenir.
+/// Yalnızca kullanıcı düğmeye bastığında çalışır. Anahtar DPAPI ile şifrelenir.
 /// </summary>
 internal static class MusicRadar
 {
@@ -50,8 +50,12 @@ internal static class MusicRadar
         capture.RecordingStopped += (_, _) => done.TrySetResult();
         capture.StartRecording();
         try { await Task.Delay(TimeSpan.FromSeconds(seconds), cancel); }
-        finally { capture.StopRecording(); }
-        await done.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        finally
+        {
+            capture.StopRecording();
+            await done.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        cancel.ThrowIfCancellationRequested();
         return ToPcmWav(raw.ToArray(), format);
     }
 

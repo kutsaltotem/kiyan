@@ -210,7 +210,7 @@ public partial class CapsuleWindow
         menu.Items.Add(stop);
         if (preferences.MusicRadarOn)
         {
-            var radar = new MenuItem { Header = Loc.T("Müzik Radarı · çalan şarkıyı tanı") };
+            var radar = new MenuItem { Header = RadarAction };
             radar.Click += (_, _) => RadarClick(RadarButton, new RoutedEventArgs());
             menu.Items.Add(radar);
         }

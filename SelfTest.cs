@@ -1501,6 +1501,23 @@ internal static class SelfTest
             finally { MusicRadar.TokenPath = realTokenPath; }
             Click(window.Header);
             Click(window.MediaTab);
+            var sampleReady = new TaskCompletionSource<byte[]>();
+            bool submitted = false;
+            var listeningTask = window.RunRadarAsync(_ => sampleReady.Task, (_, _) =>
+            {
+                submitted = true;
+                return Task.FromResult(new RadarResult(false, "test"));
+            });
+            Click(window.RadarButton);
+            sampleReady.SetResult(wav);
+            await listeningTask;
+            Require(!submitted && window.RadarMessage is null, "Dinleme iptali geç gelen örneği göndermez");
+            var replyReady = new TaskCompletionSource<RadarResult>();
+            var recognizingTask = window.RunRadarAsync(_ => Task.FromResult(wav), (_, _) => replyReady.Task);
+            Click(window.RadarButton);
+            replyReady.SetResult(new RadarResult(false, "geç yanıt"));
+            await recognizingTask;
+            Require(window.RadarMessage is null, "İptal edilen tanıma yanıtı gösterilmez");
             Click(window.RadarButton);
             window.UpdateLayout();
             Require(window.RadarResult.Text == "Demo · Kıyı Işıkları" && window.RadarBadge.IsVisible && !window.MiddleInfo.IsVisible, "Radar sonucu panelde gösterilir");
