@@ -652,6 +652,15 @@ internal static class SelfTest
             Require(launched == sampleFolder, "Klasör başlatma yolu");
             Click(ShortcutButton(1));
             Require(launched == sampleApp, "Uygulama başlatma yolu ve seçim iptali");
+            Require(AutomationProperties.GetAcceleratorKey(ShortcutButton(0)) == "Ctrl+1"
+                && window.TryLauncherKey(Key.NumPad1, ModifierKeys.Control, false) && launched == sampleFolder,
+                "Sayısal tuş takımı ve ekran okuyucu aynı kısayolu kullanır");
+            launched = null;
+            Require(window.TryLauncherKey(Key.D2, ModifierKeys.Control, true)
+                && !window.TryLauncherKey(Key.D3, ModifierKeys.Control, false)
+                && !window.TryLauncherKey(Key.D0, ModifierKeys.Control, false)
+                && !window.TryLauncherKey(Key.D1, ModifierKeys.Control | ModifierKeys.Alt, false)
+                && launched is null, "Basılı tuş, boş ve gizli yuvalar, AltGr uygulama başlatmaz");
             var destinations = window.ShortcutDestinations(0)!;
             Require(destinations.Items.Count == 2 && window.ShortcutDestinations(2) is null, "Yalnız diğer görünür yuvalar hedef olur");
             ((MenuItem)destinations.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

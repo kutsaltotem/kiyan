@@ -55,9 +55,31 @@ public partial class CapsuleWindow
         _ => 0
     };
 
+    internal static int LauncherIndex(Key key, ModifierKeys modifiers)
+    {
+        if (modifiers != ModifierKeys.Control) return -1;
+        int digit = key switch
+        {
+            >= Key.D0 and <= Key.D9 => key - Key.D0,
+            >= Key.NumPad0 and <= Key.NumPad9 => key - Key.NumPad0,
+            _ => -1
+        };
+        return digit < 0 ? -1 : digit == 0 ? 9 : digit - 1;
+    }
+
+    internal bool TryLauncherKey(Key key, ModifierKeys modifiers, bool repeated)
+    {
+        if (!ShortcutsPane.IsVisible || openMenus != 0) return false;
+        int index = LauncherIndex(key, modifiers);
+        if (index < 0 || index >= ShortcutList.Items.Count || shortcutPaths[index] is null) return false;
+        if (!repeated) LaunchShortcut(index);
+        return true;
+    }
+
     private void KeyboardCommand(object sender, KeyEventArgs e)
     {
         if (!keyboardMode) return;
+        if (TryLauncherKey(e.Key, Keyboard.Modifiers, e.IsRepeat)) { e.Handled = true; return; }
         int direction = WorkspaceDirection(e.Key, Keyboard.Modifiers);
         if (e.Key == Key.A && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && orderedActivities.Length > 0)
         {

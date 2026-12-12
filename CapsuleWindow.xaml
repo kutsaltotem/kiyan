@@ -686,7 +686,8 @@
                 <Grid Width="{Binding Cell}" Height="{Binding Cell}" Margin="5,2">
                   <Button Style="{StaticResource Round}" Width="{Binding Tile}" Height="{Binding Tile}" Padding="{Binding TilePadding}" Tag="{Binding Index}" Click="OpenShortcut"
                           IsEnabled="{Binding Configured}" Visibility="{Binding OpenVisibility}"
-                          ToolTip="{Binding Label}" AutomationProperties.Name="{Binding Label}" Content="{Binding Label}"
+                          ToolTip="{Binding LaunchHint}" AutomationProperties.AcceleratorKey="{Binding Accelerator}"
+                          AutomationProperties.Name="{Binding Label}" Content="{Binding Label}"
                           local:Ui.Image="{Binding Icon}" local:Ui.Icon="{Binding Glyph}" MouseRightButtonUp="EditShortcutContext"/>
                   <Button Style="{StaticResource Round}" Tag="{Binding Index}" Click="EditShortcut"
                           Width="{Binding EditSize}" Height="{Binding EditSize}" Padding="{Binding EditPadding}"

@@ -108,3 +108,7 @@ Ses çıkışı sessizken Müzik Radarı'nı başlat. “Çalan ses algılanmad�
 ### Tam ekranda geçici pencereler
 
 Tam ekranda gizleme açıkken bir Kiyan menüsü açık halde FC27'ye geç. Kapsül ve menü kaybolmalı. Oyun sırasında gelen parlaklık veya ses bildirimi dönüşte yeniden gösterilmemeli. Ayna açıksa aynı geçişte kapanmalı. Kamera oyun sonrasında kendiliğinden yeniden başlamamalı. Kapsüle dönüp menüyü tekrar açarak dışarı tıklayınca kapandığını kontrol et.
+
+### Hızlı Başlat klavye erişimi
+
+Klavye modunda Hızlı Başlat sekmesine geç. Birinci yuvaya bir deneme klasörü yerleştir, Ctrl+1'e basılı tut. Klasör bir kez açılmalı. Sayısal tuş takımı da Num Lock açıkken çalışmalı. Ctrl+0 onuncu yuvayı seçer. Boş veya gizli yuva, başka sekme ve AltGr ile işlem yapılmamalı.

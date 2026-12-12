@@ -492,9 +492,14 @@ public partial class CapsuleWindow : Window
 
     private void OpenShortcut(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: int index } && shortcutPaths[index] is { } path)
+        if (sender is Button { Tag: int index }) LaunchShortcut(index);
+    }
+
+    private void LaunchShortcut(int index)
+    {
+        if (shortcutPaths[index] is { } path)
         {
-            string? problem = Shortcuts.Launch(path, startShortcut);
+            string? problem = Shortcuts.Launch(path, startShortcut) is { } message ? Loc.T(message) : null;
             ShortcutStatus.Text = problem ?? "";
             if (problem is not null && MediaPane.IsVisible) TrackDetail.Text = problem;
         }
@@ -608,6 +613,8 @@ public partial class CapsuleWindow : Window
 
     internal sealed record ShortcutRow(int Index, bool Compact, string Label, bool Configured, ImageSource? Icon = null, Geometry? Glyph = null)
     {
+        public string Accelerator => Configured ? $"Ctrl+{(Index + 1) % 10}" : "";
+        public string LaunchHint => $"{Label} · {Accelerator}";
         public double Tile => Compact ? 40 : 48;
         public double Cell => Compact ? 42 : 50;
         public Thickness TilePadding => new(Compact ? 12 : 15);
