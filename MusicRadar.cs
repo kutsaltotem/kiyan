@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Buffers.Binary;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -75,19 +76,32 @@ internal static class MusicRadar
         using var output = new MemoryStream();
         using (var writer = new WaveFileWriter(new IgnoreDisposeStream(output), target))
         {
-            if (format.Encoding == WaveFormatEncoding.IeeeFloat || format is WaveFormatExtensible { BitsPerSample: 32 })
+            var encoding = format.AsStandardWaveFormat().Encoding;
+            int bits = format.BitsPerSample;
+            bool floating = encoding == WaveFormatEncoding.IeeeFloat && bits == 32;
+            if (!floating && (encoding != WaveFormatEncoding.Pcm || bits is not (8 or 16 or 24 or 32)))
+                throw new InvalidOperationException("Desteklenmeyen sistem ses biçimi");
+            int stride = bits / 8;
+            int length = data.Length - data.Length % (stride * format.Channels);
+            if (bits == 16) writer.Write(data, 0, length);
+            else
             {
-                var pcm = new byte[data.Length / 2];
-                for (int i = 0, o = 0; i + 3 < data.Length; i += 4, o += 2)
+                var pcm = new byte[length / stride * 2];
+                for (int i = 0, o = 0; i < length; i += stride, o += 2)
                 {
-                    float sample = Math.Clamp(BitConverter.ToSingle(data, i), -1f, 1f);
-                    short value = (short)Math.Round(sample * short.MaxValue);
-                    pcm[o] = (byte)value;
-                    pcm[o + 1] = (byte)(value >> 8);
+                    short value;
+                    if (floating)
+                    {
+                        float sample = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(i));
+                        value = float.IsFinite(sample) ? (short)Math.Round(Math.Clamp(sample, -1f, 1f) * short.MaxValue) : (short)0;
+                    }
+                    else if (bits == 8) value = (short)((data[i] - 128) << 8);
+                    // İşaretli 24/32 bit PCM için en yüksek 16 biti al. Kanal sırasını koru.
+                    else value = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(i + stride - 2));
+                    BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(o), value);
                 }
                 writer.Write(pcm, 0, pcm.Length);
             }
-            else writer.Write(data, 0, data.Length);
         }
         return output.ToArray();
     }

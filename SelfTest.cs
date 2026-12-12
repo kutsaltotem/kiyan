@@ -1723,6 +1723,17 @@ internal static class SelfTest
             window.HandleVolumeKey(VolumeKeys.VolumeUp);
             Require(!demoAudio.Read().Muted && demoAudio.Read().Percent == volumeBefore, "Ses açma tuşu sessizi kaldırır");
             window.ClearNotice();
+            foreach (int bits in new[] { 8, 16, 24, 32 })
+            {
+                int stride = bits / 8;
+                var stereo = new byte[stride * 2 + 1];
+                stereo[stride - 1] = bits == 8 ? (byte)192 : (byte)64;
+                stereo[2 * stride - 1] = bits == 8 ? (byte)64 : (byte)192;
+                var encoded = MusicRadar.ToPcmWav(stereo, new NAudio.Wave.WaveFormat(48000, bits, 2));
+                int start = encoded.AsSpan().IndexOf("data"u8) + 8;
+                Require(encoded.Length == start + 4 && BitConverter.ToInt16(encoded, start) == 16384
+                    && BitConverter.ToInt16(encoded, start + 2) == -16384, $"{bits} bit PCM kanal sırası ve eksik kare");
+            }
             var floatFormat = NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
             var floats = new byte[48000 * 2 * 4 / 10];
             for (int i = 0; i < floats.Length / 4; i++) BitConverter.GetBytes((float)Math.Sin(i / 20.0) * .5f).CopyTo(floats, i * 4);
