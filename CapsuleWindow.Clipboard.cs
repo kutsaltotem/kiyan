@@ -139,11 +139,27 @@ public partial class CapsuleWindow
         if (item is null) { ClipStatus.Text = Loc.T("Panoda kaydedilebilen içerik yok."); return; }
         shelf.Add(item);
         lastClipboardSequence = sequence;
+        RevealAddedClip(item, "Rafa eklendi.");
+    }, "Pano kaydı alınamadı.");
+
+    private void RevealAddedClip(ClipEntry item, string message)
+    {
+        var added = shelf.Entries.FirstOrDefault(item.Matches);
+        if (added is null)
+        {
+            RefreshClips();
+            ClipList.SelectedItem = null;
+            ClipStatus.Text = Loc.T("Rafta yer yok. Bir kaydın sabitlemesini kaldır.");
+            return;
+        }
+
         ClipFilter.SelectedIndex = 0;
         RefreshClips();
-        ClipList.SelectedIndex = 0;
-        ClipStatus.Text = Loc.T("Rafa eklendi.");
-    }, "Pano kaydı alınamadı.");
+        if (!ClipList.Items.Contains(added)) ClipSearch.Clear();
+        ClipList.SelectedItem = added;
+        ClipList.ScrollIntoView(added);
+        ClipStatus.Text = Loc.T(message);
+    }
 
     private void CopyClip(object sender, RoutedEventArgs e)
     {

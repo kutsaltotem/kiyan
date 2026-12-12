@@ -584,6 +584,14 @@ internal static class SelfTest
             var shelfEncoder = new PngBitmapEncoder();
             shelfEncoder.Frames.Add(BitmapFrame.Create(shelfImage));
             using (var file = File.Create(Path.Combine(folder, "kiyan-pano.png"))) shelfEncoder.Save(file);
+            Click(window.ClipPin);
+            window.ClipSearch.Text = "toplantı";
+            demoClipboard.Content = ClipEntry.FromText("Yeni seçim");
+            Click(window.ClipAdd);
+            Require(demoShelf.Entries[0].Pinned && window.ClipList.SelectedItem is ClipEntry { Text: "Yeni seçim" }
+                && window.ClipSearch.Text == "", "Ekleme, sabit kart yerine filtre dışında kalan yeni kaydı gösterir");
+            Click(window.ClipCopy);
+            Require(demoClipboard.Content?.Text == "Yeni seçim", "Eklenen kayıt doğru kopyalanır");
             Click(window.ClipClear);
             Require(demoShelf.Entries.Count == 0 && !File.Exists(shelfFile), "Raf temizleme, şifreli dosya kaldırıldı");
             results.Add("Pano: Beş kategori, tekrar kaydının önlenmesi, filtre, kopyalama, görsel taşıma nesnesi, sentetik değişiklik algılama, geçmiş dışı işareti, DPAPI yaz/oku ve temizleme geçti. Sistem panosuna erişilmedi.");

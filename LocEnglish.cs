@@ -68,6 +68,7 @@ internal static partial class Loc
         ["Panodan ekle"] = "Add from clipboard", ["Seçiliyi kopyala"] = "Copy selected", ["Seçiliyi sil"] = "Delete selected",
         ["Rafı temizle"] = "Clear shelf", ["0 kayıt"] = "0 items", ["kayıt"] = "items", ["toplam"] = "total",
         ["Otomatik kayıt kapalı"] = "Auto-capture off", ["Otomatik kayıt açık"] = "Auto-capture on", ["Pano görseli"] = "Clipboard image",
+        ["Rafta yer yok. Bir kaydın sabitlemesini kaldır."] = "Shelf full. Unpin an item to make space.",
         ["Rafa eklendi."] = "Added to shelf.", ["Panoya kopyalandı."] = "Copied to clipboard.", ["Kayıt silindi."] = "Item deleted.",
         ["Raf temizlendi."] = "Shelf cleared.", ["Sabitlendi."] = "Pinned.", ["Sabitleme kaldırıldı."] = "Unpinned.",
         ["Panoda kaydedilebilen içerik yok."] = "Nothing on the clipboard can be saved.", ["Pano değişti. Tekrar dene."] = "Clipboard changed. Try again.",
