@@ -812,6 +812,10 @@
                      TextWrapping="Wrap" Margin="16,0" FontSize="11.5" Foreground="{DynamicResource MutedInk}" Visibility="Collapsed"
                      IsHitTestVisible="False"/>
         </Grid>
+        <TextBlock x:Name="DropStatus" Grid.RowSpan="2" VerticalAlignment="Top" TextAlignment="Center"
+                   Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12"
+                   Padding="6,5" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Visibility="Collapsed"
+                   AutomationProperties.LiveSetting="Polite"/>
       </Grid>
     </Grid>
   </Border>

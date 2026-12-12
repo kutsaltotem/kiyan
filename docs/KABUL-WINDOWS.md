@@ -96,3 +96,7 @@ Yalnız kamerayı kullanmak istediğinde, test kopyasında tepsiden Kamera aynas
 ### Görev çubuğunda pencere seçimi
 
 Aynı uygulamadan üç pencere aç. Kiyan görev çubuğunda simgeye sağ tıklayıp başlığına göre ikinci pencereyi seç. Küçültülmüşse geri gelmeli. Bir pencereyi kapatıp menüyü yeniden aç, eski başlık kaybolmalı. Sol tıkla döngüsel geçiş sürmeli. Tüm ekranlar seçiliyken her çubuk yalnız kendi ekranının pencerelerini listelemeli.
+
+### Dosya bırakma hedefi
+
+Test kopyasında Dosya Tepsisi yerine klasöre kopyalamayı seç. Boş bir geçici klasörü hedef göster. Klasörün adını değiştirip benzersiz adlı bir deneme dosyasını kapsüle bırak. Kopyalanamadığı görünmeli. Belgeler'de veya çalışma klasöründe yeni dosya oluşmamalı. Klasörün adını geri alıp dosyayı iki kere bırak, ilk dosya korunmalı ve ikincisi “(2)” almalı. Önceki tercihi geri yükle.

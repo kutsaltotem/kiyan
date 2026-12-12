@@ -3,14 +3,21 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation.Peers;
 
 namespace Kiyan;
 
 /// <summary>Adaya sürüklenen dosyaları seçili klasöre kopyalayan bırakma alanı.</summary>
 public partial class CapsuleWindow
 {
-    internal string DropFolder => preferences.DropFolder is { Length: > 0 } folder && Directory.Exists(folder)
-        ? folder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    // Seçili sürücü çıkarıldığında dosyaları başka bir klasöre yönlendirme.
+    internal string DropFolder => preferences.DropFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+
+    private static string FolderLabel(string folder)
+    {
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+        return string.IsNullOrEmpty(name) ? folder : name;
+    }
 
     private static string[] DraggedFiles(DragEventArgs e) =>
         e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files ? files : [];
@@ -20,7 +27,7 @@ public partial class CapsuleWindow
         DropOver(sender, e);
         if (e.Effects == DragDropEffects.Copy && !expanded)
             ShowNotice(Glyphs.Folder, Loc.T("Bırak · ") + (preferences.DropToTray ? Loc.T("Dosya Tepsisi")
-                : Path.GetFileName(Path.TrimEndingDirectorySeparator(DropFolder))), milliseconds: 4000);
+                : FolderLabel(DropFolder)), milliseconds: 4000);
     }
 
     private void DropOver(object sender, DragEventArgs e)
@@ -65,13 +72,27 @@ public partial class CapsuleWindow
         }
         string target = DropFolder;
         var (copied, skipped) = await Task.Run(() => CopyInto(files, target));
-        string message = copied == 0 ? Loc.T("Dosya kopyalanamadı") : $"{copied} " + Loc.T("dosya kaydedildi") + (skipped > 0 ? $" · {skipped} " + Loc.T("atlandı") : "");
-        if (expanded) TrackDetail.Text = message + " → " + target;
-        else ShowNotice(Glyphs.Folder, message, milliseconds: 2600);
+        if (closing) return;
+        string message = copied == 0 ? Loc.T("Dosya kopyalanamadı") : $"{copied} " + Loc.T("dosya kaydedildi")
+            + (skipped > 0 ? $" · {skipped} " + Loc.T("atlandı") : "");
+        ShowCopyResult(message + " · " + FolderLabel(target));
+    }
+
+    private int copyNotice;
+    internal async void ShowCopyResult(string message)
+    {
+        if (!expanded) { ShowNotice(Glyphs.Folder, message, milliseconds: 3500); return; }
+        int current = ++copyNotice;
+        DropStatus.Text = message;
+        DropStatus.Visibility = Visibility.Visible;
+        UIElementAutomationPeer.FromElement(DropStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        await Task.Delay(3500);
+        if (!closing && current == copyNotice) DropStatus.Visibility = Visibility.Collapsed;
     }
 
     internal static (int Copied, int Skipped) CopyInto(string[] files, string target)
     {
+        if (!Path.IsPathFullyQualified(target) || !Directory.Exists(target)) return (0, files.Length);
         int copied = 0, skipped = 0;
         foreach (string file in files)
         {
@@ -80,7 +101,7 @@ public partial class CapsuleWindow
                 if (!File.Exists(file)) { skipped++; continue; }
                 string name = Path.GetFileNameWithoutExtension(file), extension = Path.GetExtension(file);
                 string destination = Path.Combine(target, name + extension);
-                for (int n = 2; File.Exists(destination); n++) destination = Path.Combine(target, $"{name} ({n}){extension}");
+                for (int n = 2; Path.Exists(destination); n++) destination = Path.Combine(target, $"{name} ({n}){extension}");
                 File.Copy(file, destination);
                 copied++;
             }
