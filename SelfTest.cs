@@ -438,6 +438,20 @@ internal static class SelfTest
                 && !window.TimerToggle.IsEnabled, "Geri sayım bitti");
             Click(window.TimerReset);
             Require(window.TimerStatus.Text == "Hazır" && window.CountdownMeter.Value == 0, "Geri sayım sıfırlanır");
+            Click(window.PomodoroPreset);
+            Click(window.MediaTab);
+            elapsed += TimeSpan.FromMinutes(25);
+            for (int wait = 0; wait < 40 && !window.PomodoroBreak; wait++) await Task.Delay(50);
+            Require(window.PomodoroStep == 2 && window.MediaPane.IsVisible,
+                "Medya sekmesi açıkken odak süresi biter ve sekme değişmeden mola başlar");
+            Click(window.TimerTab);
+            Require(window.TimerTime.Text == "5:00", "Mola süresi doğru gösterilir");
+            elapsed += TimeSpan.FromMinutes(5);
+            window.RefreshTimer();
+            Click(window.TimerReset);
+            await Task.Yield();
+            Require(window.PomodoroStep == 0 && window.TimerStatus.Text == "Hazır",
+                "Sıfırlanan Pomodoro bekleyen geçişle yeniden başlamaz");
             Click(window.StopwatchMode);
             Click(window.TimerToggle);
             elapsed += TimeSpan.FromMilliseconds(7250);

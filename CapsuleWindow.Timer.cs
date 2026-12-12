@@ -77,6 +77,8 @@ public partial class CapsuleWindow
     /// <summary>Bir pomodoro adımı bitince sıradakine geçer ve bildirir.</summary>
     private void AdvancePomodoro()
     {
+        // Kuyruktaki geçişten önce kullanıcı sıfırlamış veya başka bir sayaç seçmiş olabilir.
+        if (closing || pomodoro == 0 || timer.Running || timer.Display != TimeSpan.Zero) return;
         int next = pomodoro + 1;
         bool rest = next % 2 == 0;
         if (!expanded) ShowNotice(Glyphs.Timer, rest ? (next % 8 == 0 ? Loc.T("Uzun mola · 15 dk") : Loc.T("Mola zamanı · 5 dk")) : Loc.T("Odak zamanı · 25 dk"), milliseconds: 4000);
@@ -95,7 +97,7 @@ public partial class CapsuleWindow
         bool started = timer.Elapsed > TimeSpan.Zero;
         string display = countdown ? FormatTime(Math.Ceiling(value.TotalSeconds)) : FormatStopwatch(value);
 
-        string label = pomodoro == 0 ? "Zaman" : PomodoroBreak ? Loc.T("Mola") : Loc.T("Odak");
+        string label = pomodoro == 0 ? Loc.T("Zaman") : PomodoroBreak ? Loc.T("Mola") : Loc.T("Odak");
         countdownHeader = !countdown ? null : complete && pomodoro == 0 ? Loc.T("Zaman · Süre doldu")
             : timer.Running || started ? $"{label} · {display}" : null;
         if (complete && !completionAnnounced)
@@ -106,7 +108,9 @@ public partial class CapsuleWindow
         }
         else if (!complete) completionAnnounced = false;
         UpdateHeaderText();
-        timerRefresh.IsEnabled = IsVisible && timer.Running && (showTimer || countdown && !expanded);
+        var interval = TimeSpan.FromMilliseconds(showTimer ? 50 : 250);
+        if (timerRefresh.Interval != interval) timerRefresh.Interval = interval;
+        timerRefresh.IsEnabled = IsVisible && timer.Running && (showTimer || countdown);
         if (!showTimer) return;
 
         TimerTime.Text = display;
