@@ -45,26 +45,44 @@ public partial class CapsuleWindow
             ShowNotice(Glyphs.Camera, Loc.T("Kamera kullanımda") + Suffix(use.CameraApp), milliseconds: 3000);
         else if (use.Microphone && !previous.Microphone)
             ShowNotice(Glyphs.Mic, Loc.T("Mikrofon kullanımda") + Suffix(use.MicrophoneApp) + Loc.T(" · tıkla: sessize al"), milliseconds: 3000,
-                onClick: () => { ToggleMicrophone(MicButton, new RoutedEventArgs()); Expand(false); });
+                onClick: () => { Expand(false); SetMicrophoneMuted(true); });
 
         static string Suffix(string? app) => app is null ? "" : " · " + (app.Length > 18 ? app[..18] + "…" : app);
     }
 
+    private bool demoMicMuted;
+    private bool? displayedMicMuted;
+
     private void ToggleMicrophone(object sender, RoutedEventArgs e)
     {
-        bool? muted = IsDemo ? !demoMicMuted : Microphone.Toggle();
-        if (IsDemo) demoMicMuted = muted == true;
-        if (muted is null) { TrackDetail.Text = Loc.T("Mikrofon bulunamadı"); return; }
+        if ((displayedMicMuted ?? MicrophoneMuted) is { } muted) SetMicrophoneMuted(!muted);
+        else ShowMicError();
+    }
+
+    internal void SetMicrophoneMuted(bool desired)
+    {
+        bool? muted = IsDemo ? demoMicMuted = desired : Microphone.SetMuted(desired);
+        if (muted is null) { ShowMicError(); return; }
         UpdateMicButton(muted.Value);
         if (!expanded) ShowNotice(muted.Value ? Glyphs.MicOff : Glyphs.Mic, muted.Value ? Loc.T("Mikrofon kapalı") : Loc.T("Mikrofon açık"));
     }
 
-    private bool demoMicMuted;
-
-    internal void ToggleMicrophoneFromMenu() => ToggleMicrophone(MicButton, new RoutedEventArgs());
+    private void ShowMicError()
+    {
+        displayedMicMuted = null;
+        string message = Loc.T("Mikrofon bulunamadı");
+        AutomationProperties.SetItemStatus(MicButton, message);
+        MicButton.ToolTip = message;
+        if (!expanded) ShowNotice(Glyphs.MicOff, message);
+        else TrackDetail.Text = message;
+    }
 
     private void UpdateMicButton(bool muted)
     {
+        displayedMicMuted = muted;
+        string action = Loc.T(muted ? "Mikrofonu aç" : "Mikrofonu sessize al");
+        MicButton.ToolTip = action;
+        AutomationProperties.SetName(MicButton, action);
         Ui.SetIcon(MicButton, Glyphs.Parse(muted ? Glyphs.MicOff : Glyphs.Mic));
         MicButton.SetResourceReference(ForegroundProperty, muted ? "Danger" : "Ink");
         AutomationProperties.SetItemStatus(MicButton, muted ? Loc.T("Kapalı") : Loc.T("Açık"));

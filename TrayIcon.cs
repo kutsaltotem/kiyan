@@ -62,8 +62,9 @@ internal sealed class TrayIcon : IDisposable
         Add(window.MediaPlaying ? Loc.T("Medyayı duraklat") : Loc.T("Medyayı oynat"), () => window.SendMedia(MediaAction.Toggle), enabled: window.MediaAvailable);
         Add(Loc.T("Sonraki parça"), () => window.SendMedia(MediaAction.Next), enabled: window.MediaAvailable);
         Add(Loc.T("Önceki parça"), () => window.SendMedia(MediaAction.Previous), enabled: window.MediaAvailable);
-        Add(window.MicrophoneMuted == true ? Loc.T("Mikrofonu aç") : Loc.T("Mikrofonu sessize al"), window.ToggleMicrophoneFromMenu,
-            enabled: window.MicrophoneMuted is not null);
+        var muted = window.MicrophoneMuted;
+        Add(muted == true ? Loc.T("Mikrofonu aç") : Loc.T("Mikrofonu sessize al"), () => window.SetMicrophoneMuted(muted != true),
+            enabled: muted is not null);
         menu.Items.Add(new ToolStripSeparator());
         var displays = new ToolStripMenuItem(Loc.T("Ekran")) { ForeColor = DarkRenderer.Ink };
         int number = 1;

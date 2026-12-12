@@ -1140,6 +1140,21 @@ internal static class SelfTest
             window.UpdateLayout();
             Require(window.HeaderText.Text.Contains('%') || window.HeaderText.Text == "Pil yok · AC güç", "Boştaki pil bileşeni");
             CaptureTheme("kiyan-bosta-pil.png");
+            window.SetMicrophoneMuted(true);
+            window.ClearNotice();
+            window.ApplyDeviceUse(new(true, false, "Discord", null), announce: true);
+            Require(window.NoticeVisible, "Mikrofon bildirimi görünür");
+            Click(window.Header);
+            Require(window.MicrophoneMuted == true && AutomationProperties.GetName(window.MicButton) == "Mikrofonu aç",
+                "Sessize al bildirimi kapalı mikrofonu açmaz");
+            window.SetMicrophoneMuted(false);
+            window.ClearNotice();
+            window.ApplyDeviceUse(new(false, false, null, null), announce: false);
+            window.ApplyDeviceUse(new(true, false, "Discord", null), announce: true);
+            Click(window.Header);
+            Require(window.MicrophoneMuted == true, "Açık mikrofon bildirimden sessize alınır");
+            window.SetMicrophoneMuted(false);
+            window.ClearNotice();
             window.ApplyDeviceUse(new(true, false, "Discord", null), announce: false);
             window.UpdateLayout();
             Require(window.MicDot.IsVisible && !window.CamDot.IsVisible && (window.MicDot.ToolTip as string)?.EndsWith("Discord") == true,

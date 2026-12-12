@@ -116,3 +116,7 @@ Klavye modunda Hızlı Başlat sekmesine geç. Birinci yuvaya bir deneme klasör
 ### Harici monitör parlaklığı
 
 İki DDC/CI ekranının başlangıç değerlerini not et. Ekranlar sayfası açıkken birini çıkar. Eski satırdan parlaklık değiştirmeyi dene. Bağlı kalan ekranın değeri değişmemeli. Sayfayı veya tepsi menüsünü yeniden aç. İki ekranı bağlayıp doğru monitörü seçerek küçük bir değişiklik yap ve ilk değeri geri yükle.
+
+### Mikrofon bildirimi
+
+Aktif görüşme yokken, Windows'un varsayılan iletişim mikrofonunu önce sessize al. Yerel ses testi uygulamasını aç. Kiyan'ın mikrofon kullanımı bildirimine tıkla. Windows'ta mikrofon sessizde kalmalı. Uygulamayı kapatıp simgenin kaybolmasını bekle. Başlangıçta mikrofon açıkken tekrar dene. Aynı bildirim bu kez mikrofonu sessize almalı. Testten sonra önceki durumu geri yükle.
