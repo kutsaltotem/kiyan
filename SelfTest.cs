@@ -554,6 +554,8 @@ internal static class SelfTest
             audioEncoder.Frames.Add(BitmapFrame.Create(timerArtwork));
             using (var file = File.Create(Path.Combine(folder, "kiyan-ses.png"))) audioEncoder.Save(file);
             Click(window.ShortcutsTab);
+            Click(window.TimerTab);
+            Click(window.ShortcutsTab);
             window.UpdateLayout();
             Require(window.ShortcutsPane.IsVisible && window.ShortcutList.Items.Count == 3 && !ShortcutButton(0).IsEnabled,
                 "Üç kısayol ve boş yer");
@@ -626,8 +628,9 @@ internal static class SelfTest
             for (int wait = 0; wait < 60 && (window.HasAnimatedProperties ||
                 Math.Abs(window.ActualHeight - window.ExpectedExpandedHeight) > .5); wait++) await Task.Delay(50);
             window.UpdateLayout();
-            Require(!window.HasAnimatedProperties && Math.Abs(window.ActualHeight - DockLayout.WideLaunchHeight) <= .5,
-                "Kısayol görüntüsü son yerleşimi bekler");
+            Require(!window.HasAnimatedProperties && Math.Abs(window.ActualHeight - DockLayout.WideLaunchHeight) <= .5
+                && Math.Abs(window.ActualWidth - DockLayout.WideLaunchWidth) <= .5,
+                $"Kısayol son yerleşimi: {window.ActualWidth}×{window.ActualHeight}, hedef {window.Width}×{window.Height}, animasyon {window.HasAnimatedProperties}");
             var shortcutsImage = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
                 (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
             shortcutsImage.Render(window.Shell);

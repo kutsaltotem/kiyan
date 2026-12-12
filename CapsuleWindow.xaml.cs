@@ -143,6 +143,7 @@ public partial class CapsuleWindow : Window
             ComponentDispatcher.ThreadPreprocessMessage -= ReadHorizontalWheel;
             SystemParameters.StaticPropertyChanged -= AccessibilitySettingsChanged;
             StopWatchingWindowsColors();
+            layoutCheck.Stop();
             placementTimer.Stop(); pointerTimer.Stop(); mediaTimer.Stop(); timerRefresh.Stop(); audioTimer.Stop(); clipTimer.Stop();
             popupTimer.Stop();
             peakTimer.Stop();
@@ -151,6 +152,13 @@ public partial class CapsuleWindow : Window
         audioTimer.Tick += (_, _) => RefreshAudio();
         peakTimer.Tick += (_, _) => RefreshPeak();
         timerRefresh.Tick += (_, _) => RefreshTimer();
+        layoutCheck.Tick += (_, _) =>
+        {
+            layoutCheck.Stop();
+            if (closing || !IsVisible) return;
+            EnsureLayoutSize();
+            SyncWindowSize();
+        };
         placementTimer.Tick += (_, _) => { UpdateVisibilityHotkey(); SyncTaskbars(); PlaceAndCheck(); };
         pointerTimer.Tick += (_, _) => CheckPointer();
         clipTimer.Tick += (_, _) => PollClipboard();
@@ -708,7 +716,10 @@ public partial class CapsuleWindow : Window
             finished?.Invoke();
             return;
         }
-        animationsSettleAt = Math.Max(animationsSettleAt, Environment.TickCount64 + milliseconds + 250);
+        // Son geçişten sonra WPF'nin bildirdiği boyutu gerçek sekmeyle bir kez karşılaştır.
+        layoutCheck.Stop();
+        layoutCheck.Interval = TimeSpan.FromMilliseconds(milliseconds + 350);
+        layoutCheck.Start();
         var start = (double)GetValue(property);
         var animation = new DoubleAnimation(start, to, TimeSpan.FromMilliseconds(milliseconds))
         { EasingFunction = easing ?? new CubicEase { EasingMode = EasingMode.EaseOut } };
@@ -768,7 +779,7 @@ public partial class CapsuleWindow : Window
         var work = AvailableWorkArea(screen);
         if (!test) FitWorkspace(work.Width, Native.DpiScale(handle));
         if (!IsVisible && IsLoaded) { SnapToLayout(); Show(); }
-        else if (!expanded && Environment.TickCount64 > animationsSettleAt) EnsureCompactSize();
+        else if (!expanded && !layoutCheck.IsEnabled) EnsureLayoutSize();
         Native.Place(handle, work, ActualWidth > 0 ? ActualWidth : Width,
             ActualHeight > 0 ? ActualHeight : Height, preferences.Edge,
             CurrentLayout().Inset * UiScale, HorizontalOffset, test,
@@ -789,7 +800,7 @@ public partial class CapsuleWindow : Window
         PlaceAndCheck();
     }
 
-    private long animationsSettleAt;
+    private readonly DispatcherTimer layoutCheck = new(DispatcherPriority.Background);
     private static readonly bool DiagnoseExpand = Environment.GetEnvironmentVariable("KIYAN_DIAG") == "1";
 
     /// <summary>Animasyonları bırakıp pencereyi geçerli düzenin son boyutuna oturtur (gizlenirken / yeniden gösterilirken).</summary>
@@ -803,17 +814,18 @@ public partial class CapsuleWindow : Window
         Panel.BeginAnimation(OpacityProperty, null);
         Panel.Opacity = expanded ? 1 : 0;
         Panel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
-        animationsSettleAt = 0;
+        layoutCheck.Stop();
     }
 
     /// <summary>
-    /// Güvenlik ağı: kapalıyken boyut düzenle uyuşmuyorsa (yarım kalmış animasyon) düzelt ve günlüğe yaz.
+    /// Geçiş bitince açık veya kapalı kapsülü güncel sekmenin hedef boyutuna getir.
     /// </summary>
-    private void EnsureCompactSize()
+    private void EnsureLayoutSize()
     {
         var target = CurrentLayout();
         double scale = UiScale;
-        if (Math.Abs(ActualWidth - target.Width * scale) < 1.5 && Math.Abs(ActualHeight - target.Height * scale) < 1.5) return;
+        if (!HasAnimatedProperties && Math.Abs(ActualWidth - target.Width * scale) <= .5
+            && Math.Abs(ActualHeight - target.Height * scale) <= .5 && Panel.IsVisible == expanded) return;
         AppLog.Info($"Kapsül boyutu düzeltildi: {ActualWidth:0}×{ActualHeight:0} (özellik {Width:0}×{Height:0}) → {target.Width * scale:0}×{target.Height * scale:0}");
         SnapToLayout();
     }
