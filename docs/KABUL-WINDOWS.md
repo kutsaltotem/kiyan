@@ -54,3 +54,7 @@ Hazırlık: `paket\Kiyan.exe --demo` (sentetik medya, gerçek oturuma komut gön
 ### Görev çubuğu ve monitör değişimi
 
 Test kopyasında özel görev çubuğunu aç, tüm ekranları seç. İkinci ekranı bağla, çıkar ve yeniden bağla. Her bağlı ekranda tek çubuk görünmeli. İkinci ekranda bir önizleme beklerken bağlantıyı kes ve masaüstünde sahipsiz önizleme kalmadığını kontrol et. Yalnız ana ekranı seçip Windows'ta ana ekranı değiştir. Ayarlar penceresini açmadan çubuğun yeni ana ekrana geçmesini bekle. Özelliği kapatıp tekrar ekran bağlandığında çubuk belirmediğini doğrula.
+
+### Masaüstü saatinin ekranı çıkarıldığında
+
+İkinci ekranı ana ekranın soluna yerleştir ve saati oraya sürükle. Saati kilitle. Ekranı çıkarınca saatin ana ekranda erişilebilir olduğunu kontrol et. Saati taşımadan ekranı tekrar bağla. Saat eski konumuna dönmeli. Farklı DPI oranlarıyla ve ekran çıkarılmışken uygulamayı yeniden açarak tekrarla.

@@ -8,6 +8,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
+using Microsoft.Win32;
+using Screen = System.Windows.Forms.Screen;
+using Rectangle = System.Drawing.Rectangle;
 
 namespace Kiyan;
 
@@ -63,8 +66,17 @@ internal sealed class DesktopClockWindow : Window
             host.Update(o => o with { DeskScale = next });
         };
         MouseRightButtonUp += (_, e) => { e.Handled = true; var menu = Menu(); Loc.Apply(menu); menu.IsOpen = true; };
-        Loaded += (_, _) => { Apply(); tick.Start(); };
-        Closed += (_, _) => tick.Stop();
+        Loaded += (_, _) =>
+        {
+            Apply();
+            tick.Start();
+            if (!host.IsDemo) SystemEvents.DisplaySettingsChanged += DisplaysChanged;
+        };
+        Closed += (_, _) =>
+        {
+            tick.Stop();
+            if (!host.IsDemo) SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
+        };
     }
 
     internal void Apply()
@@ -74,14 +86,44 @@ internal sealed class DesktopClockWindow : Window
         rendered = -1;
         Render();
         UpdateLayout();
-        if (p.DeskLeft == int.MinValue || p.DeskTop == int.MinValue)
+        Cursor = p.DeskLocked ? Cursors.Arrow : Cursors.SizeAll;
+        RestorePosition();
+    }
+
+    private void DisplaysChanged(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+        {
+            if (IsLoaded && tick.IsEnabled) RestorePosition();
+        }));
+
+    internal static bool Reachable(Rectangle clock, Rectangle work)
+    {
+        var visible = Rectangle.Intersect(clock, work);
+        return visible.Width >= Math.Min(48, clock.Width) && visible.Height >= Math.Min(24, clock.Height);
+    }
+
+    private void RestorePosition()
+    {
+        var p = host.Preferences;
+        bool useDefault = p.DeskLeft == int.MinValue || p.DeskTop == int.MinValue;
+        if (!useDefault)
+        {
+            Left = p.DeskLeft;
+            Top = p.DeskTop;
+            if (!host.IsDemo && Native.WindowBounds(handle, out var bounds))
+            {
+                var clock = new Rectangle((int)bounds.X, (int)bounds.Y, (int)bounds.Width, (int)bounds.Height);
+                var screens = Screen.AllScreens;
+                useDefault = screens.Length > 0 && !Array.Exists(screens, screen => Reachable(clock, screen.WorkingArea));
+            }
+        }
+        // Geçici yerleşimi kaydetme. Monitör döndüğünde kayıtlı konum tekrar denenir.
+        if (useDefault)
         {
             var work = SystemParameters.WorkArea;
-            Left = work.Right - ActualWidth - 48;
-            Top = work.Top + 64;
+            Left = Math.Max(work.Left, work.Right - ActualWidth - 48);
+            Top = Math.Max(work.Top, Math.Min(work.Top + 64, work.Bottom - ActualHeight));
         }
-        else { Left = p.DeskLeft; Top = p.DeskTop; }
-        Cursor = p.DeskLocked ? Cursors.Arrow : Cursors.SizeAll;
         SendToBack();
     }
 

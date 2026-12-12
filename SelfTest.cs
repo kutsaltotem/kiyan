@@ -1185,6 +1185,14 @@ internal static class SelfTest
                 && DesktopClockWindow.DisplayTick(nearMidnight, false) != DesktopClockWindow.DisplayTick(nearMidnight.AddMinutes(1), false)
                 && DesktopClockWindow.DisplayTick(nearMidnight, false) != DesktopClockWindow.DisplayTick(nearMidnight.ToUniversalTime(), false),
                 "Masaüstü saati görünen hassasiyette, gece yarısında ve saat dilimi değişince yenilenir");
+            var leftMonitor = new System.Drawing.Rectangle(-1920, 0, 1920, 1040);
+            var rightMonitor = new System.Drawing.Rectangle(0, 0, 1920, 1040);
+            var savedClock = new System.Drawing.Rectangle(-360, 100, 320, 120);
+            Require(DesktopClockWindow.Reachable(savedClock, leftMonitor)
+                && !DesktopClockWindow.Reachable(savedClock, rightMonitor)
+                && !DesktopClockWindow.Reachable(new(-319, 100, 320, 120), rightMonitor)
+                && DesktopClockWindow.Reachable(new(-160, 100, 320, 120), rightMonitor),
+                "Saat negatif ekran konumunu korur, erişilemeyen konumları tanır");
             var deskHost = new SettingsHost(window);
             foreach (var style in Enum.GetValues<DeskClockStyle>())
             {
