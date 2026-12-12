@@ -25,7 +25,14 @@ public partial class CapsuleWindow
     private TimeSpan lastCountdown = TimeSpan.FromMinutes(5);
     private bool completionAnnounced;
 
-    private void StartStopwatchMode(object sender, RoutedEventArgs e) { pomodoro = 0; timer.SetMode(null); RefreshTimer(); }
+    private void StartStopwatchMode(object sender, RoutedEventArgs e)
+    {
+        if (timer.Target is null) return;
+        pomodoro = 0;
+        timer.SetMode(null);
+        RefreshTimer();
+    }
+
     private void StartCountdownMode(object sender, RoutedEventArgs e)
     {
         if (timer.Target is null) timer.SetMode(lastCountdown);

@@ -390,6 +390,7 @@ internal static class SelfTest
             Click(window.TimerToggle);
             elapsed += TimeSpan.FromMilliseconds(7250);
             Click(window.LapButton);
+            Click(window.StopwatchMode);
             elapsed += TimeSpan.FromMilliseconds(5001);
             Click(window.LapButton);
             Require(window.LapHistory.Items.Count == 2 && (string)window.LapHistory.Items[0] == "Tur 1  ·  00:07.250"
@@ -397,7 +398,8 @@ internal static class SelfTest
             Click(window.TimerToggle);
             elapsed += TimeSpan.FromSeconds(10);
             window.RefreshTimer();
-            Require(window.TimerTime.Text == "00:12.251" && !window.LapButton.IsEnabled, "Duraklatılmış kronometre tur kaydetmez");
+            Click(window.StopwatchMode);
+            Require(window.LapHistory.Items.Count == 2 && window.TimerTime.Text == "00:12.251" && !window.LapButton.IsEnabled, "Duraklatılmış kronometre tur kaydetmez");
             window.ApplyPalette(ColorMode.Light, highContrast: true, accent: AccentChoice.Rose);
             Require(((SolidColorBrush)window.Shell.Background).Color == SystemColors.WindowColor &&
                 ((SolidColorBrush)window.Foreground).Color == SystemColors.WindowTextColor &&
