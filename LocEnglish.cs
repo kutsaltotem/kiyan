@@ -194,6 +194,7 @@ internal static partial class Loc
         ["Konumu Kilitle"] = "Lock Position", ["Kilitliyken saat sürüklenmez."] = "When locked the clock can't be dragged.",
         ["Konum kilidini aç"] = "Unlock position", ["Konumu kilitle"] = "Lock position", ["Saat stili"] = "Clock style",
         ["Konumu ve boyutu sıfırla"] = "Reset position and size", ["Masaüstü saatini gizle"] = "Hide desktop clock",
+        ["Pencere seçmek için sağ tıkla"] = "Right-click to choose a window",
         ["Kiyan Görev Çubuğu"] = "Kiyan Taskbar", ["Açık pencereleri simgeleriyle gösteren, canlı önizlemeli, medya denetimli ve saatli özel çubuk. Windows görev çubuğu yerinde kalır; isterseniz Windows'ta otomatik gizlemeyi açabilirsiniz."] = "A custom bar with open-window icons, live previews, media controls and a clock. The Windows taskbar stays; you can turn on auto-hide in Windows if you like.",
         ["Biçim"] = "Style", ["Çentik ekran kenarına yaslanır; Ada yuvarlatılmış bir kapsül olarak yüzer."] = "Notch hugs the screen edge; Island floats as a rounded capsule.", ["Ada"] = "Island",
         ["Görev çubuğunu ekranın alt, sol veya sağ kenarına yerleştirin."] = "Place the taskbar on the bottom, left or right edge.",

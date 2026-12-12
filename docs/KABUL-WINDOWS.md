@@ -92,3 +92,7 @@ Yalnız kamerayı kullanmak istediğinde, test kopyasında tepsiden Kamera aynas
 ### Yardımcı pencere konumu
 
 İkinci ekranı ana ekranın soluna taşı ve ölçeğini %150 yap. Kapsülü alt kenarın sağ ucuna, sonra sol ve sağ kenarlara al. Ayna alt kenarda kapsülün üstünde, yan kenarlarda iç tarafta kalmalı. Kiyan görev çubuğunda ilk ve son uygulama önizlemeleri başlık ve görüntüyle aynı ekranın çalışma alanına sığmalı. Ekranı ayırınca ayna birincil ekranda erişilebilir kalmalı.
+
+### Görev çubuğunda pencere seçimi
+
+Aynı uygulamadan üç pencere aç. Kiyan görev çubuğunda simgeye sağ tıklayıp başlığına göre ikinci pencereyi seç. Küçültülmüşse geri gelmeli. Bir pencereyi kapatıp menüyü yeniden aç, eski başlık kaybolmalı. Sol tıkla döngüsel geçiş sürmeli. Tüm ekranlar seçiliyken her çubuk yalnız kendi ekranının pencerelerini listelemeli.

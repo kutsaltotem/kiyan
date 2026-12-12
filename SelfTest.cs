@@ -1451,6 +1451,15 @@ internal static class SelfTest
                 && TaskbarWindow.GroupTarget([winB, winA, winC], winB.Handle) == winC
                 && TaskbarWindow.GroupTarget([winC], winC.Handle) == winC,
                 "Görev çubuğu odak sırası değişse de tüm grup pencerelerine ulaşır");
+            var chooser = new ContextMenu();
+            IntPtr chosenWindow = IntPtr.Zero;
+            TaskbarWindow.PopulateChooser(chooser, [winC, winA, winB with { Title = "B_2" }], winC.Handle, item => chosenWindow = item.Handle);
+            Require(chooser.Items.Count == 3 && ((MenuItem)chooser.Items[2]).IsChecked
+                && AutomationProperties.GetName((MenuItem)chooser.Items[1]) == "B_2", "Pencere listesinde geçerli pencere ve gerçek başlık");
+            ((MenuItem)chooser.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(chosenWindow == winB.Handle, "Grup listesinden doğrudan ikinci pencere seçilir");
+            TaskbarWindow.PopulateChooser(chooser, [winA], IntPtr.Zero, _ => { });
+            Require(chooser.Items.Count == 1, "Kapanan pencereler listeden çıkar");
             var openWindows = TaskbarWindow.TopWindows();
             Require(openWindows.All(w => w.Handle != IntPtr.Zero && w.Title.Length > 0), "Açık pencere listesi salt okunur okundu");
             window.SetPreferences(new(Taskbar: false, TaskbarMedia: true));

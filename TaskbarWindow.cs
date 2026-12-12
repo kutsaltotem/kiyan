@@ -46,6 +46,7 @@ internal sealed class TaskbarWindow : Window
     private IntPtr handle;
     private bool appBar;
     private string? lastSignature;
+    private ContextMenu? windowChooser;
     internal bool Offscreen { get; init; }
 
     internal TaskbarWindow(SettingsHost host, Screen screen, Func<TaskbarMedia?> media, Action togglePlay)
@@ -78,7 +79,7 @@ internal sealed class TaskbarWindow : Window
             SetWindowLongW(handle, -20, style | 0x80 | 0x08000000);
         };
         Loaded += (_, _) => { Apply(); refresh.Start(); };
-        Closed += (_, _) => { refresh.Stop(); previewDelay?.Stop(); preview?.Close(); RemoveAppBar(); };
+        Closed += (_, _) => { refresh.Stop(); CloseChooser(); previewDelay?.Stop(); preview?.Close(); RemoveAppBar(); };
         SizeChanged += (_, _) => Place();
     }
 
@@ -126,6 +127,7 @@ internal sealed class TaskbarWindow : Window
             previewDelay?.Stop();
             preview?.Close();
             preview = null;
+            CloseChooser();
             if (screen is null) RemoveAppBar();
             if (IsVisible) Hide();
             return;
@@ -141,11 +143,15 @@ internal sealed class TaskbarWindow : Window
         string hour = p.Clock24 ? "HH" : "h";
         clock.Text = vertical ? now.ToString(hour + "\nmm", CultureInfo.InvariantCulture) : now.ToString(hour + ":mm", CultureInfo.InvariantCulture) + "\n" + now.ToString("d.MM", CultureInfo.InvariantCulture);
         UpdateMedia(p.TaskbarMedia);
+        if (windowChooser is { IsOpen: true }) return;
         var windows = TopWindows(p.TaskbarAllScreens ? screen : null);
         IntPtr foreground = Native.Foreground;
         string signature = string.Join("|", windows.Select(w => w.Handle + (w.Handle == foreground ? "*" : "")));
         if (signature == lastSignature) return;
         lastSignature = signature;
+        previewDelay?.Stop();
+        preview?.Close();
+        preview = null;
         apps.Children.Clear();
         foreach (var group in windows.GroupBy(w => w.Process))
             apps.Children.Add(AppButton(group.ToList(), foreground, vertical));
@@ -159,6 +165,26 @@ internal sealed class TaskbarWindow : Window
         var ordered = group.OrderBy(item => item.Handle.ToInt64()).ToArray();
         int current = Array.FindIndex(ordered, item => item.Handle == foreground);
         return ordered[(current + 1) % ordered.Length];
+    }
+
+    private void CloseChooser()
+    {
+        if (windowChooser is { } menu) menu.IsOpen = false;
+        windowChooser = null;
+    }
+
+    internal static void PopulateChooser(ContextMenu menu, IEnumerable<OpenWindow> windows,
+        IntPtr foreground, Action<OpenWindow> activate)
+    {
+        menu.Items.Clear();
+        foreach (var window in windows.OrderBy(item => item.Handle.ToInt64()))
+        {
+            var title = new TextBlock { Text = window.Title, MaxWidth = 420, TextTrimming = TextTrimming.CharacterEllipsis };
+            var item = new MenuItem { Header = title, ToolTip = window.Title, IsChecked = window.Handle == foreground };
+            AutomationProperties.SetName(item, window.Title);
+            item.Click += (_, _) => activate(window);
+            menu.Items.Add(item);
+        }
     }
 
     private FrameworkElement AppButton(List<OpenWindow> group, IntPtr foreground, bool vertical)
@@ -184,6 +210,33 @@ internal sealed class TaskbarWindow : Window
         var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(1),
             ToolTip = host.Preferences.TaskbarPreviews ? null : group.Count > 1 ? $"{first.Title} (+{group.Count - 1})" : first.Title };
         AutomationProperties.SetName(button, group.Count > 1 ? $"{first.Title} (+{group.Count - 1})" : first.Title);
+        if (group.Count > 1)
+        {
+            var menu = new ContextMenu();
+            button.ContextMenu = menu;
+            AutomationProperties.SetHelpText(button, Loc.T("Pencere seçmek için sağ tıkla"));
+            button.ContextMenuOpening += (_, e) =>
+            {
+                previewDelay?.Stop();
+                preview?.Close();
+                preview = null;
+                var screen = Screen.FromHandle(handle);
+                var available = TopWindows(host.Preferences.TaskbarAllScreens ? screen : null)
+                    .Where(item => item.Process == first.Process);
+                PopulateChooser(menu, available, Native.Foreground, selected =>
+                {
+                    if (!IsVisible || !IsWindowVisible(selected.Handle)) return;
+                    GetWindowThreadProcessId(selected.Handle, out uint pid);
+                    if (selected.ProcessId != pid) return;
+                    if (IsIconic(selected.Handle)) ShowWindow(selected.Handle, 9);
+                    SetForegroundWindow(selected.Handle);
+                    lastSignature = null;
+                });
+                if (menu.Items.Count == 0) { e.Handled = true; return; }
+                windowChooser = menu;
+            };
+            menu.Closed += (_, _) => { if (windowChooser == menu) windowChooser = null; };
+        }
         button.MouseEnter += (_, _) =>
         {
             plate.Background = Hover;
@@ -359,7 +412,7 @@ internal sealed class TaskbarWindow : Window
 
     // ---------- Açık pencereler ----------
 
-    internal sealed record OpenWindow(IntPtr Handle, string Title, string Process, ImageSource? Icon);
+    internal sealed record OpenWindow(IntPtr Handle, string Title, string Process, ImageSource? Icon, uint ProcessId = 0);
 
     internal static List<OpenWindow> TopWindows(Screen? only = null)
     {
@@ -380,7 +433,7 @@ internal sealed class TaskbarWindow : Window
             if (only is not null && Screen.FromHandle(window).DeviceName != only.DeviceName) return true;
             string path = ProcessPath(process);
             if (path.EndsWith("TextInputHost.exe", StringComparison.OrdinalIgnoreCase)) return true;
-            list.Add(new(window, title.ToString(), path.Length > 0 ? path : "pid:" + process, WindowIcon(window, path)));
+            list.Add(new(window, title.ToString(), path.Length > 0 ? path : "pid:" + process, WindowIcon(window, path), process));
             return true;
         }, IntPtr.Zero);
         return list;
