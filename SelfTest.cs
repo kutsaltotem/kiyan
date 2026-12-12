@@ -1484,6 +1484,18 @@ internal static class SelfTest
                 && MusicRadar.Parse("{\"status\":\"success\",\"result\":null}") is { Found: false }
                 && MusicRadar.Parse("{\"status\":\"error\",\"error\":{\"error_code\":900,\"error_message\":\"Geçersiz anahtar\"}}").Message.EndsWith("Geçersiz anahtar"),
                 "AudD yanıtı çözülür");
+            Require(!MusicRadar.Parse("null").Found && !MusicRadar.Parse("""{"result":{"title":5}}""").Found
+                && MusicRadar.Parse("""{"result":{"title":" Solo "}}""") is { Found: true, Message: "Solo" },
+                "Geçersiz radar yanıtı ve sanatçısız parça");
+            string savedHistoryPath = RadarHistory.FilePath;
+            RadarHistory.FilePath = Path.Combine(fixtures, "radar-test.json");
+            try
+            {
+                File.WriteAllText(RadarHistory.FilePath, """[null,{"Title":" "},{"Title":" Solo "}]""");
+                RadarHistory.Add(" ", "Solo");
+                Require(RadarHistory.Load() is [{ Label: "Solo" }], "Bozuk radar girdileri atlanır, aynı parça tek kalır");
+            }
+            finally { RadarHistory.FilePath = savedHistoryPath; }
             string realTokenPath = MusicRadar.TokenPath;
             MusicRadar.TokenPath = Path.Combine(fixtures, "audd.dat");
             try

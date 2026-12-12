@@ -110,23 +110,27 @@ internal static class MusicRadar
 
     internal static RadarResult Parse(string json)
     {
+        static string ReadText(JsonElement parent, string field) =>
+            parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(field, out var value)
+                && value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() ?? "" : "";
+
         try
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            if (root.TryGetProperty("status", out var status) && status.GetString() == "error")
+            if (root.ValueKind != JsonValueKind.Object) return new(false, Loc.T("Müzik Radarı hatası"));
+            if (ReadText(root, "status") == "error")
             {
-                string detail = root.TryGetProperty("error", out var error) && error.TryGetProperty("error_message", out var text)
-                    ? text.GetString() ?? "" : "";
+                string detail = root.TryGetProperty("error", out var error) ? ReadText(error, "error_message") : "";
                 return new(false, Loc.T("Müzik Radarı hatası") + (detail.Length > 0 ? ": " + detail : ""));
             }
-            if (!root.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object)
-                return new(false, Loc.T("Şarkı tanınamadı"));
-            string artist = result.TryGetProperty("artist", out var a) ? a.GetString() ?? "" : "";
-            string title = result.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
-            return title.Length == 0 ? new(false, Loc.T("Şarkı tanınamadı")) : new(true, $"{artist} — {title}", artist, title);
+            if (!root.TryGetProperty("result", out var result)) return new(false, Loc.T("Müzik Radarı hatası"));
+            string artist = ReadText(result, "artist");
+            string title = ReadText(result, "title");
+            return title.Length == 0 ? new(false, Loc.T("Şarkı tanınamadı"))
+                : new(true, artist.Length == 0 ? title : $"{artist} — {title}", artist, title);
         }
-        catch (JsonException) { return new(false, Loc.T("Şarkı tanınamadı")); }
+        catch (JsonException) { return new(false, Loc.T("Müzik Radarı hatası")); }
     }
 
     private sealed class IgnoreDisposeStream(Stream inner) : Stream
