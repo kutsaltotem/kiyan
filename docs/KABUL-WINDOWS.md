@@ -80,3 +80,7 @@ Steam izlemeyi test kopyasında aç. Bir indirmeyi duraklatıp en az iki izleme 
 ### Oynatma hızı
 
 Windows medya oturumunda hız değişimini destekleyen bir oynatıcıyla video aç. Oynat düğmesine sağ tıkla veya geniş kartta ⋯ menüsüne git. Oynatma hızı içinden 1,5× seç, 10 saniyede yaklaşık 15 saniye ilerlediğini ve menüde oynatıcının onayladığı değeri kontrol et. Duraklatınca zaman çizgisi durmalı. 1× seçerek geri dön. Hız denetimi sunmayan oturumda alt menü görünmemeli.
+
+### Gizli kapsülde zaman
+
+Pomodoro başlat, odağın bitmesine bir dakika kala kapsülü gizle veya FC27'yi tam ekrana al. Kapsül ve bildirim oyunun önüne gelmemeli. Zamanlayıcı sesi açıksa odak bittiğinde bir kez duyulmalı. İki dakika sonra dönünce mola yaklaşık dört dakika kalmış olmalı. Ses kapalıyken aynı geçiş sessiz olmalı.

@@ -481,7 +481,12 @@ internal static class SelfTest
                 "Medya sekmesi açıkken odak süresi biter ve sekme değişmeden mola başlar");
             Click(window.TimerTab);
             Require(window.TimerTime.Text == "5:00", "Mola süresi doğru gösterilir");
+            window.ToggleOverlayVisibility();
             elapsed += TimeSpan.FromMinutes(5);
+            for (int wait = 0; wait < 60 && window.PomodoroStep == 2; wait++) await Task.Delay(50);
+            Require(!window.IsVisible && window.PomodoroStep == 3, "Gizli kapsülde mola biter, odak pencereyi açmadan başlar");
+            window.ToggleOverlayVisibility();
+            elapsed += TimeSpan.FromMinutes(25);
             window.RefreshTimer();
             Click(window.TimerReset);
             await Task.Yield();

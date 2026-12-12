@@ -81,7 +81,7 @@ public partial class CapsuleWindow
         if (closing || pomodoro == 0 || timer.Running || timer.Display != TimeSpan.Zero) return;
         int next = pomodoro + 1;
         bool rest = next % 2 == 0;
-        if (!expanded) ShowNotice(Glyphs.Timer, rest ? (next % 8 == 0 ? Loc.T("Uzun mola · 15 dk") : Loc.T("Mola zamanı · 5 dk")) : Loc.T("Odak zamanı · 25 dk"), milliseconds: 4000);
+        if (IsVisible && !expanded) ShowNotice(Glyphs.Timer, rest ? (next % 8 == 0 ? Loc.T("Uzun mola · 15 dk") : Loc.T("Mola zamanı · 5 dk")) : Loc.T("Odak zamanı · 25 dk"), milliseconds: 4000);
         BeginPomodoroStep(next);
     }
     private void ToggleTimer(object sender, RoutedEventArgs e) { timer.Toggle(); RefreshTimer(); }
@@ -107,10 +107,11 @@ public partial class CapsuleWindow
             if (pomodoro > 0) { Dispatcher.BeginInvoke(new Action(AdvancePomodoro)); return; }
         }
         else if (!complete) completionAnnounced = false;
-        UpdateHeaderText();
-        var interval = TimeSpan.FromMilliseconds(showTimer ? 50 : 250);
+        if (IsVisible) UpdateHeaderText();
+        // Tam ekran veya kullanıcı gizlemesi geri sayım ve mola geçişini durdurmaz.
+        var interval = TimeSpan.FromMilliseconds(showTimer ? 50 : IsVisible ? 250 : 1000);
         if (timerRefresh.Interval != interval) timerRefresh.Interval = interval;
-        timerRefresh.IsEnabled = IsVisible && timer.Running && (showTimer || countdown);
+        timerRefresh.IsEnabled = !closing && timer.Running && (showTimer || countdown);
         if (!showTimer) return;
 
         TimerTime.Text = display;
