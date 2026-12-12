@@ -180,7 +180,7 @@ public partial class CapsuleWindow : Window
                 track = new("Oturum bekleniyor", "Windows medya oturumu tekrar denenecek");
             }
             bool notify = TrackChange.ShouldNotify(lastTrack, track);
-            if (lastTrack?.App != track.App || lastTrack.Title != track.Title || lastTrack.Detail != track.Detail || !track.CanSeek)
+            if (lastTrack?.SessionId != track.SessionId || lastTrack.App != track.App || lastTrack.Title != track.Title || lastTrack.Detail != track.Detail || !track.CanSeek)
                 Timeline.CancelAdjustment();
             lastTrack = track;
             playbackClock = new(track.Position, Environment.TickCount64, PlaybackClock.EffectiveRate(track.Playing, track.PlaybackRate));
@@ -267,17 +267,28 @@ public partial class CapsuleWindow : Window
     {
         if (lastTrack is not { Sources: > 0 } track) return;
 
-        MenuItem Option(string text, bool selected, MediaAction action)
+        MenuItem Choice(string text, bool selected, Func<Task<bool>> send)
         {
             var item = new MenuItem { Header = Loc.T(text), IsCheckable = true, IsChecked = selected };
             item.Click += async (_, _) =>
             {
-                if (lastTrack?.App != track.App) return;
-                await ChangeAsync(() => media.SendAsync(action));
+                if (lastTrack?.SessionId != track.SessionId || lastTrack.App != track.App) return;
+                await ChangeAsync(send);
             };
             return item;
         }
 
+        MenuItem Option(string text, bool selected, MediaAction action) =>
+            Choice(text, selected, () => media.SendAsync(action));
+
+        if (track.CanSetRate)
+        {
+            var speeds = new MenuItem { Header = Loc.T("Oynatma hızı") };
+            foreach (double rate in new[] { .5, .75, 1, 1.25, 1.5, 1.75, 2 })
+                speeds.Items.Add(Choice($"{rate:0.##}×", Math.Abs(rate - track.PlaybackRate) < .001,
+                    () => media.SetRateAsync(rate)));
+            menu.Items.Add(speeds);
+        }
         if (lyricFailed && preferences.Lyrics && lyricKey is { } failedKey)
         {
             var retry = new MenuItem { Header = Loc.T("Sözleri yeniden yükle") };

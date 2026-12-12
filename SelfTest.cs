@@ -411,12 +411,19 @@ internal static class SelfTest
             Require(window.TrackTitle.Text == "Kıyı Işıkları", "Kaynak sırası");
             var playbackModes = new ContextMenu();
             window.AddPlaybackModes(playbackModes);
+            var speeds = FindOption(playbackModes.Items, "Oynatma hızı");
+            Require(FindOption(speeds.Items, "1×").IsChecked, "Oynatıcı başlangıç hızı");
+            FindOption(speeds.Items, $"{1.5:0.##}×").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require((await demoMedia.ReadAsync()).PlaybackRate == 1.5, "Hız seçimi oynatıcıya gider");
             FindOption(playbackModes.Items, "Karışık çal").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             FindOption(FindOption(playbackModes.Items, "Tekrar").Items, "Parçayı tekrarla").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Require(await demoMedia.ReadAsync() is { Shuffle: true, Repeat: Windows.Media.MediaPlaybackAutoRepeatMode.Track },
                 "Oynatıcı karışık çalma ve parça tekrarını alır");
             var confirmedModes = new ContextMenu();
             window.AddPlaybackModes(confirmedModes);
+            var confirmedSpeeds = FindOption(confirmedModes.Items, "Oynatma hızı");
+            Require(FindOption(confirmedSpeeds.Items, $"{1.5:0.##}×").IsChecked, "Onaylanan hız işaretlenir");
+            FindOption(confirmedSpeeds.Items, "1×").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Require(FindOption(confirmedModes.Items, "Karışık çal").IsChecked
                 && FindOption(FindOption(confirmedModes.Items, "Tekrar").Items, "Parçayı tekrarla").IsChecked,
                 "Yeniden açılan menü oynatıcının durumunu gösterir");

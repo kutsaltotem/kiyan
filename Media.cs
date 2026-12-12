@@ -14,7 +14,7 @@ internal enum MediaAction { Previous, Toggle, Next, Stop, ShuffleOn, ShuffleOff,
 internal record Track(string Title, string Detail, bool Playing = false, bool CanPrevious = false,
     bool CanToggle = false, bool CanNext = false, ImageSource? Artwork = null, double Position = 0, double Duration = 0,
     bool CanSeek = false, int Sources = 0, bool CanStop = false, bool CanOpenSource = false, string App = "", double PlaybackRate = 1,
-    bool? Shuffle = null, RepeatMode? Repeat = null);
+    bool? Shuffle = null, RepeatMode? Repeat = null, bool CanSetRate = false, long SessionId = 0);
 
 internal readonly record struct PlaybackClock(double Position, long Stamp, double Rate)
 {
@@ -79,6 +79,7 @@ internal interface IMedia
     Task<Track> ReadAsync();
     Task<bool> SendAsync(MediaAction action);
     Task<bool> SeekAsync(double seconds);
+    Task<bool> SetRateAsync(double rate);
     Task<bool> NextSourceAsync();
     bool OpenSource();
 }
@@ -88,6 +89,7 @@ internal sealed class WindowsMedia : IMedia
     private GlobalSystemMediaTransportControlsSessionManager? manager;
     private GlobalSystemMediaTransportControlsSession? displayedSession;
     private GlobalSystemMediaTransportControlsSession? chosenSession;
+    private long sessionId;
     private MediaIdentity? artworkIdentity;
     private ImageSource? artwork;
     // Kapak bu parça için okundu mu? Okunmadıysa küçük resim sonradan gelince tekrar denenir.
@@ -156,6 +158,7 @@ internal sealed class WindowsMedia : IMedia
             }
         }
 
+        if (!Equals(displayedSession, session)) sessionId++;
         displayedSession = session;
         string detail = string.IsNullOrWhiteSpace(entry.Artist) ? TrackChange.NoArtistDetail : entry.Artist;
         var timeline = session.GetTimelineProperties();
@@ -172,9 +175,10 @@ internal sealed class WindowsMedia : IMedia
             controls?.IsNextEnabled == true, artwork, Math.Clamp(offset, 0, duration), duration,
             controls?.IsPlaybackPositionEnabled == true && duration > 0, sessions.Count,
             controls?.IsStopEnabled == true, !string.IsNullOrWhiteSpace(session.SourceAppUserModelId),
-            MediaSourceApp.ShortName(session.SourceAppUserModelId), rate,
+            MediaSourceApp.ShortName(session.SourceAppUserModelId), PlaybackClock.EffectiveRate(true, playback?.PlaybackRate),
             controls?.IsShuffleEnabled == true ? playback?.IsShuffleActive : null,
-            controls?.IsRepeatEnabled == true ? playback?.AutoRepeatMode : null);
+            controls?.IsRepeatEnabled == true ? playback?.AutoRepeatMode : null,
+            controls?.IsPlaybackRateEnabled == true, sessionId);
     }
 
     private static async Task<ImageSource?> LoadArtworkAsync(Windows.Storage.Streams.IRandomAccessStreamReference thumbnail)
@@ -215,6 +219,13 @@ internal sealed class WindowsMedia : IMedia
     // Oynat/duraklat ve atlama yinelenirse istenmeyen ikinci bir işlem olur.
     private static Task<bool> SendOnceAsync(Windows.Foundation.IAsyncOperation<bool> operation) =>
         MediaRequest.RunAsync(token => operation.AsTask(token), TimeSpan.FromSeconds(4));
+
+    public async Task<bool> SetRateAsync(double rate)
+    {
+        var session = displayedSession;
+        return rate is >= .5 and <= 2 && session?.GetPlaybackInfo()?.Controls.IsPlaybackRateEnabled == true
+            && await SendOnceAsync(session.TryChangePlaybackRateAsync(rate));
+    }
 
     public async Task<bool> SeekAsync(double seconds)
     {
@@ -262,6 +273,8 @@ internal sealed class DemoMedia : IMedia
     private bool shuffle;
     private RepeatMode repeat;
     private double position = 42;
+    private double speed = 1;
+    private long sessionId;
     internal string? LastOpenedSource { get; private set; }
     internal bool HasSession { get; set; } = true;
     internal ImageSource? DemoArtwork { get; set; }
@@ -269,13 +282,21 @@ internal sealed class DemoMedia : IMedia
     public Task<Track> ReadAsync() => Task.FromResult(HasSession
         ? new Track(alternate ? "Akşam Sinyali" : Titles[index], "Sentetik demo · Kiyan", playing, true, true, true,
             Artwork: DemoArtwork, Position: position, Duration: 185, CanSeek: true, Sources: 2, CanStop: true, CanOpenSource: true, App: alternate ? "Radyo" : "Demo",
-            Shuffle: alternate ? null : shuffle, Repeat: alternate ? null : repeat)
+            Shuffle: alternate ? null : shuffle, Repeat: alternate ? null : repeat,
+            PlaybackRate: alternate ? 1 : speed, CanSetRate: !alternate, SessionId: sessionId)
         : new Track("Etkin medya yok", "Sentetik demo · Kiyan"));
 
     public bool OpenSource()
     {
         LastOpenedSource = alternate ? "Akşam Sinyali" : Titles[index];
         return true;
+    }
+
+    public Task<bool> SetRateAsync(double rate)
+    {
+        if (alternate || !(rate is >= .5 and <= 2)) return Task.FromResult(false);
+        speed = rate;
+        return Task.FromResult(true);
     }
 
     public Task<bool> SeekAsync(double seconds)
@@ -286,6 +307,7 @@ internal sealed class DemoMedia : IMedia
 
     public Task<bool> NextSourceAsync()
     {
+        sessionId++;
         alternate = !alternate;
         position = 0;
         return Task.FromResult(true);

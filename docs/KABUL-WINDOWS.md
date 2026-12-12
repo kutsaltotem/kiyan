@@ -76,3 +76,7 @@ Klavye modunda Tab ile parça zaman çizgisine gel. Page Up ile 10 saniye ileri,
 ### Steam indirmesi
 
 Steam izlemeyi test kopyasında aç. Bir indirmeyi duraklatıp en az iki izleme aralığı (8 saniye) bekle. Etkinlik kaybolmalı ve bitiş bildirimi çıkmamalı. İndirmeyi sürdür, diske yazma bitip Steam kurulu durumunu onayladığında tek bitiş bildirimi bekle. Gerçek Steam dosyalarını elle değiştirme.
+
+### Oynatma hızı
+
+Windows medya oturumunda hız değişimini destekleyen bir oynatıcıyla video aç. Oynat düğmesine sağ tıkla veya geniş kartta ⋯ menüsüne git. Oynatma hızı içinden 1,5× seç, 10 saniyede yaklaşık 15 saniye ilerlediğini ve menüde oynatıcının onayladığı değeri kontrol et. Duraklatınca zaman çizgisi durmalı. 1× seçerek geri dön. Hız denetimi sunmayan oturumda alt menü görünmemeli.
