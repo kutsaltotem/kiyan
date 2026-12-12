@@ -17,7 +17,8 @@ internal sealed class NetworkWatch
 {
     private readonly Queue<long> gatewayHistory = new();
     private int internetFailures;
-    private DateTime lastInternetCheck = DateTime.MinValue;
+    private long? lastInternetCheck;
+    private int generation;
     internal bool InternetOk { get; private set; } = true;
     internal long? GatewayMs { get; private set; }
     internal string? Gateway { get; private set; }
@@ -29,34 +30,66 @@ internal sealed class NetworkWatch
         .Select(g => g.Address)
         .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !a.Equals(System.Net.IPAddress.Any))?.ToString();
 
-    internal async Task SampleAsync()
+    internal void Reset()
     {
-        Gateway = DefaultGateway();
+        generation++;
+        gatewayHistory.Clear();
+        Gateway = null;
+        GatewayMs = null;
+        lastInternetCheck = null;
+        internetFailures = 0;
+        InternetOk = true;
+    }
+
+    internal void RecordGateway(string? gateway, long? latency)
+    {
+        if (gateway != Gateway)
+        {
+            gatewayHistory.Clear();
+            lastInternetCheck = null;
+            internetFailures = 0;
+        }
+        Gateway = gateway;
+        GatewayMs = gateway is null ? null : latency;
+        if (GatewayMs is not { } ms)
+        {
+            gatewayHistory.Clear();
+            return;
+        }
+        gatewayHistory.Enqueue(ms);
+        while (gatewayHistory.Count > 120) gatewayHistory.Dequeue();
+    }
+
+    internal async Task<bool> SampleAsync()
+    {
+        int sample = generation;
+        var gateway = DefaultGateway();
         using var ping = new Ping();
-        if (Gateway is not null)
+        long? latency = null;
+        if (gateway is not null)
         {
             try
             {
-                var reply = await ping.SendPingAsync(Gateway, 1200);
-                GatewayMs = reply.Status == IPStatus.Success ? reply.RoundtripTime : null;
+                var reply = await ping.SendPingAsync(gateway, 1200);
+                if (reply.Status == IPStatus.Success) latency = reply.RoundtripTime;
             }
-            catch (PingException) { GatewayMs = null; }
-            if (GatewayMs is { } ms)
-            {
-                gatewayHistory.Enqueue(ms);
-                while (gatewayHistory.Count > 120) gatewayHistory.Dequeue();
-            }
+            catch (PingException) { }
         }
+        if (sample != generation) return false;
+        RecordGateway(gateway, latency);
         // İnternet erişimi 20 sn'de bir; kesinti sürerken 5 sn'de bir denenir.
-        if (!InternetOk || DateTime.Now - lastInternetCheck > TimeSpan.FromSeconds(20))
+        long now = Environment.TickCount64;
+        if (!InternetOk || lastInternetCheck is null || now - lastInternetCheck >= 20000)
         {
-            lastInternetCheck = DateTime.Now;
             bool ok;
             try { ok = NetworkInterface.GetIsNetworkAvailable() && (await ping.SendPingAsync("1.1.1.1", 1500)).Status == IPStatus.Success; }
             catch (PingException) { ok = false; }
+            if (sample != generation) return false;
+            lastInternetCheck = now;
             internetFailures = ok ? 0 : internetFailures + 1;
             InternetOk = internetFailures < 2;
         }
+        return true;
     }
 
     /// <summary>Son üç ölçümün ortancası; tek seferlik sıçramalar uyarı vermez.</summary>

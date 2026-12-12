@@ -1095,6 +1095,17 @@ internal static class SelfTest
                 && ClipEntry.FromText("#95E1C8")!.Thumbnail?.PixelWidth == 16, "Renk kaydı RGB/HSL ve renk örneği");
             Require(CapsuleWindow.QrImage("https://example.org/kiyan").PixelWidth > 100, "Bağlantı için QR kodu");
             // Etkinlikler: boşta başlık satırını kullanır, medya varken yanda çip olur.
+            var latencyWatch = new NetworkWatch();
+            foreach (int ms in new[] { 220, 10, 210 }) latencyWatch.RecordGateway("A", ms);
+            Require(latencyWatch.RecentLatency == 210, "Gecikme ortancası tek sıçramaya dayanıklı");
+            latencyWatch.RecordGateway("B", 8);
+            Require(latencyWatch.RecentLatency is null && latencyWatch.History.Count == 1, "Ağ geçidi değişince eski uyarı taşınmaz");
+            latencyWatch.RecordGateway("B", null);
+            Require(latencyWatch.GatewayMs is null && latencyWatch.History.Count == 0, "Ölçüm yoksa eski gecikme gösterilmez");
+            latencyWatch.RecordGateway("B", 9);
+            latencyWatch.Reset();
+            Require(latencyWatch.Gateway is null && latencyWatch.GatewayMs is null && latencyWatch.History.Count == 0,
+                "Ağ izleme kapatılınca örnekler temizlenir");
             window.ApplyNetwork(internetOk: true, latency: 220);
             window.UpdateLayout();
             Require(window.TopActivity is { Id: "network", Tone: ActivityTone.Warning } && window.HeaderText.Text.Contains("220 ms"),

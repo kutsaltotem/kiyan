@@ -233,14 +233,14 @@ public partial class CapsuleWindow
         networkTimer.Tick += async (_, _) => await SampleNetworkAsync();
         steamTimer.Tick += (_, _) => SampleSteam();
         Loaded += (_, _) => UpdateLiveSources();
-        Closed += (_, _) => { networkTimer.Stop(); steamTimer.Stop(); nvidia?.Dispose(); };
+        Closed += (_, _) => { networkTimer.Stop(); network.Reset(); steamTimer.Stop(); nvidia?.Dispose(); };
     }
 
     private void UpdateLiveSources()
     {
         if (IsDemo) return;
         networkTimer.IsEnabled = preferences.NetworkWatch;
-        if (!preferences.NetworkWatch) { ClearActivity("network"); wasOffline = wasSlow = false; }
+        if (!preferences.NetworkWatch) { network.Reset(); ClearActivity("network"); wasOffline = wasSlow = false; }
         if (preferences.SteamWatch && steamLibraries.Count == 0) steamLibraries = SteamWatch.Libraries();
         steamTimer.IsEnabled = preferences.SteamWatch && steamLibraries.Count > 0;
         if (!steamTimer.IsEnabled) foreach (var id in steamJobs.Keys.ToList()) { ClearActivity("steam:" + id); steamJobs.Remove(id); }
@@ -254,9 +254,9 @@ public partial class CapsuleWindow
 
     private async Task SampleNetworkAsync()
     {
-        if (networkBusy) return;
+        if (networkBusy || !networkTimer.IsEnabled) return;
         networkBusy = true;
-        try { await network.SampleAsync(); }
+        try { if (!await network.SampleAsync() || !networkTimer.IsEnabled) return; }
         catch (Exception error) when (error is InvalidOperationException or NetworkInformationException) { return; }
         finally { networkBusy = false; }
         ApplyNetwork(network.InternetOk, network.RecentLatency);
