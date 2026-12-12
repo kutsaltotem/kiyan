@@ -336,6 +336,7 @@ internal static partial class Loc
         ["Windows'ta Rahatsız Etmeyin veya sunum modu açıkken kapsülde küçük bir ay simgesi gösterir."] = "Shows a small moon in the capsule while Do Not Disturb or presentation mode is on in Windows.",
         ["Sürücü çıkarıldı"] = "Drive removed", ["Sürücü"] = "Drive", ["Takıldı"] = "Connected", ["Güvenli çıkarılıyor"] = "Safely removing", ["Güvenli çıkar"] = "Safely remove",
         ["Sunum modu"] = "Presentation mode", ["Rahatsız Etmeyin açık"] = "Do Not Disturb on", ["Rahatsız Etmeyin kapandı"] = "Do Not Disturb off",
+        ["Kamera bağlantısı kesildi. Aynayı yeniden aç."] = "Camera disconnected. Reopen the mirror.",
         ["Kamera aynası"] = "Camera mirror", ["Kamera açılıyor…"] = "Opening camera…", ["Kamera bulunamadı"] = "No camera found",
         ["Kameraya erişilemedi (Ayarlar › Gizlilik › Kamera)"] = "Can't access the camera (Settings › Privacy › Camera)",
         ["Bellek"] = "Memory", ["Pomodoro"] = "Pomodoro", ["Mola"] = "Break", ["Odak"] = "Focus",

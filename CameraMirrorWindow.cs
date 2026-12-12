@@ -28,7 +28,8 @@ internal sealed class CameraMirrorWindow : Window
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(10);
     private volatile bool closed;
     private Task? startup;
-    private bool busy;
+    private readonly MirrorBuffer frames = new();
+    private volatile bool failed;
     private static int open;
 
     /// <summary>Ayna açıkken kamera kullanımda sayılır (Windows gizlilik kaydı her sürümde güncellenmiyor).</summary>
@@ -58,6 +59,7 @@ internal sealed class CameraMirrorWindow : Window
         Closed += async (_, _) =>
         {
             closed = true;
+            ClearPreview();
             lifetime.Cancel();
             if (startup is not null)
             {
@@ -78,6 +80,7 @@ internal sealed class CameraMirrorWindow : Window
             var group = groups.FirstOrDefault(g => g.SourceInfos.Any(s => s.SourceKind == MediaFrameSourceKind.Color));
             if (group is null) { status.Text = Loc.T("Kamera bulunamadı"); return; }
             capture = new MediaCapture();
+            capture.Failed += CaptureFailed;
             await MediaRequest.RunAsync(async token =>
             {
                 await capture.InitializeAsync(new MediaCaptureInitializationSettings
@@ -109,37 +112,74 @@ internal sealed class CameraMirrorWindow : Window
         }
     }
 
-    private void FrameArrived(MediaFrameReader sender, MediaFrameArrivedEventArgs args)
+    private void CaptureFailed(MediaCapture sender, MediaCaptureFailedEventArgs args)
     {
-        if (closed || busy) return;
-        using var frame = sender.TryAcquireLatestFrame();
-        var source = frame?.VideoMediaFrame?.SoftwareBitmap;
-        if (source is null) return;
-        busy = true;
-        var converted = SoftwareBitmap.Convert(source, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
-        int width = converted.PixelWidth, height = converted.PixelHeight;
-        var pixels = new byte[width * height * 4];
-        converted.CopyToBuffer(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(pixels));
-        converted.Dispose();
-        Dispatcher.BeginInvoke(new Action(() =>
+        if (!closed && !failed) _ = Dispatcher.BeginInvoke(new Action(FailPreview));
+    }
+
+    private void ClearPreview()
+    {
+        view.Source = null;
+        bitmap = null;
+        frames.Clear();
+    }
+
+    private async void FailPreview()
+    {
+        if (closed || failed) return;
+        failed = true;
+        lifetime.Cancel();
+        ClearPreview();
+        status.Text = Loc.T("Kamera bağlantısı kesildi. Aynayı yeniden aç.");
+        if (startup is not null) await startup;
+        await StopAsync();
+    }
+
+    private async void FrameArrived(MediaFrameReader sender, MediaFrameArrivedEventArgs args)
+    {
+        if (closed || failed || !frames.TryBegin()) return;
+        try
         {
-            if (closed) return;
-            if (bitmap is null || bitmap.PixelWidth != width || bitmap.PixelHeight != height)
+            int width, height;
+            byte[] pixels;
+            using (var frame = sender.TryAcquireLatestFrame())
             {
-                bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Pbgra32, null);
-                view.Source = bitmap;
+                using var source = frame?.VideoMediaFrame?.SoftwareBitmap;
+                if (source is null) return;
+                using var converted = SoftwareBitmap.Convert(source, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+                width = converted.PixelWidth;
+                height = converted.PixelHeight;
+                pixels = frames.GetPixels(width, height);
+                converted.CopyToBuffer(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(pixels));
             }
-            bitmap.WritePixels(new Int32Rect(0, 0, width, height), pixels, width * 4, 0);
-            busy = false;
-        }));
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (closed || failed) return;
+                if (bitmap is null || bitmap.PixelWidth != width || bitmap.PixelHeight != height)
+                {
+                    bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Pbgra32, null);
+                    view.Source = bitmap;
+                }
+                bitmap.WritePixels(new Int32Rect(0, 0, width, height), pixels, width * 4, 0);
+            });
+        }
+        catch (Exception error) when (error is COMException or InvalidOperationException or ArgumentException
+            or OverflowException or OperationCanceledException or NotSupportedException)
+        {
+            if (!closed && !failed) _ = Dispatcher.BeginInvoke(new Action(FailPreview));
+        }
+        finally { frames.End(); }
     }
 
     private async Task StopAsync()
     {
         var current = reader;
+        var camera = capture;
         reader = null;
+        capture = null;
         try
         {
+            if (camera is not null) camera.Failed -= CaptureFailed;
             if (current is null) return;
             current.FrameArrived -= FrameArrived;
             await current.StopAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
@@ -148,7 +188,7 @@ internal sealed class CameraMirrorWindow : Window
         finally
         {
             try { current?.Dispose(); }
-            finally { capture?.Dispose(); capture = null; }
+            finally { camera?.Dispose(); }
         }
     }
 
@@ -157,5 +197,24 @@ internal sealed class CameraMirrorWindow : Window
     {
         Left = (islandBounds.Left + islandBounds.Width / 2) / dpi - Width / 2;
         Top = islandBounds.Bottom / dpi + 8;
+    }
+}
+
+/// <summary>UI kopyası bitene kadar tek kareye izin verir. Görüntü belleğini pencereler arasında paylaşmaz.</summary>
+internal sealed class MirrorBuffer
+{
+    private int busy;
+    private byte[]? pixels;
+
+    internal bool TryBegin() => Interlocked.CompareExchange(ref busy, 1, 0) == 0;
+    internal void End() => Volatile.Write(ref busy, 0);
+    internal void Clear() => Interlocked.Exchange(ref pixels, null);
+
+    internal byte[] GetPixels(int width, int height)
+    {
+        int length = checked(width * height * 4);
+        var current = pixels;
+        if (current?.Length == length) return current;
+        return pixels = new byte[length];
     }
 }

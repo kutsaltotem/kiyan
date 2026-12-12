@@ -217,6 +217,14 @@ internal static class SelfTest
             await Task.Yield();
             Require(!lateCover.CanRead, "Geç kalan medya akışı kapatılır");
             using var stopped = new System.Threading.CancellationTokenSource();
+            var mirrorBuffer = new MirrorBuffer();
+            Require(mirrorBuffer.TryBegin() && !mirrorBuffer.TryBegin(), "Ekrana aktarılırken ikinci kamera karesi bekletilmez");
+            var firstFrame = mirrorBuffer.GetPixels(320, 240);
+            mirrorBuffer.End();
+            Require(mirrorBuffer.TryBegin() && ReferenceEquals(firstFrame, mirrorBuffer.GetPixels(320, 240))
+                && mirrorBuffer.GetPixels(640, 480).Length == 640 * 480 * 4, "Ayna arabelleği yalnız çözünürlük değişince yenilenir");
+            mirrorBuffer.End();
+            mirrorBuffer.Clear();
             var delayedCamera = new TaskCompletionSource<MemoryStream>();
             bool cameraCancelled = false;
             var pendingCamera = MediaRequest.RunAsync(token =>
