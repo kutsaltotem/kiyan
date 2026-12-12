@@ -1173,6 +1173,15 @@ internal static class SelfTest
                 && new CapsuleWindow.DownloadSample(100_001_000, 500).BytesPerSecond(previousDownload) == 0,
                 "İndirme hızında önceki boyut, yeniden başlatma ve eşzamanlı ölçüm");
             var piOutput = "jellyfin|Up 3 days (healthy)\nradarr|Exited (1) 2 minutes ago\neski|Exited (0) 3 months ago\nbot|Up 2 days (unhealthy)\nFAILED:1";
+            CapsuleWindow.WatchTarget? watch = null;
+            CapsuleWindow.WatchTarget.Change(ref watch, "örnek");
+            var oldWatch = watch!;
+            oldWatch.Busy = true;
+            Require(!CapsuleWindow.WatchTarget.Change(ref watch, "örnek") && watch == oldWatch,
+                "Aynı hedef yenilemede korunur");
+            CapsuleWindow.WatchTarget.Change(ref watch, null);
+            CapsuleWindow.WatchTarget.Change(ref watch, "örnek");
+            Require(watch is { Busy: false } && watch != oldWatch, "Yeniden açılan izleme eski yanıtı kabul etmez");
             var pi = PiHealth.Parse(piOutput, new HashSet<string> { "jellyfin", "radarr", "bot" });
             Require(pi.Reachable && pi.Running == 2 && pi.Problems.Count == 3 && !pi.Problems.Any(p => p.StartsWith("eski")),
                 "Pi sağlığı: duran, sağlıksız ve systemd; eski durdurulmuşlar sayılmaz");

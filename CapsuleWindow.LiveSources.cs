@@ -104,6 +104,23 @@ public partial class CapsuleWindow
     internal string? SleepyHost => preferences.SleepyHost is { Length: > 0 } chosen ? chosen
         : Ssh.Hosts().FirstOrDefault(host => host == "mac-mini");
 
+    // Aynı sunucu kapatılıp tekrar seçilse bile eski yanıt geçersiz kalır.
+    internal sealed class WatchTarget(string host)
+    {
+        internal string Host { get; } = host;
+        internal bool Busy { get; set; }
+
+        internal static bool Change(ref WatchTarget? current, string? next)
+        {
+            if (current?.Host == next) return false;
+            current = next is null ? null : new WatchTarget(next);
+            return true;
+        }
+    }
+
+    private WatchTarget? piTarget, sleepyTarget;
+    private Action? sleepyAction;
+
     private void InitializeRemoteSources()
     {
         piTimer.Tick += async (_, _) => await SamplePiAsync();
@@ -119,27 +136,48 @@ public partial class CapsuleWindow
                 if (sleepyTimer.IsEnabled) await CheckSleepyAsync();
             }));
         };
-        Closed += (_, _) => { piTimer.Stop(); sleepyTimer.Stop(); };
+        Closed += (_, _) =>
+        {
+            piTimer.Stop();
+            sleepyTimer.Stop();
+            sleepyExpiry.Stop();
+            piTarget = sleepyTarget = null;
+        };
     }
 
     private void UpdateRemoteSources()
     {
         if (IsDemo) return;
-        piTimer.IsEnabled = preferences.PiWatch && PiHost is not null;
-        if (!piTimer.IsEnabled) ClearActivity("pi");
-        sleepyTimer.IsEnabled = preferences.SleepyWatch && SleepyHost is not null;
-        if (!sleepyTimer.IsEnabled) ClearActivity("sleepy");
+        if (WatchTarget.Change(ref piTarget, preferences.PiWatch ? PiHost : null))
+        {
+            piBaseline = null;
+            piMisses = 0;
+            piProblems = "";
+            ClearActivity("pi");
+        }
+        piTimer.IsEnabled = piTarget is not null;
+        if (WatchTarget.Change(ref sleepyTarget, preferences.SleepyWatch ? SleepyHost : null))
+        {
+            sleepyExpiry.Stop();
+            sleepyExpiry.Tick -= sleepyExpiryHandler;
+            sleepyExpiryHandler = null;
+            sleepyNotified = 0;
+            if (sleepyAction is not null && noticeAction == sleepyAction) ClearNotice();
+            sleepyAction = null;
+            ClearActivity("sleepy");
+        }
+        sleepyTimer.IsEnabled = sleepyTarget is not null;
     }
-
-    private bool piBusy;
 
     private async Task SamplePiAsync()
     {
-        if (piBusy || PiHost is not { } host) return;
-        piBusy = true;
+        if (piTarget is not { Busy: false } target) return;
+        string host = target.Host;
+        target.Busy = true;
         try
         {
             string? output = await Ssh.RunAsync(host, PiHealth.Command);
+            if (target != piTarget || closing) return;
             if (output is null)
             {
                 if (++piMisses >= 3)
@@ -151,7 +189,7 @@ public partial class CapsuleWindow
             ApplyPiReport(PiHealth.Parse(output, piBaseline));
             piBaseline.UnionWith(PiHealth.RunningNames(output));
         }
-        finally { piBusy = false; }
+        finally { target.Busy = false; }
     }
 
     internal void ApplyPiReport(ServiceReport report)
@@ -167,7 +205,6 @@ public partial class CapsuleWindow
         piProblems = problems;
     }
 
-    private bool sleepyBusy;
     private long sleepyNotified;
     private DateTime sleepyNotifiedAt;
     private static readonly TimeSpan SleepyChipLife = TimeSpan.FromMinutes(30);
@@ -183,17 +220,23 @@ public partial class CapsuleWindow
 
     private async Task CheckSleepyAsync()
     {
-        if (sleepyBusy || SleepyHost is not { } host) return;
-        sleepyBusy = true;
+        if (sleepyTarget is not { Busy: false } target) return;
+        target.Busy = true;
         try
         {
-            var report = await SleepyTokenReport.ReadAsync(host);
+            var report = await SleepyTokenReport.ReadAsync(target.Host);
+            if (target != sleepyTarget || closing) return;
             if (report is null || report.Modified <= preferences.SleepySeen) return;
             // Bakılmamış rapor yarım saatten uzun beklerse görülmüş sayılır: etiket kapsülde süresiz takılı kalmaz.
             if (sleepyNotified == report.Modified && DateTime.Now - sleepyNotifiedAt >= SleepyChipLife) { ExpireSleepy(report.Modified); return; }
             string summary = SleepyTokenReport.Summary(report.Text);
+            void OpenCurrent()
+            {
+                if (!closing && target == sleepyTarget && report.Modified == sleepyNotified
+                    && report.Modified > preferences.SleepySeen) OpenSleepyReport(report);
+            }
             SetActivity(new("sleepy", Glyphs.Moon, "sleepy", "sleepytoken · " + summary + " · " + Loc.T("tıkla: aç"), 5,
-                Click: () => OpenSleepyReport(report)));
+                Click: OpenCurrent));
             // Bildirim her rapor için bir kez; yarım saatlik her denetimde yeniden çıkmaz.
             if (sleepyNotified != report.Modified)
             {
@@ -202,13 +245,14 @@ public partial class CapsuleWindow
                 long modified = report.Modified;
                 sleepyExpiry.Stop();
                 sleepyExpiry.Tick -= sleepyExpiryHandler;
-                sleepyExpiryHandler = (_, _) => { sleepyExpiry.Stop(); if (sleepyNotified == modified) ExpireSleepy(modified); };
+                sleepyExpiryHandler = (_, _) => { sleepyExpiry.Stop(); if (!closing && target == sleepyTarget && sleepyNotified == modified) ExpireSleepy(modified); };
                 sleepyExpiry.Tick += sleepyExpiryHandler;
                 sleepyExpiry.Start();
-                ShowNotice(Glyphs.Moon, Loc.T("sleepytoken raporu hazır · tıkla: aç"), milliseconds: 6000, onClick: () => OpenSleepyReport(report));
+                sleepyAction = OpenCurrent;
+                ShowNotice(Glyphs.Moon, Loc.T("sleepytoken raporu hazır · tıkla: aç"), milliseconds: 6000, onClick: OpenCurrent);
             }
         }
-        finally { sleepyBusy = false; }
+        finally { target.Busy = false; }
     }
 
     private void OpenSleepyReport(SleepyReport report)
@@ -222,7 +266,9 @@ public partial class CapsuleWindow
         catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
         {
             AppLog.Error("sleepytoken raporu açılamadı", error);
+            return;
         }
+        sleepyExpiry.Stop();
         ClearActivity("sleepy");
         SetPreferences(preferences with { SleepySeen = report.Modified });
         Expand(false);
