@@ -1219,6 +1219,15 @@ internal static class SelfTest
             Require(!CapsuleWindow.WantsTaskbar(false, true, true) && !CapsuleWindow.WantsTaskbar(true, false, false)
                 && CapsuleWindow.WantsTaskbar(true, false, true) && CapsuleWindow.WantsTaskbar(true, true, false),
                 "Görev çubuğu yalnız etkin ve istenen ekranlara bağlanır");
+            TaskbarWindow.OpenWindow winA = new((IntPtr)10, "A", "demo", null);
+            TaskbarWindow.OpenWindow winB = new((IntPtr)20, "B", "demo", null);
+            TaskbarWindow.OpenWindow winC = new((IntPtr)30, "C", "demo", null);
+            Require(TaskbarWindow.GroupTarget([winC, winA, winB], IntPtr.Zero) == winC
+                && TaskbarWindow.GroupTarget([winC, winA, winB], winC.Handle) == winA
+                && TaskbarWindow.GroupTarget([winA, winC, winB], winA.Handle) == winB
+                && TaskbarWindow.GroupTarget([winB, winA, winC], winB.Handle) == winC
+                && TaskbarWindow.GroupTarget([winC], winC.Handle) == winC,
+                "Görev çubuğu odak sırası değişse de tüm grup pencerelerine ulaşır");
             var openWindows = TaskbarWindow.TopWindows();
             Require(openWindows.All(w => w.Handle != IntPtr.Zero && w.Title.Length > 0), "Açık pencere listesi salt okunur okundu");
             window.SetPreferences(new(Taskbar: false, TaskbarMedia: true));

@@ -45,7 +45,7 @@ internal sealed class TaskbarWindow : Window
     private DispatcherTimer? previewDelay;
     private IntPtr handle;
     private bool appBar;
-    private string lastSignature = "";
+    private string? lastSignature;
     internal bool Offscreen { get; init; }
 
     internal TaskbarWindow(SettingsHost host, Screen screen, Func<TaskbarMedia?> media, Action togglePlay)
@@ -109,7 +109,7 @@ internal sealed class TaskbarWindow : Window
         clock.Margin = vertical ? new Thickness(0, 6, 0, 0) : new Thickness(8, 0, 4, 0);
         clock.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(clock);
-        lastSignature = "";
+        lastSignature = null;
         Refresh();
         if (handle == IntPtr.Zero && !Offscreen) handle = new WindowInteropHelper(this).EnsureHandle();
         Log($"apply reserve={p.TaskbarReserve} offscreen={Offscreen} handle={handle}");
@@ -148,12 +148,23 @@ internal sealed class TaskbarWindow : Window
         lastSignature = signature;
         apps.Children.Clear();
         foreach (var group in windows.GroupBy(w => w.Process))
-            apps.Children.Add(AppButton(group.ToList(), group.Any(w => w.Handle == foreground), vertical));
+            apps.Children.Add(AppButton(group.ToList(), foreground, vertical));
     }
 
-    private FrameworkElement AppButton(List<OpenWindow> group, bool active, bool vertical)
+    // Windows odak değişince pencereleri yeniden sıralar. Grupta ilerlerken
+    // geçici düğme sayacı yerine pencere tanıtıcılarının sabit sırasını kullan.
+    internal static OpenWindow GroupTarget(List<OpenWindow> group, IntPtr foreground)
     {
-        var first = group[0];
+        if (group.Count == 1 || !group.Any(item => item.Handle == foreground)) return group[0];
+        var ordered = group.OrderBy(item => item.Handle.ToInt64()).ToArray();
+        int current = Array.FindIndex(ordered, item => item.Handle == foreground);
+        return ordered[(current + 1) % ordered.Length];
+    }
+
+    private FrameworkElement AppButton(List<OpenWindow> group, IntPtr foreground, bool vertical)
+    {
+        bool active = group.Any(item => item.Handle == foreground);
+        var first = GroupTarget(group, foreground);
         var image = new Image { Source = first.Icon, Width = 24, Height = 24, RenderTransformOrigin = new Point(.5, .5) };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         var zoom = new ScaleTransform(1, 1);
@@ -172,7 +183,7 @@ internal sealed class TaskbarWindow : Window
         cell.Children.Add(dot);
         var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(1),
             ToolTip = host.Preferences.TaskbarPreviews ? null : group.Count > 1 ? $"{first.Title} (+{group.Count - 1})" : first.Title };
-        AutomationProperties.SetName(button, first.Title);
+        AutomationProperties.SetName(button, group.Count > 1 ? $"{first.Title} (+{group.Count - 1})" : first.Title);
         button.MouseEnter += (_, _) =>
         {
             plate.Background = Hover;
@@ -195,20 +206,18 @@ internal sealed class TaskbarWindow : Window
             preview?.Close();
             preview = null;
         };
-        int next = 0;
         button.Click += (_, _) =>
         {
             preview?.Close();
             preview = null;
-            var target = group[Math.Min(next, group.Count - 1)].Handle;
-            if (group.Count > 1) next = (next + 1) % group.Count;
+            var target = GroupTarget(group, Native.Foreground).Handle;
             if (target == Native.Foreground && !IsIconic(target) && group.Count == 1) ShowWindow(target, 6);
             else
             {
                 if (IsIconic(target)) ShowWindow(target, 9);
                 SetForegroundWindow(target);
             }
-            lastSignature = "";
+            lastSignature = null;
         };
         return button;
     }
