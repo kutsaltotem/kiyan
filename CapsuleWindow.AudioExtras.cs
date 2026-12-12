@@ -28,7 +28,7 @@ public partial class CapsuleWindow
         menu.IsOpen = true;
     }
 
-    internal static Button MixerMuteButton(AppVolume session, Func<uint, bool, bool> setMuted)
+    internal static Button MixerMuteButton(AppVolume session, Func<AppVolume, bool, bool> setMuted)
     {
         var button = new Button { Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(4, 2, 4, 2) };
         bool muted = session.Muted;
@@ -43,7 +43,7 @@ public partial class CapsuleWindow
         Refresh();
         button.Click += (_, _) =>
         {
-            if (!setMuted(session.ProcessId, !muted))
+            if (!setMuted(session, !muted))
             {
                 button.ToolTip = Loc.T("Ses aygıtına ulaşılamadı");
                 AutomationProperties.SetItemStatus(button, (string)button.ToolTip);
@@ -53,6 +53,33 @@ public partial class CapsuleWindow
             Refresh();
         };
         return button;
+    }
+
+    internal static Slider MixerSlider(AppVolume session, TextBlock level, Func<float, bool> setLevel)
+    {
+        var slider = new Slider { Minimum = 0, Maximum = 100, Value = session.Level * 100, SmallChange = 1, LargeChange = 5,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0), IsMoveToPointEnabled = true };
+        AutomationProperties.SetName(slider, session.Name + " " + Loc.T("ses düzeyi"));
+        double confirmed = slider.Value;
+        bool restoring = false;
+        slider.ValueChanged += (_, args) =>
+        {
+            if (restoring) return;
+            if (!setLevel((float)(args.NewValue / 100)))
+            {
+                restoring = true;
+                try { slider.Value = confirmed; }
+                finally { restoring = false; }
+                slider.ToolTip = Loc.T("Ses aygıtına ulaşılamadı");
+                AutomationProperties.SetItemStatus(slider, (string)slider.ToolTip);
+                return;
+            }
+            confirmed = args.NewValue;
+            level.Text = $"%{(int)Math.Round(confirmed)}";
+            slider.ToolTip = null;
+            AutomationProperties.SetItemStatus(slider, "");
+        };
+        return slider;
     }
 
     private void ShowMixerMenu(object sender, RoutedEventArgs e)
@@ -69,21 +96,13 @@ public partial class CapsuleWindow
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(94) });
             var label = new TextBlock { Text = session.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = session.Name };
             var level = new TextBlock { Text = $"%{(int)Math.Round(session.Level * 100)}", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
-            var slider = new Slider { Minimum = 0, Maximum = 100, Value = session.Level * 100, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0),
-                IsMoveToPointEnabled = true };
-            System.Windows.Automation.AutomationProperties.SetName(slider, session.Name + " " + Loc.T("ses düzeyi"));
-            uint pid = session.ProcessId;
-            slider.ValueChanged += (_, args) =>
-            {
-                level.Text = $"%{(int)Math.Round(args.NewValue)}";
-                if (!IsDemo) AudioDevices.SetSessionVolume(pid, (float)(args.NewValue / 100));
-            };
+            var slider = MixerSlider(session, level, value => IsDemo || AudioDevices.SetSessionVolume(session, value));
             Grid.SetColumn(slider, 1);
             Grid.SetColumn(level, 2);
             row.Children.Add(label);
             row.Children.Add(slider);
             row.Children.Add(level);
-            var mute = MixerMuteButton(session, (id, muted) => IsDemo || AudioDevices.SetSessionMute(id, muted));
+            var mute = MixerMuteButton(session, (target, muted) => IsDemo || AudioDevices.SetSessionMute(target, muted));
             Grid.SetColumn(mute, 3);
             row.Children.Add(mute);
             menu.Items.Add(new MenuItem { Header = row, StaysOpenOnClick = true });

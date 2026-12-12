@@ -646,9 +646,22 @@ internal static class SelfTest
             Require(demoAudio.Read().Muted && Equals(window.Mute.Content, "Sesi aç"), "Sessize alma");
             Click(window.Mute);
             Require(!demoAudio.Read().Muted, "Sesi açma");
+            var mixerSession = new AppVolume(42, "Demo", .5f, false, "speaker");
+            mixerSession.Instances.Add("A");
+            Require(mixerSession.Matches("speaker", 42, "A") && !mixerSession.Matches("headphones", 42, "A")
+                && !mixerSession.Matches("speaker", 42, "B"), "Karıştırıcı eski menüden başka oturumu değiştirmez");
+            int mixWrites = 0;
+            var mixLabel = new TextBlock();
+            var mixSlider = CapsuleWindow.MixerSlider(mixerSession, mixLabel, _ => ++mixWrites != 2);
+            mixSlider.Value = 68;
+            mixSlider.Value = 82;
+            Require(mixWrites == 2 && mixSlider.Value == 68 && mixLabel.Text == "%68"
+                && AutomationProperties.GetItemStatus(mixSlider) == "Ses aygıtına ulaşılamadı", "Başarısız ses değişimi geri alınır");
+            mixSlider.Value = 70;
+            Require(mixWrites == 3 && mixLabel.Text == "%70" && mixSlider.ToolTip is null, "Başarılı işlem hata etiketini kaldırır");
             var mixerChanges = new List<(uint Pid, bool Muted)>();
             var appMute = CapsuleWindow.MixerMuteButton(new AppVolume(42, "Demo", .6f, false),
-                (pid, muted) => { mixerChanges.Add((pid, muted)); return true; });
+                (app, muted) => { mixerChanges.Add((app.ProcessId, muted)); return true; });
             Click(appMute);
             Require(AutomationProperties.GetName(appMute) == "Demo · Sesi aç" &&
                 AutomationProperties.GetItemStatus(appMute) == "Sessiz", "Karıştırıcı sessiz durumunu açıklar");
