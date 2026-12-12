@@ -20,14 +20,14 @@ internal sealed class DesktopClockWindow : Window
     private readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly Border frame = new() { Padding = new Thickness(18, 10, 18, 12), CornerRadius = new CornerRadius(18) };
     private readonly ScaleTransform scale = new(1, 1);
-    private string rendered = "";
+    private long rendered = -1;
     private IntPtr handle;
 
     internal DesktopClockWindow(SettingsHost host, Func<DateTimeOffset>? clock = null)
     {
         this.host = host;
         now = clock ?? (() => DateTimeOffset.Now);
-        Title = "Kiyan Masaüstü Saati";
+        Title = Loc.T("Kiyan Masaüstü Saati");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -71,7 +71,7 @@ internal sealed class DesktopClockWindow : Window
     {
         var p = host.Preferences;
         scale.ScaleX = scale.ScaleY = p.DeskScale / 100.0;
-        rendered = "";
+        rendered = -1;
         Render();
         UpdateLayout();
         if (p.DeskLeft == int.MinValue || p.DeskTop == int.MinValue)
@@ -85,11 +85,16 @@ internal sealed class DesktopClockWindow : Window
         SendToBack();
     }
 
+    // Apply görünüm değişikliklerinde önbelleği sıfırlar. Yerel saati kullan,
+    // böylece saat dilimi değiştiğinde de gösterim yenilensin.
+    internal static long DisplayTick(DateTimeOffset time, bool seconds) =>
+        time.Ticks / (seconds ? TimeSpan.TicksPerSecond : TimeSpan.TicksPerMinute);
+
     private void Render()
     {
         var p = host.Preferences;
         var time = now();
-        string key = $"{p.DeskStyle}|{p.DeskSeconds}|{p.DeskDate}|{p.DeskInk}|{p.DeskGlass}|{p.Clock24}|{time:yyyyMMddHHmmss}";
+        long key = DisplayTick(time, p.DeskSeconds);
         if (key == rendered) return;
         rendered = key;
         string hm = p.Clock24 ? time.ToString("HH:mm", Turkish) : time.ToString("hh:mm", Turkish);
@@ -133,7 +138,10 @@ internal sealed class DesktopClockWindow : Window
                 break;
         }
         frame.Child = stack;
-        AutomationProperties_SetName(stack, $"Saat {hm}");
+        string accessibleTime = time.ToString(p.Clock24
+            ? (p.DeskSeconds ? "HH:mm:ss" : "HH:mm")
+            : (p.DeskSeconds ? "hh:mm:ss tt" : "hh:mm tt"), Turkish);
+        AutomationProperties_SetName(stack, $"{Loc.T("Saat")} {accessibleTime}");
     }
 
     private static void AutomationProperties_SetName(DependencyObject element, string name) =>

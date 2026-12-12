@@ -1179,6 +1179,12 @@ internal static class SelfTest
                 using var petFile = File.Create(Path.Combine(folder, $"kiyan-arkadas-{kind.ToString().ToLowerInvariant()}.png"));
                 petPng.Save(petFile);
             }
+            var nearMidnight = new DateTimeOffset(2026, 12, 12, 23, 59, 0, TimeSpan.FromHours(3));
+            Require(DesktopClockWindow.DisplayTick(nearMidnight, false) == DesktopClockWindow.DisplayTick(nearMidnight.AddSeconds(59), false)
+                && DesktopClockWindow.DisplayTick(nearMidnight, true) != DesktopClockWindow.DisplayTick(nearMidnight.AddSeconds(1), true)
+                && DesktopClockWindow.DisplayTick(nearMidnight, false) != DesktopClockWindow.DisplayTick(nearMidnight.AddMinutes(1), false)
+                && DesktopClockWindow.DisplayTick(nearMidnight, false) != DesktopClockWindow.DisplayTick(nearMidnight.ToUniversalTime(), false),
+                "Masaüstü saati görünen hassasiyette, gece yarısında ve saat dilimi değişince yenilenir");
             var deskHost = new SettingsHost(window);
             foreach (var style in Enum.GetValues<DeskClockStyle>())
             {
