@@ -1566,6 +1566,12 @@ internal static class SelfTest
                 "Boş hedef çalışma klasörüne yazmaz");
             var dropped = CapsuleWindow.CopyInto([Path.Combine(dropFrom, "rapor.txt"), Path.Combine(dropFrom, "yok.txt")], dropTo);
             Require(dropped == (1, 1) && File.Exists(Path.Combine(dropTo, "rapor (2).txt")), "Bırakma alanı kopyalar ve adı çakıştırmaz");
+            var simultaneous = Directory.CreateDirectory(Path.Combine(fixtures, Guid.NewGuid().ToString("N"))).FullName;
+            var copies = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
+                Task.Run(() => CapsuleWindow.CopyInto([Path.Combine(dropFrom, "rapor.txt")], simultaneous))));
+            Require(copies.All(result => result == (1, 0)) && Directory.GetFiles(simultaneous).Length == 12
+                && Directory.GetFiles(simultaneous).All(path => File.ReadAllText(path) == "a"),
+                "Eşzamanlı bırakmalar birbirinin dosyasını silmez veya atlamaz");
             window.SetPreferences(new(TimerTabOn: false));
             if (!window.Panel.IsVisible) Click(window.Header);
             Click(window.MediaTab);

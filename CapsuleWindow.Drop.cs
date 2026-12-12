@@ -100,10 +100,21 @@ public partial class CapsuleWindow
             {
                 if (!File.Exists(file)) { skipped++; continue; }
                 string name = Path.GetFileNameWithoutExtension(file), extension = Path.GetExtension(file);
-                string destination = Path.Combine(target, name + extension);
-                for (int n = 2; Path.Exists(destination); n++) destination = Path.Combine(target, $"{name} ({n}){extension}");
-                File.Copy(file, destination);
-                copied++;
+                for (int n = 1; ; n++)
+                {
+                    string destination = Path.Combine(target, n == 1 ? name + extension : $"{name} ({n}){extension}");
+                    if (Path.Exists(destination)) continue;
+                    try
+                    {
+                        File.Copy(file, destination, overwrite: false);
+                        copied++;
+                        break;
+                    }
+                    // Kontrolden sonra başka bir bırakma aynı adı almış olabilir.
+                    // Yalnız ad çakışmasında ilerle (ERROR_FILE_EXISTS, ERROR_ALREADY_EXISTS, EEXIST).
+                    catch (IOException error) when (error.HResult is unchecked((int)0x80070050)
+                        or unchecked((int)0x800700B7) or 17 && Path.Exists(destination)) { }
+                }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException) { skipped++; }
         }
