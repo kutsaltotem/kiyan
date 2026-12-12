@@ -1738,11 +1738,17 @@ internal static class SelfTest
             var floats = new byte[48000 * 2 * 4 / 10];
             for (int i = 0; i < floats.Length / 4; i++) BitConverter.GetBytes((float)Math.Sin(i / 20.0) * .5f).CopyTo(floats, i * 4);
             var wav = MusicRadar.ToPcmWav(floats, floatFormat);
-            int dataChunk = System.Text.Encoding.ASCII.GetString(wav).IndexOf("data", StringComparison.Ordinal);
+            int dataChunk = wav.AsSpan().IndexOf("data"u8);
             Require(System.Text.Encoding.ASCII.GetString(wav, 0, 4) == "RIFF" && BitConverter.ToInt16(wav, 34) == 16 && dataChunk > 0
                 && BitConverter.ToInt32(wav, dataChunk + 4) == floats.Length / 2, $"Radar örneği 16 bit PCM WAV'a çevrilir ({wav.Length})");
             Require(MusicRadar.HasAudio(wav) && !MusicRadar.HasAudio(MusicRadar.ToPcmWav([], floatFormat))
                 && !MusicRadar.HasAudio(MusicRadar.ToPcmWav(new byte[floats.Length], floatFormat)), "Sessiz örnek ayırt edilir");
+            var silentWithTail = MusicRadar.ToPcmWav(new byte[floats.Length], floatFormat).Concat(new byte[] { 255, 127 }).ToArray();
+            Require(!MusicRadar.HasAudio(silentWithTail) && !MusicRadar.HasAudio(wav[..^1]),
+                "Ses dışı baytlar ve yarım WAV kaydı hizmete gönderilmez");
+            var badSizes = (byte[])wav.Clone();
+            Array.Fill(badSizes, (byte)255, dataChunk + 4, 4);
+            Require(!MusicRadar.HasAudio(badSizes), "Taşan ses bölümü boyutu reddedilir");
             Require(MusicRadar.Parse("{\"status\":\"success\",\"result\":{\"artist\":\"Sanatçı\",\"title\":\"Parça\"}}") is { Found: true, Message: "Sanatçı — Parça" }
                 && MusicRadar.Parse("{\"status\":\"success\",\"result\":null}") is { Found: false }
                 && MusicRadar.Parse("{\"status\":\"error\",\"error\":{\"error_code\":900,\"error_message\":\"Geçersiz anahtar\"}}").Message.EndsWith("Geçersiz anahtar"),

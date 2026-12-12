@@ -63,11 +63,33 @@ internal static class MusicRadar
     /// <summary>WASAPI loopback sessizken paket üretmez; boş veya neredeyse sessiz örnekleri ayırır.</summary>
     internal static bool HasAudio(byte[] wav)
     {
-        int data = System.Text.Encoding.ASCII.GetString(wav).IndexOf("data", StringComparison.Ordinal);
-        if (data < 0 || wav.Length < data + 8 + 4800) return false;
-        long peak = 0;
-        for (int i = data + 8; i + 1 < wav.Length; i += 2) peak = Math.Max(peak, Math.Abs((long)BitConverter.ToInt16(wav, i)));
-        return peak > 160;
+        ReadOnlySpan<byte> riff = wav;
+        if (riff.Length < 12 || !riff.StartsWith("RIFF"u8) || !riff[8..].StartsWith("WAVE"u8)) return false;
+        uint size = BinaryPrimitives.ReadUInt32LittleEndian(riff[4..]);
+        if (size < 4 || size > riff.Length - 8) return false;
+        var chunks = riff.Slice(12, (int)size - 4);
+        bool pcm16 = false;
+        while (chunks.Length >= 8)
+        {
+            uint length = BinaryPrimitives.ReadUInt32LittleEndian(chunks[4..]);
+            if (length > chunks.Length - 8) return false;
+            var body = chunks.Slice(8, (int)length);
+            if (chunks.StartsWith("fmt "u8))
+                pcm16 = body.Length >= 16 && BinaryPrimitives.ReadUInt16LittleEndian(body) == 1
+                    && BinaryPrimitives.ReadUInt16LittleEndian(body[14..]) == 16;
+            if (chunks.StartsWith("data"u8))
+            {
+                if (!pcm16 || body.Length < 4800 || body.Length % 2 != 0) return false;
+                for (int i = 0; i < body.Length; i += 2)
+                    if (BinaryPrimitives.ReadInt16LittleEndian(body[i..]) is > 160 or < -160) return true;
+                return false;
+            }
+            // RIFF tek uzunluklu bölümleri bir bayt doldurarak hizalar.
+            int advance = 8 + body.Length;
+            if (advance >= chunks.Length) return false;
+            chunks = chunks[(advance + (body.Length & 1))..];
+        }
+        return false;
     }
 
     internal static byte[] ToPcmWav(byte[] data, WaveFormat format)

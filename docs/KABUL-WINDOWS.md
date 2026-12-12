@@ -100,3 +100,7 @@ Aynı uygulamadan üç pencere aç. Kiyan görev çubuğunda simgeye sağ tıkla
 ### Dosya bırakma hedefi
 
 Test kopyasında Dosya Tepsisi yerine klasöre kopyalamayı seç. Boş bir geçici klasörü hedef göster. Klasörün adını değiştirip benzersiz adlı bir deneme dosyasını kapsüle bırak. Kopyalanamadığı görünmeli. Belgeler'de veya çalışma klasöründe yeni dosya oluşmamalı. Klasörün adını geri alıp dosyayı iki kere bırak, ilk dosya korunmalı ve ikincisi “(2)” almalı. Önceki tercihi geri yükle.
+
+### Müzik Radarı
+
+Ses çıkışı sessizken Müzik Radarı'nı başlat. “Çalan ses algılanmadı” mesajı gelmeli. Kayıt sırasında yeniden tıklayıp iptal et ve hemen yeni bir deneme başlat. Örnek kaydı tamamlamak AudD'ye sistem sesi gönderir. Bu adım için yalnız paylaşmak istediğin bir müzik örneğini kullan. 24 bit ve 32 bit çıkış seçenekleri varsa aynı parçayı her iki biçimde kontrol et. Kulaklık çıkarıldığında uygulama kapanmamalı.
