@@ -390,6 +390,9 @@ internal static class SelfTest
             Require(window.TimeTotal.Text == "-1:30", "Kalan süreye dönüş");
             Click(window.Source);
             Require(window.TrackTitle.Text == "Akşam Sinyali", "Kaynak değişimi");
+            var radioModes = new ContextMenu();
+            window.AddPlaybackModes(radioModes);
+            Require(radioModes.Items.Count == 0, "Desteklenmeyen karıştırma ve tekrar seçenekleri gizlenir");
             Click(window.OpenPlayer);
             Require(demoMedia.LastOpenedSource == "Akşam Sinyali", "Kapak seçili oynatıcıya gider");
             ((IRangeValueProvider)seekPeer.GetPattern(PatternInterface.RangeValue)).SetValue(45);
@@ -398,6 +401,19 @@ internal static class SelfTest
             Click(window.Play);
             Click(window.Source);
             Require(window.TrackTitle.Text == "Kıyı Işıkları", "Kaynak sırası");
+            var playbackModes = new ContextMenu();
+            window.AddPlaybackModes(playbackModes);
+            FindOption(playbackModes.Items, "Karışık çal").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            FindOption(FindOption(playbackModes.Items, "Tekrar").Items, "Parçayı tekrarla").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(await demoMedia.ReadAsync() is { Shuffle: true, Repeat: Windows.Media.MediaPlaybackAutoRepeatMode.Track },
+                "Oynatıcı karışık çalma ve parça tekrarını alır");
+            var confirmedModes = new ContextMenu();
+            window.AddPlaybackModes(confirmedModes);
+            Require(FindOption(confirmedModes.Items, "Karışık çal").IsChecked
+                && FindOption(FindOption(confirmedModes.Items, "Tekrar").Items, "Parçayı tekrarla").IsChecked,
+                "Yeniden açılan menü oynatıcının durumunu gösterir");
+            FindOption(confirmedModes.Items, "Karışık çal").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            FindOption(FindOption(confirmedModes.Items, "Tekrar").Items, "Kapalı").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             var artwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth), (int)Math.Ceiling(window.ActualHeight),
                 96, 96, PixelFormats.Pbgra32);
             artwork.Render(window.Shell);

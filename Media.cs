@@ -5,14 +5,16 @@ using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Windows.Media.Control;
+using RepeatMode = Windows.Media.MediaPlaybackAutoRepeatMode;
 
 namespace Kiyan;
 
-internal enum MediaAction { Previous, Toggle, Next, Stop }
+internal enum MediaAction { Previous, Toggle, Next, Stop, ShuffleOn, ShuffleOff, RepeatOff, RepeatTrack, RepeatList }
 
 internal record Track(string Title, string Detail, bool Playing = false, bool CanPrevious = false,
     bool CanToggle = false, bool CanNext = false, ImageSource? Artwork = null, double Position = 0, double Duration = 0,
-    bool CanSeek = false, int Sources = 0, bool CanStop = false, bool CanOpenSource = false, string App = "", double PlaybackRate = 1);
+    bool CanSeek = false, int Sources = 0, bool CanStop = false, bool CanOpenSource = false, string App = "", double PlaybackRate = 1,
+    bool? Shuffle = null, RepeatMode? Repeat = null);
 
 internal readonly record struct PlaybackClock(double Position, long Stamp, double Rate)
 {
@@ -170,7 +172,9 @@ internal sealed class WindowsMedia : IMedia
             controls?.IsNextEnabled == true, artwork, Math.Clamp(offset, 0, duration), duration,
             controls?.IsPlaybackPositionEnabled == true && duration > 0, sessions.Count,
             controls?.IsStopEnabled == true, !string.IsNullOrWhiteSpace(session.SourceAppUserModelId),
-            MediaSourceApp.ShortName(session.SourceAppUserModelId), rate);
+            MediaSourceApp.ShortName(session.SourceAppUserModelId), rate,
+            controls?.IsShuffleEnabled == true ? playback?.IsShuffleActive : null,
+            controls?.IsRepeatEnabled == true ? playback?.AutoRepeatMode : null);
     }
 
     private static async Task<ImageSource?> LoadArtworkAsync(Windows.Storage.Streams.IRandomAccessStreamReference thumbnail)
@@ -230,6 +234,15 @@ internal sealed class WindowsMedia : IMedia
         var playback = session.GetPlaybackInfo();
         return action switch
         {
+            MediaAction.ShuffleOn or MediaAction.ShuffleOff => playback?.Controls.IsShuffleEnabled == true
+                && await SendOnceAsync(session.TryChangeShuffleActiveAsync(action == MediaAction.ShuffleOn)),
+            MediaAction.RepeatOff or MediaAction.RepeatList or MediaAction.RepeatTrack => playback?.Controls.IsRepeatEnabled == true
+                && await SendOnceAsync(session.TryChangeAutoRepeatModeAsync(action switch
+                {
+                    MediaAction.RepeatTrack => RepeatMode.Track,
+                    MediaAction.RepeatList => RepeatMode.List,
+                    _ => RepeatMode.None
+                })),
             MediaAction.Previous => await SendOnceAsync(session.TrySkipPreviousAsync()),
             MediaAction.Next => await SendOnceAsync(session.TrySkipNextAsync()),
             MediaAction.Stop => playback?.Controls.IsStopEnabled == true && await SendOnceAsync(session.TryStopAsync()),
@@ -246,6 +259,8 @@ internal sealed class DemoMedia : IMedia
     private int index;
     private bool playing = true;
     private bool alternate;
+    private bool shuffle;
+    private RepeatMode repeat;
     private double position = 42;
     internal string? LastOpenedSource { get; private set; }
     internal bool HasSession { get; set; } = true;
@@ -253,7 +268,8 @@ internal sealed class DemoMedia : IMedia
 
     public Task<Track> ReadAsync() => Task.FromResult(HasSession
         ? new Track(alternate ? "Akşam Sinyali" : Titles[index], "Sentetik demo · Kiyan", playing, true, true, true,
-            Artwork: DemoArtwork, Position: position, Duration: 185, CanSeek: true, Sources: 2, CanStop: true, CanOpenSource: true, App: alternate ? "Radyo" : "Demo")
+            Artwork: DemoArtwork, Position: position, Duration: 185, CanSeek: true, Sources: 2, CanStop: true, CanOpenSource: true, App: alternate ? "Radyo" : "Demo",
+            Shuffle: alternate ? null : shuffle, Repeat: alternate ? null : repeat)
         : new Track("Etkin medya yok", "Sentetik demo · Kiyan"));
 
     public bool OpenSource()
@@ -278,6 +294,11 @@ internal sealed class DemoMedia : IMedia
     {
         switch (action)
         {
+            case MediaAction.ShuffleOn: shuffle = true; break;
+            case MediaAction.ShuffleOff: shuffle = false; break;
+            case MediaAction.RepeatOff: repeat = RepeatMode.None; break;
+            case MediaAction.RepeatTrack: repeat = RepeatMode.Track; break;
+            case MediaAction.RepeatList: repeat = RepeatMode.List; break;
             case MediaAction.Previous: index = (index + Titles.Length - 1) % Titles.Length; break;
             case MediaAction.Next: index = (index + 1) % Titles.Length; break;
             case MediaAction.Toggle: playing = !playing; break;

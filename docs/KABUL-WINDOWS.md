@@ -62,3 +62,9 @@ Test kopyasında özel görev çubuğunu aç, tüm ekranları seç. İkinci ekra
 ### Uygulama bazında sessize alma
 
 İki farklı uygulamada ses çalarken Kiyan test kopyasında ses karıştırıcısını aç. Birinci uygulamanın düzeyini not et. **Sessize al** ile yalnız bu uygulama susmalı, diğer uygulama ve ana ses aynı kalmalı. **Sesi aç** ile eski seviye korunmalı. Menüyü yeniden açıp durumu kontrol et. Uygulama kapandıktan sonra açık menüdeki düğmeyi dene. Olmayan oturumda başarı gösterilmemeli.
+
+### Oynatıcı komutları ve zaman çizgisi
+
+1. Karıştırmayı ve tekrarı Windows üzerinden destekleyen bir oynatıcıda önce oynatıcının mevcut durumunu not et. Kiyan'da **⋯** menüsünü ve oynat düğmesinin sağ tık menüsünü aç. İşaretler aynı olmalı. Menü açmak oynatmayı etkilememeli.
+2. Karışık çalmayı açıp kapat. Parça, liste ve kapalı tekrar seçeneklerini dene. Her adımda oynatıcıdaki gerçek durumu ve menü yeniden açıldığında işareti doğrula. İlk duruma dön. Komutları sunmayan bir kaynakta seçenekler görünmemeli.
+3. Bir podcast'i 0,5× ve 2× hızda oynat. Konumun okumalar arasında geriye sıçramadığını kontrol et. Çizgide bekleyerek hedef zamanı gör, mevcut konum değişmemeli. Süre düğmesinde Enter ile toplam ve kalan süreyi değiştir.

@@ -37,6 +37,7 @@ internal static partial class Loc
         ["Sonraki medya kaynağı"] = "Next media source", ["Windows medya oturumları arasında geç"] = "Switch between Windows media sessions",
         ["Kaynak"] = "Source", ["Oturum yok"] = "No session", ["Çıkış sinyali"] = "Output signal", ["Çıkış algılanmadı"] = "No output detected",
         ["Şarkı sözü"] = "Lyric", ["Varsayılan ses çıkışının sinyal seviyesi"] = "Signal level of the default audio output",
+        ["Karışık çal"] = "Shuffle", ["Tekrar"] = "Repeat", ["Parçayı tekrarla"] = "Repeat track", ["Listeyi tekrarla"] = "Repeat list",
         ["Parça konumu"] = "Track position", ["Oynatmayı durdur"] = "Stop playback", ["Durdur"] = "Stop", ["Önceki"] = "Previous",
         ["Sonraki"] = "Next", ["Oynat"] = "Play", ["Duraklat"] = "Pause", ["Ses · tekerlekle ayarla"] = "Volume · scroll to adjust",
         ["Ses denetimini aç"] = "Open volume control", ["Ayarlar · sağ tık: hızlı menü"] = "Settings · right-click: quick menu",

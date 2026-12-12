@@ -208,6 +208,7 @@ public partial class CapsuleWindow
         var stop = new MenuItem { Header = Loc.T("Durdur"), IsEnabled = Stop.IsEnabled };
         stop.Click += (_, _) => StopTrack(Stop, new RoutedEventArgs());
         menu.Items.Add(stop);
+        AddPlaybackModes(menu);
         if (preferences.MusicRadarOn)
         {
             var radar = new MenuItem { Header = RadarAction };

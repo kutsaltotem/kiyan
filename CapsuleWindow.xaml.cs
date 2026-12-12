@@ -253,6 +253,33 @@ public partial class CapsuleWindow : Window
         Play.Padding = new Thickness(wideMediaApplied ? 13 : 10);
     }
 
+    internal void AddPlaybackModes(ContextMenu menu)
+    {
+        if (lastTrack is not { Sources: > 0 } track) return;
+
+        MenuItem Option(string text, bool selected, MediaAction action)
+        {
+            var item = new MenuItem { Header = Loc.T(text), IsCheckable = true, IsChecked = selected };
+            item.Click += async (_, _) =>
+            {
+                if (lastTrack?.App != track.App) return;
+                await ChangeAsync(() => media.SendAsync(action));
+            };
+            return item;
+        }
+
+        if (track.Shuffle is bool shuffle)
+            menu.Items.Add(Option("Karışık çal", shuffle, shuffle ? MediaAction.ShuffleOff : MediaAction.ShuffleOn));
+        if (track.Repeat is { } repeat)
+        {
+            var modes = new MenuItem { Header = Loc.T("Tekrar") };
+            modes.Items.Add(Option("Kapalı", repeat == Windows.Media.MediaPlaybackAutoRepeatMode.None, MediaAction.RepeatOff));
+            modes.Items.Add(Option("Parçayı tekrarla", repeat == Windows.Media.MediaPlaybackAutoRepeatMode.Track, MediaAction.RepeatTrack));
+            modes.Items.Add(Option("Listeyi tekrarla", repeat == Windows.Media.MediaPlaybackAutoRepeatMode.List, MediaAction.RepeatList));
+            menu.Items.Add(modes);
+        }
+    }
+
     private void PlayContext(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
@@ -260,6 +287,7 @@ public partial class CapsuleWindow : Window
         var stop = new MenuItem { Header = Loc.T("Oynatmayı durdur"), IsEnabled = Stop.IsEnabled };
         stop.Click += async (_, _) => await ChangeAsync(() => media.SendAsync(MediaAction.Stop));
         menu.Items.Add(stop);
+        AddPlaybackModes(menu);
         var source = new MenuItem { Header = Loc.T("Sonraki medya kaynağı"), IsEnabled = trackSources > 1 };
         source.Click += async (_, _) => await ChangeAsync(media.NextSourceAsync);
         menu.Items.Add(source);
