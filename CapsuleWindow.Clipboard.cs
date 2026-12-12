@@ -104,11 +104,12 @@ public partial class CapsuleWindow
         var selected = ClipList.SelectedItem as ClipEntry;
         string query = ClipSearch.Text.Trim();
         var visible = shelf.Entries.Where(item => (filter < 0 || (int)item.Kind == filter)
-            && (query.Length == 0 || item.Preview.Contains(query, StringComparison.CurrentCultureIgnoreCase))).ToList();
+            && item.MatchesSearch(query)).ToList();
         ClipList.ItemsSource = visible;
         ClipList.SelectedItem = selected is null ? null : visible.Find(selected.Matches);
         ClipClear.IsEnabled = shelf.Entries.Count != 0 || (clipboard is WindowsClipboard && File.Exists(ClipboardShelf.LocalPath));
-        ClipCount.Text = $"{visible.Count} kayıt" + (filter >= 0 ? $" · {shelf.Entries.Count} toplam" : "");
+        string unit = visible.Count == 1 && Loc.Language == UiLanguage.English ? "item" : Loc.T("kayıt");
+        ClipCount.Text = $"{visible.Count} {unit}" + (filter >= 0 || query.Length > 0 ? $" · {shelf.Entries.Count} {Loc.T("toplam")}" : "");
         ClipEmpty.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClipEmpty.Text = shelf.Entries.Count > 0 ? Loc.T("Bu filtrede kayıt yok")
             : preferences.CaptureClipboard ? Loc.T("Henüz kayıt yok · bir şey kopyalayınca burada görünür")
@@ -139,11 +140,27 @@ public partial class CapsuleWindow
         if (item is null) { ClipStatus.Text = Loc.T("Panoda kaydedilebilen içerik yok."); return; }
         shelf.Add(item);
         lastClipboardSequence = sequence;
+        RevealAddedClip(item, "Rafa eklendi.");
+    }, "Pano kaydı alınamadı.");
+
+    private void RevealAddedClip(ClipEntry item, string message)
+    {
+        var added = shelf.Entries.FirstOrDefault(item.Matches);
+        if (added is null)
+        {
+            RefreshClips();
+            ClipList.SelectedItem = null;
+            ClipStatus.Text = Loc.T("Rafta yer yok. Bir kaydın sabitlemesini kaldır.");
+            return;
+        }
+
         ClipFilter.SelectedIndex = 0;
         RefreshClips();
-        ClipList.SelectedIndex = 0;
-        ClipStatus.Text = Loc.T("Rafa eklendi.");
-    }, "Pano kaydı alınamadı.");
+        if (!ClipList.Items.Contains(added)) ClipSearch.Clear();
+        ClipList.SelectedItem = added;
+        ClipList.ScrollIntoView(added);
+        ClipStatus.Text = Loc.T(message);
+    }
 
     private void CopyClip(object sender, RoutedEventArgs e)
     {

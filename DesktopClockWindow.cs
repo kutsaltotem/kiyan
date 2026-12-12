@@ -8,6 +8,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
+using Microsoft.Win32;
+using Screen = System.Windows.Forms.Screen;
+using Rectangle = System.Drawing.Rectangle;
 
 namespace Kiyan;
 
@@ -20,14 +23,14 @@ internal sealed class DesktopClockWindow : Window
     private readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly Border frame = new() { Padding = new Thickness(18, 10, 18, 12), CornerRadius = new CornerRadius(18) };
     private readonly ScaleTransform scale = new(1, 1);
-    private string rendered = "";
+    private long rendered = -1;
     private IntPtr handle;
 
     internal DesktopClockWindow(SettingsHost host, Func<DateTimeOffset>? clock = null)
     {
         this.host = host;
         now = clock ?? (() => DateTimeOffset.Now);
-        Title = "Kiyan Masaüstü Saati";
+        Title = Loc.T("Kiyan Masaüstü Saati");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
@@ -63,33 +66,77 @@ internal sealed class DesktopClockWindow : Window
             host.Update(o => o with { DeskScale = next });
         };
         MouseRightButtonUp += (_, e) => { e.Handled = true; var menu = Menu(); Loc.Apply(menu); menu.IsOpen = true; };
-        Loaded += (_, _) => { Apply(); tick.Start(); };
-        Closed += (_, _) => tick.Stop();
+        Loaded += (_, _) =>
+        {
+            Apply();
+            tick.Start();
+            if (!host.IsDemo) SystemEvents.DisplaySettingsChanged += DisplaysChanged;
+        };
+        Closed += (_, _) =>
+        {
+            tick.Stop();
+            if (!host.IsDemo) SystemEvents.DisplaySettingsChanged -= DisplaysChanged;
+        };
     }
 
     internal void Apply()
     {
         var p = host.Preferences;
         scale.ScaleX = scale.ScaleY = p.DeskScale / 100.0;
-        rendered = "";
+        rendered = -1;
         Render();
         UpdateLayout();
-        if (p.DeskLeft == int.MinValue || p.DeskTop == int.MinValue)
+        Cursor = p.DeskLocked ? Cursors.Arrow : Cursors.SizeAll;
+        RestorePosition();
+    }
+
+    private void DisplaysChanged(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+        {
+            if (IsLoaded && tick.IsEnabled) RestorePosition();
+        }));
+
+    internal static bool Reachable(Rectangle clock, Rectangle work)
+    {
+        var visible = Rectangle.Intersect(clock, work);
+        return visible.Width >= Math.Min(48, clock.Width) && visible.Height >= Math.Min(24, clock.Height);
+    }
+
+    private void RestorePosition()
+    {
+        var p = host.Preferences;
+        bool useDefault = p.DeskLeft == int.MinValue || p.DeskTop == int.MinValue;
+        if (!useDefault)
+        {
+            Left = p.DeskLeft;
+            Top = p.DeskTop;
+            if (!host.IsDemo && Native.WindowBounds(handle, out var bounds))
+            {
+                var clock = new Rectangle((int)bounds.X, (int)bounds.Y, (int)bounds.Width, (int)bounds.Height);
+                var screens = Screen.AllScreens;
+                useDefault = screens.Length > 0 && !Array.Exists(screens, screen => Reachable(clock, screen.WorkingArea));
+            }
+        }
+        // Geçici yerleşimi kaydetme. Monitör döndüğünde kayıtlı konum tekrar denenir.
+        if (useDefault)
         {
             var work = SystemParameters.WorkArea;
-            Left = work.Right - ActualWidth - 48;
-            Top = work.Top + 64;
+            Left = Math.Max(work.Left, work.Right - ActualWidth - 48);
+            Top = Math.Max(work.Top, Math.Min(work.Top + 64, work.Bottom - ActualHeight));
         }
-        else { Left = p.DeskLeft; Top = p.DeskTop; }
-        Cursor = p.DeskLocked ? Cursors.Arrow : Cursors.SizeAll;
         SendToBack();
     }
+
+    // Apply görünüm değişikliklerinde önbelleği sıfırlar. Yerel saati kullan,
+    // böylece saat dilimi değiştiğinde de gösterim yenilensin.
+    internal static long DisplayTick(DateTimeOffset time, bool seconds) =>
+        time.Ticks / (seconds ? TimeSpan.TicksPerSecond : TimeSpan.TicksPerMinute);
 
     private void Render()
     {
         var p = host.Preferences;
         var time = now();
-        string key = $"{p.DeskStyle}|{p.DeskSeconds}|{p.DeskDate}|{p.DeskInk}|{p.DeskGlass}|{p.Clock24}|{time:yyyyMMddHHmmss}";
+        long key = DisplayTick(time, p.DeskSeconds);
         if (key == rendered) return;
         rendered = key;
         string hm = p.Clock24 ? time.ToString("HH:mm", Turkish) : time.ToString("hh:mm", Turkish);
@@ -133,7 +180,10 @@ internal sealed class DesktopClockWindow : Window
                 break;
         }
         frame.Child = stack;
-        AutomationProperties_SetName(stack, $"Saat {hm}");
+        string accessibleTime = time.ToString(p.Clock24
+            ? (p.DeskSeconds ? "HH:mm:ss" : "HH:mm")
+            : (p.DeskSeconds ? "hh:mm:ss tt" : "hh:mm tt"), Turkish);
+        AutomationProperties_SetName(stack, $"{Loc.T("Saat")} {accessibleTime}");
     }
 
     private static void AutomationProperties_SetName(DependencyObject element, string name) =>

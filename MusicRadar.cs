@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Buffers.Binary;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -14,7 +15,7 @@ internal sealed record RadarResult(bool Found, string Message, string? Artist = 
 
 /// <summary>
 /// Müzik Radarı: varsayılan ses çıkışından kısa bir örnek kaydeder ve AudD (audd.io) hizmetine sorar.
-/// Yalnızca kullanıcı düğmeye bastığında ve kendi API anahtarını kaydettiyse çalışır. Anahtar DPAPI ile şifrelenir.
+/// Yalnızca kullanıcı düğmeye bastığında çalışır. Anahtar DPAPI ile şifrelenir.
 /// </summary>
 internal static class MusicRadar
 {
@@ -50,19 +51,45 @@ internal static class MusicRadar
         capture.RecordingStopped += (_, _) => done.TrySetResult();
         capture.StartRecording();
         try { await Task.Delay(TimeSpan.FromSeconds(seconds), cancel); }
-        finally { capture.StopRecording(); }
-        await done.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        finally
+        {
+            capture.StopRecording();
+            await done.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        cancel.ThrowIfCancellationRequested();
         return ToPcmWav(raw.ToArray(), format);
     }
 
     /// <summary>WASAPI loopback sessizken paket üretmez; boş veya neredeyse sessiz örnekleri ayırır.</summary>
     internal static bool HasAudio(byte[] wav)
     {
-        int data = System.Text.Encoding.ASCII.GetString(wav).IndexOf("data", StringComparison.Ordinal);
-        if (data < 0 || wav.Length < data + 8 + 4800) return false;
-        long peak = 0;
-        for (int i = data + 8; i + 1 < wav.Length; i += 2) peak = Math.Max(peak, Math.Abs((long)BitConverter.ToInt16(wav, i)));
-        return peak > 160;
+        ReadOnlySpan<byte> riff = wav;
+        if (riff.Length < 12 || !riff.StartsWith("RIFF"u8) || !riff[8..].StartsWith("WAVE"u8)) return false;
+        uint size = BinaryPrimitives.ReadUInt32LittleEndian(riff[4..]);
+        if (size < 4 || size > riff.Length - 8) return false;
+        var chunks = riff.Slice(12, (int)size - 4);
+        bool pcm16 = false;
+        while (chunks.Length >= 8)
+        {
+            uint length = BinaryPrimitives.ReadUInt32LittleEndian(chunks[4..]);
+            if (length > chunks.Length - 8) return false;
+            var body = chunks.Slice(8, (int)length);
+            if (chunks.StartsWith("fmt "u8))
+                pcm16 = body.Length >= 16 && BinaryPrimitives.ReadUInt16LittleEndian(body) == 1
+                    && BinaryPrimitives.ReadUInt16LittleEndian(body[14..]) == 16;
+            if (chunks.StartsWith("data"u8))
+            {
+                if (!pcm16 || body.Length < 4800 || body.Length % 2 != 0) return false;
+                for (int i = 0; i < body.Length; i += 2)
+                    if (BinaryPrimitives.ReadInt16LittleEndian(body[i..]) is > 160 or < -160) return true;
+                return false;
+            }
+            // RIFF tek uzunluklu bölümleri bir bayt doldurarak hizalar.
+            int advance = 8 + body.Length;
+            if (advance >= chunks.Length) return false;
+            chunks = chunks[(advance + (body.Length & 1))..];
+        }
+        return false;
     }
 
     internal static byte[] ToPcmWav(byte[] data, WaveFormat format)
@@ -71,19 +98,32 @@ internal static class MusicRadar
         using var output = new MemoryStream();
         using (var writer = new WaveFileWriter(new IgnoreDisposeStream(output), target))
         {
-            if (format.Encoding == WaveFormatEncoding.IeeeFloat || format is WaveFormatExtensible { BitsPerSample: 32 })
+            var encoding = format.AsStandardWaveFormat().Encoding;
+            int bits = format.BitsPerSample;
+            bool floating = encoding == WaveFormatEncoding.IeeeFloat && bits == 32;
+            if (!floating && (encoding != WaveFormatEncoding.Pcm || bits is not (8 or 16 or 24 or 32)))
+                throw new InvalidOperationException("Desteklenmeyen sistem ses biçimi");
+            int stride = bits / 8;
+            int length = data.Length - data.Length % (stride * format.Channels);
+            if (bits == 16) writer.Write(data, 0, length);
+            else
             {
-                var pcm = new byte[data.Length / 2];
-                for (int i = 0, o = 0; i + 3 < data.Length; i += 4, o += 2)
+                var pcm = new byte[length / stride * 2];
+                for (int i = 0, o = 0; i < length; i += stride, o += 2)
                 {
-                    float sample = Math.Clamp(BitConverter.ToSingle(data, i), -1f, 1f);
-                    short value = (short)Math.Round(sample * short.MaxValue);
-                    pcm[o] = (byte)value;
-                    pcm[o + 1] = (byte)(value >> 8);
+                    short value;
+                    if (floating)
+                    {
+                        float sample = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(i));
+                        value = float.IsFinite(sample) ? (short)Math.Round(Math.Clamp(sample, -1f, 1f) * short.MaxValue) : (short)0;
+                    }
+                    else if (bits == 8) value = (short)((data[i] - 128) << 8);
+                    // İşaretli 24/32 bit PCM için en yüksek 16 biti al. Kanal sırasını koru.
+                    else value = BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(i + stride - 2));
+                    BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(o), value);
                 }
                 writer.Write(pcm, 0, pcm.Length);
             }
-            else writer.Write(data, 0, data.Length);
         }
         return output.ToArray();
     }
@@ -106,23 +146,27 @@ internal static class MusicRadar
 
     internal static RadarResult Parse(string json)
     {
+        static string ReadText(JsonElement parent, string field) =>
+            parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(field, out var value)
+                && value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() ?? "" : "";
+
         try
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
-            if (root.TryGetProperty("status", out var status) && status.GetString() == "error")
+            if (root.ValueKind != JsonValueKind.Object) return new(false, Loc.T("Müzik Radarı hatası"));
+            if (ReadText(root, "status") == "error")
             {
-                string detail = root.TryGetProperty("error", out var error) && error.TryGetProperty("error_message", out var text)
-                    ? text.GetString() ?? "" : "";
+                string detail = root.TryGetProperty("error", out var error) ? ReadText(error, "error_message") : "";
                 return new(false, Loc.T("Müzik Radarı hatası") + (detail.Length > 0 ? ": " + detail : ""));
             }
-            if (!root.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object)
-                return new(false, Loc.T("Şarkı tanınamadı"));
-            string artist = result.TryGetProperty("artist", out var a) ? a.GetString() ?? "" : "";
-            string title = result.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
-            return title.Length == 0 ? new(false, Loc.T("Şarkı tanınamadı")) : new(true, $"{artist} — {title}", artist, title);
+            if (!root.TryGetProperty("result", out var result)) return new(false, Loc.T("Müzik Radarı hatası"));
+            string artist = ReadText(result, "artist");
+            string title = ReadText(result, "title");
+            return title.Length == 0 ? new(false, Loc.T("Şarkı tanınamadı"))
+                : new(true, artist.Length == 0 ? title : $"{artist} — {title}", artist, title);
         }
-        catch (JsonException) { return new(false, Loc.T("Şarkı tanınamadı")); }
+        catch (JsonException) { return new(false, Loc.T("Müzik Radarı hatası")); }
     }
 
     private sealed class IgnoreDisposeStream(Stream inner) : Stream

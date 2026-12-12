@@ -102,6 +102,10 @@ internal static class SelfTest
                 && MediaIdentity.Step(song, song with { Artist = "Başka" }, true, true) == ArtworkStep.Clear
                 && MediaIdentity.Step(song, song with { App = "Chrome" }, true, true) == ArtworkStep.Clear,
                 "Kapak: parça değişimi, aynı albüm ve metadata yenilemesi ayrılır");
+            Require(new PlaybackClock(10, 1000, 2).At(2500) == 13 && new PlaybackClock(10, 1000, .5).At(2500) == 10.75
+                && new PlaybackClock(10, 1000, -1).At(2500) == 8.5 && new PlaybackClock(10, 1000, 1).At(900) == 10
+                && PlaybackClock.EffectiveRate(false, 2) == 0 && PlaybackClock.EffectiveRate(true, double.NaN) == 1
+                && PlaybackClock.EffectiveRate(true, null) == 1, "Oynatma hızı sözleri ve süre tahminini birlikte ilerletir");
             var shownSong = new Track("Kıyı", "Ada", Sources: 1, App: "Spotify");
             Require(!TrackChange.IsNewTrack(null, shownSong) && !TrackChange.IsNewTrack(shownSong, shownSong with { Playing = true, Position = 9 })
                 && !TrackChange.IsNewTrack(shownSong with { Detail = TrackChange.NoArtistDetail }, shownSong)
@@ -122,6 +126,43 @@ internal static class SelfTest
             Require(Native.Covers(left, 0, right, bottom, left, 0, right, bottom), "İkinci ekranda tam ekran");
             Require(!Native.Covers(left, 0, right, bottom, 0, 0, 2560, 1440), "Ana ekran ikinci ekrana karışmaz");
             Require(!Native.Covers(left, 0, right, bottom, left, 0, right, 1032), "Çalışma alanı tam ekran sayılmaz");
+            var panelDdc = new ExternalMonitor(1, "Panel", "D2", 10, 60, 110, (IntPtr)42, 0, 7);
+            Require(panelDdc.Percent == 50 && panelDdc.Matches((IntPtr)42, "D2", 0, "Panel", 7)
+                && !panelDdc.Matches((IntPtr)41, "D1", 0, "Panel", 7)
+                && !panelDdc.Matches((IntPtr)42, "D2", 1, "Panel", 7)
+                && !panelDdc.Matches((IntPtr)42, "D2", 0, "Panel", 8),
+                "DDC hedefi ekran sırasına göre başka panele kaymaz");
+            long catalogTime = 0;
+            int displayGeneration = 1, monitorReads = 0;
+            var slowList = new TaskCompletionSource<IReadOnlyList<ExternalMonitor>>();
+            var catalog = new MonitorCatalog(() =>
+            {
+                monitorReads++;
+                return monitorReads == 1 ? slowList.Task : Task.FromResult<IReadOnlyList<ExternalMonitor>>([]);
+            }, () => displayGeneration, () => catalogTime);
+            var firstList = catalog.GetAsync();
+            Require(!firstList.IsCompleted && catalog.GetAsync() == firstList && monitorReads == 1,
+                "İki görünüm tek arka plan okuması paylaşır");
+            displayGeneration++;
+            var secondList = catalog.GetAsync();
+            slowList.SetResult([panelDdc]);
+            await firstList;
+            Require(!catalog.IsCurrent(firstList) && catalog.IsCurrent(secondList) && monitorReads == 2,
+                "Yeni ekran listesi önceki geç yanıttan korunur");
+            catalogTime = 29999;
+            await catalog.GetAsync();
+            Require(monitorReads == 2, "Monitör önbelleği korunur");
+            catalogTime++;
+            await catalog.GetAsync();
+            catalog.Forget();
+            await catalog.GetAsync();
+            Require(monitorReads == 4, "Süre dolunca ve yazma sonrası monitörler yeniden okunur");
+            var workLeft = new System.Drawing.Rectangle(-1920, -104, 1920, 1032);
+            Require(Native.Adjacent(workLeft, new(-120, 882, 120, 46), DockEdge.Bottom, 390, 255, 12) == new System.Drawing.Point(-390, 615)
+                && Native.Adjacent(workLeft, new(-1920, -104, 120, 46), DockEdge.Top, 260, 170, 8) == new System.Drawing.Point(-1920, -50)
+                && Native.Adjacent(workLeft, new(-52, 850, 52, 78), DockEdge.Right, 260, 170, 8) == new System.Drawing.Point(-320, 758)
+                && Native.Adjacent(workLeft, new(-1920, -104, 52, 78), DockEdge.Left, 260, 170, 8) == new System.Drawing.Point(-1860, -104),
+                "Ayna ve önizleme dört kenarda negatif koordinatlı çalışma alanında kalır");
             Require(Native.Anchor(2560, 0, 4480, 1032, 404, 255, 8, DockEdge.Right) == (4068, 388), "Sağ ekran sabitleme");
             Require(Native.Anchor(2560, 0, 4480, 1032, 52, 46, 8, DockEdge.Left) == (2568, 493), "Sol ekran sabitleme");
             Require(Native.Anchor(0, 36, 2560, 1440, 236, 42, 0, DockEdge.Top) == (1162, 36),
@@ -193,6 +234,63 @@ internal static class SelfTest
                 results.Add($"Ekran: {screen.DeviceName} {screen.Bounds.Width}x{screen.Bounds.Height}, ana={screen.Primary}");
                 Require(Native.BottomAutoHideHeight(screen.Bounds, 48) >= 0, "Alt appbar sorgusu salt okunur çalıştı");
             }
+
+            var delayedRead = new TaskCompletionSource<MemoryStream>();
+            bool cancelRequested = false;
+            try
+            {
+                await MediaRequest.RunAsync(token =>
+                {
+                    token.Register(() => cancelRequested = true);
+                    return delayedRead.Task;
+                }, TimeSpan.Zero);
+                throw new InvalidOperationException("Geciken medya isteği zaman aşımına uğramadı");
+            }
+            catch (TimeoutException) { }
+            Require(cancelRequested && await MediaRequest.RunAsync(_ => Task.FromResult(42), TimeSpan.Zero) == 42,
+                "Medya isteği iptal edilince sonraki okuma beklemez");
+            using var lateCover = new MemoryStream();
+            delayedRead.SetResult(lateCover);
+            await Task.Yield();
+            Require(!lateCover.CanRead, "Geç kalan medya akışı kapatılır");
+            using var stopped = new System.Threading.CancellationTokenSource();
+            var mirrorBuffer = new MirrorBuffer();
+            Require(mirrorBuffer.TryBegin() && !mirrorBuffer.TryBegin(), "Ekrana aktarılırken ikinci kamera karesi bekletilmez");
+            var firstFrame = mirrorBuffer.GetPixels(320, 240);
+            mirrorBuffer.End();
+            Require(mirrorBuffer.TryBegin() && ReferenceEquals(firstFrame, mirrorBuffer.GetPixels(320, 240))
+                && mirrorBuffer.GetPixels(640, 480).Length == 640 * 480 * 4, "Ayna arabelleği yalnız çözünürlük değişince yenilenir");
+            mirrorBuffer.End();
+            mirrorBuffer.Clear();
+            var delayedCamera = new TaskCompletionSource<MemoryStream>();
+            bool cameraCancelled = false;
+            var pendingCamera = MediaRequest.RunAsync(token =>
+            {
+                token.Register(() => cameraCancelled = true);
+                return delayedCamera.Task;
+            }, TimeSpan.FromSeconds(10), stopped.Token);
+            stopped.Cancel();
+            try { await pendingCamera; Require(false, "Kapanış başlatmayı durdurur"); }
+            catch (OperationCanceledException) { }
+            using var lateCamera = new MemoryStream();
+            delayedCamera.SetResult(lateCamera);
+            await Task.Yield();
+            Require(cameraCancelled && !lateCamera.CanRead, "Kapanıştan sonra gelen kamera kaynağı bırakılır");
+            int attempts = 0;
+            var command = new TaskCompletionSource<bool>();
+            try
+            {
+                await MediaRequest.RunAsync(token =>
+                {
+                    attempts++;
+                    token.Register(() => command.TrySetCanceled(token));
+                    return command.Task;
+                }, TimeSpan.Zero);
+                throw new InvalidOperationException("Yanıtsız komut beklemeyi bırakmadı");
+            }
+            catch (TimeoutException) { }
+            Require(command.Task.IsCanceled && attempts == 1, "Yanıtsız komut tek kez gönderilir ve iptal edilir");
+            Require(await MediaRequest.RunAsync(_ => Task.FromResult(true), TimeSpan.Zero), "Sonraki komut çalışır");
 
             try
             {
@@ -328,12 +426,41 @@ internal static class SelfTest
             Click(window.Play);
             Require(Equals(window.Play.Content, "Duraklat"), "Oynat düğmesi");
             Require(window.Timeline.IsEnabled && window.Timeline.Maximum == 185, "Zaman çizgisi");
+            window.Timeline.BeginAdjustment(Key.PageUp, ModifierKeys.None);
+            window.Timeline.Value = 75;
+            await window.RefreshAsync();
+            Require(window.Timeline.Value == 75 && (await demoMedia.ReadAsync()).Position != 75,
+                "Tuş basılıyken medya yenilemesi sarma hedefini silmez");
+            window.Timeline.EndAdjustment(Key.PageUp);
+            Require((await demoMedia.ReadAsync()).Position == 75 && !window.Timeline.IsAdjusting,
+                "Page Up bırakıldığında oynatıcı sarılır");
             var seekPeer = UIElementAutomationPeer.CreatePeerForElement(window.Timeline);
             Require(seekPeer.GetName() == "Parça konumu", "Zaman çizgisinin erişilebilir adı");
             ((IRangeValueProvider)seekPeer.GetPattern(PatternInterface.RangeValue)).SetValue(95);
-            Require(window.TimeCurrent.Text == "1:35", "Sarma komutu");
+            Require(window.TimeCurrent.Text == "1:35" && window.TimeTotal.Text == "-1:30", "Sarma komutu");
+            window.UpdateLayout();
+            window.PreviewSeekAt(new Point(window.Timeline.ActualWidth / 2, 10));
+            Require(window.Timeline.ToolTip is string midpoint && midpoint.StartsWith("1:32 · ")
+                && window.Timeline.Value == 95 && (await demoMedia.ReadAsync()).Position == 95,
+                "Zaman çizgisi önizlemesi oynatıcıyı sarmadan hedef süreyi gösterir");
+            window.PreviewSeekAt(new Point(-10, 10));
+            Require(window.Timeline.ToolTip is string startTip && startTip.StartsWith("0:00 · "), "Önizleme başlangıçla sınırlıdır");
+            window.UpdateLayout();
+            CaptureTheme("kiyan-kalan-sure.png");
+            Click(window.TimeMode);
+            window.UpdateLayout();
+            Require(window.TimeTotal.Text == "3:05" && AutomationProperties.GetHelpText(window.TimeMode) == "Kalan süreyi göster",
+                "Toplam süre ve erişilebilir mod açıklaması");
+            CaptureTheme("kiyan-toplam-sure.png");
+            await window.RefreshAsync();
+            Require(window.TimeTotal.Text == "3:05" && window.Timeline.Value == 95, "Yenilemede süre seçimi ve konum korunur");
+            Click(window.TimeMode);
+            Require(window.TimeTotal.Text == "-1:30", "Kalan süreye dönüş");
             Click(window.Source);
             Require(window.TrackTitle.Text == "Akşam Sinyali", "Kaynak değişimi");
+            var radioModes = new ContextMenu();
+            window.AddPlaybackModes(radioModes);
+            Require(radioModes.Items.Count == 0, "Desteklenmeyen karıştırma ve tekrar seçenekleri gizlenir");
             Click(window.OpenPlayer);
             Require(demoMedia.LastOpenedSource == "Akşam Sinyali", "Kapak seçili oynatıcıya gider");
             ((IRangeValueProvider)seekPeer.GetPattern(PatternInterface.RangeValue)).SetValue(45);
@@ -342,6 +469,26 @@ internal static class SelfTest
             Click(window.Play);
             Click(window.Source);
             Require(window.TrackTitle.Text == "Kıyı Işıkları", "Kaynak sırası");
+            var playbackModes = new ContextMenu();
+            window.AddPlaybackModes(playbackModes);
+            var speeds = FindOption(playbackModes.Items, "Oynatma hızı");
+            Require(FindOption(speeds.Items, "1×").IsChecked, "Oynatıcı başlangıç hızı");
+            FindOption(speeds.Items, $"{1.5:0.##}×").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require((await demoMedia.ReadAsync()).PlaybackRate == 1.5, "Hız seçimi oynatıcıya gider");
+            FindOption(playbackModes.Items, "Karışık çal").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            FindOption(FindOption(playbackModes.Items, "Tekrar").Items, "Parçayı tekrarla").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(await demoMedia.ReadAsync() is { Shuffle: true, Repeat: Windows.Media.MediaPlaybackAutoRepeatMode.Track },
+                "Oynatıcı karışık çalma ve parça tekrarını alır");
+            var confirmedModes = new ContextMenu();
+            window.AddPlaybackModes(confirmedModes);
+            var confirmedSpeeds = FindOption(confirmedModes.Items, "Oynatma hızı");
+            Require(FindOption(confirmedSpeeds.Items, $"{1.5:0.##}×").IsChecked, "Onaylanan hız işaretlenir");
+            FindOption(confirmedSpeeds.Items, "1×").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(FindOption(confirmedModes.Items, "Karışık çal").IsChecked
+                && FindOption(FindOption(confirmedModes.Items, "Tekrar").Items, "Parçayı tekrarla").IsChecked,
+                "Yeniden açılan menü oynatıcının durumunu gösterir");
+            FindOption(confirmedModes.Items, "Karışık çal").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            FindOption(FindOption(confirmedModes.Items, "Tekrar").Items, "Kapalı").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             var artwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth), (int)Math.Ceiling(window.ActualHeight),
                 96, 96, PixelFormats.Pbgra32);
             artwork.Render(window.Shell);
@@ -362,6 +509,15 @@ internal static class SelfTest
             Click(window.TimerToggle);
             elapsed += TimeSpan.FromSeconds(750);
             window.RefreshTimer();
+            var pausedGlyph = Ui.GetIcon(window.TimerToggle);
+            Require(pausedGlyph is { IsFrozen: true } && ReferenceEquals(pausedGlyph, Glyphs.Parse(Glyphs.Pause)),
+                "Zaman düğmesi paylaşılan donmuş simgeyi kullanır");
+            elapsed += TimeSpan.FromMilliseconds(100);
+            window.RefreshTimer(periodic: true);
+            Require(window.CountdownMeter.Value > 50 && ReferenceEquals(pausedGlyph, Ui.GetIcon(window.TimerToggle)),
+                "Ara karede simge aynı kalırken ilerleme güncellenir");
+            elapsed -= TimeSpan.FromMilliseconds(100);
+            window.RefreshTimer(periodic: true);
             Require(window.TimerTime.Text == "12:30" && window.CountdownMeter.Value == 50, "Geri sayımın yarısı");
             await Task.Delay(60);
             Require(window.CountdownMeter.Template.FindName("PART_Indicator", window.CountdownMeter) is Border { ActualWidth: > 100 },
@@ -386,18 +542,59 @@ internal static class SelfTest
                 && !window.TimerToggle.IsEnabled, "Geri sayım bitti");
             Click(window.TimerReset);
             Require(window.TimerStatus.Text == "Hazır" && window.CountdownMeter.Value == 0, "Geri sayım sıfırlanır");
+            Click(window.TimerToggle);
+            elapsed += TimeSpan.FromSeconds(30);
+            Click(window.AddMinuteButton);
+            Require(window.TimerTime.Text == "25:30" && window.TimerStatus.Text == "Sürüyor"
+                && AutomationProperties.GetName(window.AddMinuteButton) == "Geri sayıma bir dakika ekle",
+                "Bir dakika eklemek çalışan sayacı durdurmaz");
+            Click(window.TimerToggle);
+            Click(window.AddMinuteButton);
+            elapsed += TimeSpan.FromMinutes(1);
+            window.RefreshTimer();
+            Require(window.TimerTime.Text == "26:30" && window.TimerStatus.Text == "Duraklatıldı",
+                "Bir dakika eklemek duraklatılmış sayacı başlatmaz");
+            Click(window.TimerReset);
+            Require(window.TimerTime.Text == "25:00" && !window.AddMinuteButton.IsVisible, "Sıfırla ilk süreye döner");
+            Click(window.PomodoroPreset);
+            Require(!window.AddMinuteButton.IsVisible, "Pomodoro süreleri sabit kalır");
+            Click(window.MediaTab);
+            elapsed += TimeSpan.FromMinutes(25);
+            for (int wait = 0; wait < 40 && !window.PomodoroBreak; wait++) await Task.Delay(50);
+            Require(window.PomodoroStep == 2 && window.MediaPane.IsVisible,
+                "Medya sekmesi açıkken odak süresi biter ve sekme değişmeden mola başlar");
+            Click(window.TimerTab);
+            Require(window.TimerTime.Text == "5:00", "Mola süresi doğru gösterilir");
+            window.ToggleOverlayVisibility();
+            elapsed += TimeSpan.FromMinutes(5);
+            for (int wait = 0; wait < 60 && window.PomodoroStep == 2; wait++) await Task.Delay(50);
+            Require(!window.IsVisible && window.PomodoroStep == 3, "Gizli kapsülde mola biter, odak pencereyi açmadan başlar");
+            window.ToggleOverlayVisibility();
+            elapsed += TimeSpan.FromMinutes(25);
+            window.RefreshTimer();
+            Click(window.TimerReset);
+            await Task.Yield();
+            Require(window.PomodoroStep == 0 && window.TimerStatus.Text == "Hazır",
+                "Sıfırlanan Pomodoro bekleyen geçişle yeniden başlamaz");
             Click(window.StopwatchMode);
             Click(window.TimerToggle);
             elapsed += TimeSpan.FromMilliseconds(7250);
             Click(window.LapButton);
+            Click(window.StopwatchMode);
             elapsed += TimeSpan.FromMilliseconds(5001);
             Click(window.LapButton);
             Require(window.LapHistory.Items.Count == 2 && (string)window.LapHistory.Items[0] == "Tur 1  ·  00:07.250"
                 && (string)window.LapHistory.Items[1] == "Tur 2  ·  00:12.251", "Milisaniye cinsinden iki kronometre turu");
+            Click(window.LapView);
+            Require((string)window.LapHistory.Items[0] == "Tur 1  ·  00:07.250"
+                && (string)window.LapHistory.Items[1] == "Tur 2  ·  00:05.001", "Tur süreleri ardışık kayıtlardan hesaplanır");
             Click(window.TimerToggle);
             elapsed += TimeSpan.FromSeconds(10);
             window.RefreshTimer();
-            Require(window.TimerTime.Text == "00:12.251" && !window.LapButton.IsEnabled, "Duraklatılmış kronometre tur kaydetmez");
+            Click(window.LapView);
+            Require((string)window.LapHistory.Items[1] == "Tur 2  ·  00:12.251", "Toplam süreler korunur");
+            Click(window.StopwatchMode);
+            Require(window.LapHistory.Items.Count == 2 && window.TimerTime.Text == "00:12.251" && !window.LapButton.IsEnabled, "Duraklatılmış kronometre tur kaydetmez");
             window.ApplyPalette(ColorMode.Light, highContrast: true, accent: AccentChoice.Rose);
             Require(((SolidColorBrush)window.Shell.Background).Color == SystemColors.WindowColor &&
                 ((SolidColorBrush)window.Foreground).Color == SystemColors.WindowTextColor &&
@@ -418,12 +615,25 @@ internal static class SelfTest
             elapsed += TimeSpan.FromHours(1);
             window.RefreshTimer();
             Require(window.TimerTime.Text == "1:00:00.000", "Kronometre bir saatte sıfıra dönmez");
-            for (int lap = 0; lap < 50; lap++) Click(window.LapButton);
+            elapsed += TimeSpan.FromHours(24) + TimeSpan.FromMilliseconds(61234);
+            Click(window.LapButton);
+            Require(window.TimerTime.Text == "25:01:01.234" && (string)window.LapHistory.Items[0] == "Tur 1  ·  25:01:01.234",
+                "Kronometre ve turlarda gün geçince toplam saat korunur");
+            for (int lap = 1; lap < 50; lap++) Click(window.LapButton);
             Require(window.LapHistory.Items.Count == 50 && !window.LapButton.IsEnabled, "Kronometre tur listesi sınırı");
             Click(window.TimerReset);
             results.Add("Zaman: Canlı ilerleme, duraklatma, gizliyken tamamlanma, kapsül durumu, sıfırlama, iki milisaniyeli tur ve saat biçimi geçti.");
             Click(window.AudioTab);
             Require(window.AudioLevel.Text == "%54", "Ses paneli açıldı");
+            window.AudioSlider.BeginAdjustment(Key.PageDown, ModifierKeys.None);
+            window.AudioSlider.Value -= window.AudioSlider.LargeChange;
+            window.AudioSlider.EndAdjustment(Key.PageDown);
+            Require(demoAudio.Read().Percent == 49, "Page Down ile ses beş puan azalır");
+            window.AudioSlider.BeginAdjustment(Key.Home, ModifierKeys.None);
+            window.AudioSlider.CancelAdjustment();
+            window.AudioSlider.Value = 0;
+            window.AudioSlider.EndAdjustment(Key.Home);
+            Require(demoAudio.Read().Percent == 49, "İptal edilen ses değişikliği uygulanmaz");
             var volumePeer = UIElementAutomationPeer.CreatePeerForElement(window.AudioSlider);
             Require(volumePeer.GetName() == "Varsayılan ses aygıtı seviyesi", "Ses kaydırıcısının erişilebilir adı");
             ((IRangeValueProvider)volumePeer.GetPattern(PatternInterface.RangeValue)).SetValue(71);
@@ -436,6 +646,32 @@ internal static class SelfTest
             Require(demoAudio.Read().Muted && Equals(window.Mute.Content, "Sesi aç"), "Sessize alma");
             Click(window.Mute);
             Require(!demoAudio.Read().Muted, "Sesi açma");
+            var mixerSession = new AppVolume(42, "Demo", .5f, false, "speaker");
+            mixerSession.Instances.Add("A");
+            Require(mixerSession.Matches("speaker", 42, "A") && !mixerSession.Matches("headphones", 42, "A")
+                && !mixerSession.Matches("speaker", 42, "B"), "Karıştırıcı eski menüden başka oturumu değiştirmez");
+            int mixWrites = 0;
+            var mixLabel = new TextBlock();
+            var mixSlider = CapsuleWindow.MixerSlider(mixerSession, mixLabel, _ => ++mixWrites != 2);
+            mixSlider.Value = 68;
+            mixSlider.Value = 82;
+            Require(mixWrites == 2 && mixSlider.Value == 68 && mixLabel.Text == "%68"
+                && AutomationProperties.GetItemStatus(mixSlider) == "Ses aygıtına ulaşılamadı", "Başarısız ses değişimi geri alınır");
+            mixSlider.Value = 70;
+            Require(mixWrites == 3 && mixLabel.Text == "%70" && mixSlider.ToolTip is null, "Başarılı işlem hata etiketini kaldırır");
+            var mixerChanges = new List<(uint Pid, bool Muted)>();
+            var appMute = CapsuleWindow.MixerMuteButton(new AppVolume(42, "Demo", .6f, false),
+                (app, muted) => { mixerChanges.Add((app.ProcessId, muted)); return true; });
+            Click(appMute);
+            Require(AutomationProperties.GetName(appMute) == "Demo · Sesi aç" &&
+                AutomationProperties.GetItemStatus(appMute) == "Sessiz", "Karıştırıcı sessiz durumunu açıklar");
+            Click(appMute);
+            Require(mixerChanges is [(42, true), (42, false)] && !demoAudio.Read().Muted,
+                "Uygulama sessizi yalnız seçilen süreci değiştirir");
+            var unavailable = CapsuleWindow.MixerMuteButton(new AppVolume(43, "Kapalı", .4f, true), (_, _) => false);
+            Click(unavailable);
+            Require(unavailable.Content is "Sesi aç" && AutomationProperties.GetItemStatus(unavailable) == "Ses aygıtına ulaşılamadı",
+                "Ulaşılamayan oturumda düğme yanlış durum göstermez");
             await Task.Delay(80);
             timerArtwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
                 (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
@@ -443,6 +679,8 @@ internal static class SelfTest
             var audioEncoder = new PngBitmapEncoder();
             audioEncoder.Frames.Add(BitmapFrame.Create(timerArtwork));
             using (var file = File.Create(Path.Combine(folder, "kiyan-ses.png"))) audioEncoder.Save(file);
+            Click(window.ShortcutsTab);
+            Click(window.TimerTab);
             Click(window.ShortcutsTab);
             window.UpdateLayout();
             Require(window.ShortcutsPane.IsVisible && window.ShortcutList.Items.Count == 3 && !ShortcutButton(0).IsEnabled,
@@ -458,6 +696,29 @@ internal static class SelfTest
             Require(launched == sampleFolder, "Klasör başlatma yolu");
             Click(ShortcutButton(1));
             Require(launched == sampleApp, "Uygulama başlatma yolu ve seçim iptali");
+            Require(AutomationProperties.GetAcceleratorKey(ShortcutButton(0)) == "Ctrl+1"
+                && window.TryLauncherKey(Key.NumPad1, ModifierKeys.Control, false) && launched == sampleFolder,
+                "Sayısal tuş takımı ve ekran okuyucu aynı kısayolu kullanır");
+            launched = null;
+            Require(window.TryLauncherKey(Key.D2, ModifierKeys.Control, true)
+                && !window.TryLauncherKey(Key.D3, ModifierKeys.Control, false)
+                && !window.TryLauncherKey(Key.D0, ModifierKeys.Control, false)
+                && !window.TryLauncherKey(Key.D1, ModifierKeys.Control | ModifierKeys.Alt, false)
+                && launched is null, "Basılı tuş, boş ve gizli yuvalar, AltGr uygulama başlatmaz");
+            var destinations = window.ShortcutDestinations(0)!;
+            Require(destinations.Items.Count == 2 && window.ShortcutDestinations(2) is null, "Yalnız diğer görünür yuvalar hedef olur");
+            ((MenuItem)destinations.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(window.ShortcutPath(0) == sampleApp && window.ShortcutPath(1) == sampleFolder, "Dolu hedef iki kısayolun yerini değiştirir");
+            ((MenuItem)destinations.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(window.ShortcutPath(2) is null, "Eski menü yeni sırayı değiştirmez");
+            ((MenuItem)window.ShortcutDestinations(1)!.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(window.ShortcutPath(1) is null && window.ShortcutPath(2) == sampleFolder
+                && window.QuickLaunch.Items.Count == 2, "Boş yuvaya taşıma simgeyi çoğaltmaz");
+            ((MenuItem)window.ShortcutDestinations(0)!.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            ((MenuItem)window.ShortcutDestinations(2)!.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            window.UpdateLayout();
+            Require(window.ShortcutPath(0) == sampleFolder && window.ShortcutPath(1) == sampleApp,
+                "Taşıma geri alınabilir");
             var settings = Path.Combine(fixtures, "kısayol-tercihleri.json");
             new OverlayPreferences(ShortcutPaths: [sampleFolder, sampleApp, null], Shake: ShakeSensitivity.High,
                 Accent: AccentChoice.Amber, Colors: ColorMode.Windows, Shape: TopShape.Notch, VisibilityHotkey: true,
@@ -516,8 +777,9 @@ internal static class SelfTest
             for (int wait = 0; wait < 60 && (window.HasAnimatedProperties ||
                 Math.Abs(window.ActualHeight - window.ExpectedExpandedHeight) > .5); wait++) await Task.Delay(50);
             window.UpdateLayout();
-            Require(!window.HasAnimatedProperties && Math.Abs(window.ActualHeight - DockLayout.WideLaunchHeight) <= .5,
-                "Kısayol görüntüsü son yerleşimi bekler");
+            Require(!window.HasAnimatedProperties && Math.Abs(window.ActualHeight - DockLayout.WideLaunchHeight) <= .5
+                && Math.Abs(window.ActualWidth - DockLayout.WideLaunchWidth) <= .5,
+                $"Kısayol son yerleşimi: {window.ActualWidth}×{window.ActualHeight}, hedef {window.Width}×{window.Height}, animasyon {window.HasAnimatedProperties}");
             var shortcutsImage = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
                 (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);
             shortcutsImage.Render(window.Shell);
@@ -577,6 +839,25 @@ internal static class SelfTest
             var shelfEncoder = new PngBitmapEncoder();
             shelfEncoder.Frames.Add(BitmapFrame.Create(shelfImage));
             using (var file = File.Create(Path.Combine(folder, "kiyan-pano.png"))) shelfEncoder.Save(file);
+            Click(window.ClipPin);
+            window.ClipSearch.Text = "toplantı";
+            demoClipboard.Content = ClipEntry.FromText("Yeni seçim");
+            Click(window.ClipAdd);
+            Require(demoShelf.Entries[0].Pinned && window.ClipList.SelectedItem is ClipEntry { Text: "Yeni seçim" }
+                && window.ClipSearch.Text == "", "Ekleme, sabit kart yerine filtre dışında kalan yeni kaydı gösterir");
+            Click(window.ClipCopy);
+            Require(demoClipboard.Content?.Text == "Yeni seçim", "Eklenen kayıt doğru kopyalanır");
+            string longNote = new string('a', 400) + "\r\nToplantı gündemi";
+            demoClipboard.Content = ClipEntry.FromText(longNote);
+            Click(window.ClipAdd);
+            window.ClipSearch.Text = "gündem";
+            Require(window.ClipList.Items.Count == 1 && window.ClipList.SelectedItem is ClipEntry note
+                && note.Text == longNote && window.ClipCount.Text == "1 kayıt · 7 toplam",
+                "Pano araması ilk satır ve kart önizlemesi dışındaki metni de bulur");
+            window.ClipFilter.SelectedIndex = (int)ClipKind.Code + 1;
+            Require(window.ClipList.Items.Count == 0, "Metin araması kategori filtresini korur");
+            window.ClipSearch.Clear();
+            window.ClipFilter.SelectedIndex = 0;
             Click(window.ClipClear);
             Require(demoShelf.Entries.Count == 0 && !File.Exists(shelfFile), "Raf temizleme, şifreli dosya kaldırıldı");
             results.Add("Pano: Beş kategori, tekrar kaydının önlenmesi, filtre, kopyalama, görsel taşıma nesnesi, sentetik değişiklik algılama, geçmiş dışı işareti, DPAPI yaz/oku ve temizleme geçti. Sistem panosuna erişilmedi.");
@@ -612,10 +893,13 @@ internal static class SelfTest
             Require(window.Panel.IsVisible, "İmleç paneldeyken açık kalır");
             window.UpdateHover(1530, atEdge: false, overPanel: false);
             window.UpdateHover(1979, atEdge: false, overPanel: false);
-            Require(window.Panel.IsVisible, "Çıkış beklemesi sırasında açık kalır");
+            Require(window.Header.Expanded && window.Panel.IsVisible, "449 ms sonra kapanma başlamaz");
             window.UpdateHover(1980, atEdge: false, overPanel: false);
-            await Task.Delay(320);
-            Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanır");
+            Require(!window.Header.Expanded, "450 ms sonra kapanma başlar");
+            // WPF tamamlanma geri çağrısı, yoğun makinelerde bir sonraki çizim turunu bekleyebilir.
+            for (int wait = 0; wait < 40 && window.Panel.IsVisible; wait++)
+                await Task.Delay(50);
+            Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanma animasyonu tamamlanır");
             motion = false;
             Click(window.Header);
             Require(window.Width == window.ExpectedExpandedWidth && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
@@ -623,11 +907,32 @@ internal static class SelfTest
             window.SetPreferences(beforeResize with { TextScale = 125, WideIsland = false });
             Require(window.Width == 1.25 * DockLayout.ExpandedWidth && window.Height == 1.25 * DockLayout.ExpandedHeight,
                 "Açık panel ölçek ve kart düzeni değişikliğine anında uyar");
+            window.SetPreferences(beforeResize with { TextScale = 125, WideIsland = true });
+            window.FitWorkspace(1349, 1.5);
+            Require(!window.WideIsland && window.Preferences.WideIsland && window.Width == DockLayout.ExpandedWidth * 1.25,
+                "Dar çalışma alanında geniş ada tercihi korunarak kart kullanılır");
+            window.FitWorkspace(1350, 1.5);
+            Require(window.WideIsland && window.Width == DockLayout.WideWidth * 1.25,
+                "Alan yeterli olunca geniş ada kendiliğinden geri gelir");
             window.SetPreferences(beforeResize);
             Click(window.Header);
             Require(window.Width == DockLayout.TopWidth && window.Panel.Opacity == 0 && !window.Panel.IsVisible, "Azaltılmış hareketle anında kapanma");
+            var idleBefore = window.Preferences;
+            var idleOnly = idleBefore with { EdgeTrigger = false, AutoRetract = false, Shake = ShakeSensitivity.Off, IdleHide = true };
+            Require(CapsuleWindow.NeedsPointer(idleOnly, true, false, false)
+                && !CapsuleWindow.NeedsPointer(idleOnly, false, false, false)
+                && CapsuleWindow.NeedsPointer(idleOnly with { Shake = ShakeSensitivity.High }, false, false, false),
+                "Boşta gizleme tek başına çalışır, gizli pencerede yalnız sallama izlenir");
+            window.SetPreferences(idleOnly);
+            window.SetIdleVisibility(false);
+            Require(!window.Shell.IsHitTestVisible && window.Shell.Opacity == 0, "Boşta gizlenen kapsül tıklamayı engellemez");
+            window.SetPreferences(idleOnly with { IdleHide = false });
+            Require(window.Shell.IsHitTestVisible && window.Shell.Opacity == 1, "Boşta gizleme kapanınca kapsül anında geri gelir");
+            window.SetPreferences(idleBefore);
+            window.ShowNotice(Glyphs.Sun, "Önceki bildirim");
+            Require(window.NoticeVisible, "Gizlemeden önce bildirim açık");
             window.ToggleOverlayVisibility();
-            Require(!window.IsVisible, "Sallamayla gizlenir");
+            Require(!window.IsVisible && !window.NoticeVisible, "Gizlenirken eski bildirim kapanır");
             window.ToggleOverlayVisibility();
             Require(window.IsVisible && Native.IsPassive(handle) && Native.Foreground != handle, "Sallamayla odaksız geri gelir");
             var originalDisplay = window.Preferences;
@@ -641,6 +946,8 @@ internal static class SelfTest
                 fullscreenDisplay = monitor.DeviceName;
                 window.SetPreferences(target);
                 Require(!window.IsVisible && window.Panel.Visibility == Visibility.Collapsed, "Tam ekranda kapsül kapanır");
+                window.ShowNotice(Glyphs.Sun, "Gizli bildirim");
+                Require(!window.NoticeVisible && !window.IsVisible, "Tam ekranda yeni gösterge açılmaz");
                 var other = monitors.FirstOrDefault(s => s.DeviceName != monitor.DeviceName);
                 if (other is not null)
                 {
@@ -846,6 +1153,21 @@ internal static class SelfTest
             window.UpdateLayout();
             Require(window.HeaderText.Text.Contains('%') || window.HeaderText.Text == "Pil yok · AC güç", "Boştaki pil bileşeni");
             CaptureTheme("kiyan-bosta-pil.png");
+            window.SetMicrophoneMuted(true);
+            window.ClearNotice();
+            window.ApplyDeviceUse(new(true, false, "Discord", null), announce: true);
+            Require(window.NoticeVisible, "Mikrofon bildirimi görünür");
+            Click(window.Header);
+            Require(window.MicrophoneMuted == true && AutomationProperties.GetName(window.MicButton) == "Mikrofonu aç",
+                "Sessize al bildirimi kapalı mikrofonu açmaz");
+            window.SetMicrophoneMuted(false);
+            window.ClearNotice();
+            window.ApplyDeviceUse(new(false, false, null, null), announce: false);
+            window.ApplyDeviceUse(new(true, false, "Discord", null), announce: true);
+            Click(window.Header);
+            Require(window.MicrophoneMuted == true, "Açık mikrofon bildirimden sessize alınır");
+            window.SetMicrophoneMuted(false);
+            window.ClearNotice();
             window.ApplyDeviceUse(new(true, false, "Discord", null), announce: false);
             window.UpdateLayout();
             Require(window.MicDot.IsVisible && !window.CamDot.IsVisible && (window.MicDot.ToolTip as string)?.EndsWith("Discord") == true,
@@ -857,16 +1179,47 @@ internal static class SelfTest
                 && ClipEntry.FromText("#95E1C8")!.Thumbnail?.PixelWidth == 16, "Renk kaydı RGB/HSL ve renk örneği");
             Require(CapsuleWindow.QrImage("https://example.org/kiyan").PixelWidth > 100, "Bağlantı için QR kodu");
             // Etkinlikler: boşta başlık satırını kullanır, medya varken yanda çip olur.
+            var latencyWatch = new NetworkWatch();
+            foreach (int ms in new[] { 220, 10, 210 }) latencyWatch.RecordGateway("A", ms);
+            Require(latencyWatch.RecentLatency == 210, "Gecikme ortancası tek sıçramaya dayanıklı");
+            latencyWatch.RecordGateway("B", 8);
+            Require(latencyWatch.RecentLatency is null && latencyWatch.History.Count == 1, "Ağ geçidi değişince eski uyarı taşınmaz");
+            latencyWatch.RecordGateway("B", null);
+            Require(latencyWatch.GatewayMs is null && latencyWatch.History.Count == 0, "Ölçüm yoksa eski gecikme gösterilmez");
+            latencyWatch.RecordGateway("B", 9);
+            latencyWatch.Reset();
+            Require(latencyWatch.Gateway is null && latencyWatch.GatewayMs is null && latencyWatch.History.Count == 0,
+                "Ağ izleme kapatılınca örnekler temizlenir");
             window.ApplyNetwork(internetOk: true, latency: 220);
             window.UpdateLayout();
             Require(window.TopActivity is { Id: "network", Tone: ActivityTone.Warning } && window.HeaderText.Text.Contains("220 ms"),
                 "Boşta ağ gecikmesi etkinliği başlıkta");
             window.ApplySteamJob(new("1", "Deneme Oyunu", 3L << 30, 6L << 30, true));
             Require(window.Activities.Count == 2 && window.TopActivity?.Id == "network", "İki etkinlik ve öncelik");
+            var firstActivityChip = window.ActivityStrip.Children[0];
+            window.RefreshTimer();
+            Require(ReferenceEquals(firstActivityChip, window.ActivityStrip.Children[0])
+                && AutomationProperties.GetName(firstActivityChip).Contains("220 ms"),
+                "Saat yenilenirken canlı etkinlik düğümleri korunur");
             window.ApplyNetwork(internetOk: true, latency: 12);
+            Require(window.ActivityStrip.Children.Count == 1 && !ReferenceEquals(firstActivityChip, window.ActivityStrip.Children[0]),
+                "Öncelik değişince etkinlik şeridi güncellenir");
             window.ClearActivity("steam:1");
             window.ClearNotice();
             Require(window.Activities.Count == 0 && !window.ActivityChip.IsVisible, "Etkinlikler temizlenir");
+            int activityClicks = 0;
+            for (int priority = 1; priority <= 5; priority++)
+                window.SetActivity(new("test-" + priority, Glyphs.Timer, priority.ToString(), $"Test {priority}", priority,
+                    Click: () => activityClicks++));
+            var allActivities = new ContextMenu();
+            window.FillActivityList(allActivities);
+            var lastActivity = (MenuItem)allActivities.Items[4];
+            Require(window.ActivityStrip.Children.Count == 4 && allActivities.Items.Count == 5
+                && AutomationProperties.GetName(lastActivity) == "Test 1", "Etkinlik listesi şeride sığmayan satırı içerir");
+            lastActivity.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            for (int index = 1; index <= 5; index++) window.ClearActivity("test-" + index);
+            lastActivity.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(activityClicks == 1, "Sona eren etkinliğin eski menü eylemi çalışmaz");
             var steamFile = Path.Combine(folder, "appmanifest_1.acf");
             File.WriteAllText(steamFile, "\"AppState\"\n{\n\"appid\"\t\t\"1\"\n\"name\"\t\t\"Deneme\"\n\"StateFlags\"\t\t\"1026\"\n\"BytesToDownload\"\t\t\"1000\"\n\"BytesDownloaded\"\t\t\"250\"\n}");
             Require(SteamWatch.Parse(steamFile) is { Percent: 25, Updating: false, Name: "Deneme" }, "Steam appmanifest okuma");
@@ -878,12 +1231,48 @@ internal static class SelfTest
             Require(SteamWatch.Parse(steamFile) is { Percent: 50, Updating: true }, "Steam indirme ilerlemesi");
             File.WriteAllText(steamFile, "\"AppState\"\n{\n\"appid\"\t\t\"1\"\n\"name\"\t\t\"Deneme\"\n\"StateFlags\"\t\t\"1030\"\n\"BytesToDownload\"\t\t\"500\"\n\"BytesDownloaded\"\t\t\"500\"\n\"BytesToStage\"\t\t\"1000\"\n\"BytesStaged\"\t\t\"300\"\n}");
             Require(SteamWatch.Parse(steamFile) is { Percent: 30 }, "Steam diske yazma ilerlemesi");
+            var secondLibrary = Directory.CreateDirectory(Path.Combine(folder, "steam-copy")).FullName;
+            var otherManifest = Path.Combine(secondLibrary, "appmanifest_1.acf");
+            File.SetLastWriteTimeUtc(steamFile, DateTime.UtcNow.AddMinutes(-5));
+            void SteamState(int state) => File.WriteAllText(otherManifest, $"\"appid\" \"1\" \"StateFlags\" \"{state}\" \"name\" \"Yeni\"");
+            SteamState(1030);
+            var duplicate = SteamWatch.Scan([secondLibrary, folder]);
+            Require(duplicate.Active.Count == 1 && duplicate.Active["1"].Name == "Yeni", "Steam taşınan oyunu bir kez gösterir");
+            SteamState(512);
+            var paused = SteamWatch.Scan([folder, secondLibrary]);
+            Require(paused.Active.Count == 0 && paused.Installed.Count == 0, "Duraklatılan indirme bitmiş sayılmaz");
+            SteamState(4);
+            Require(SteamWatch.Scan([folder, secondLibrary]).Installed.Contains("1"), "Steam kurulumu doğrular");
+            File.WriteAllText(otherManifest, "eksik");
+            var broken = SteamWatch.Scan([folder, secondLibrary]);
+            Require(broken.Active.Count == 0 && broken.Installed.Count == 0, "Eksik dosya önceki işi canlandırmaz");
+            var removable = new CapsuleWindow.RemovableVolume(@"T:\", "Test", "volume-A");
+            Require(removable.Matches("VOLUME-a") && !removable.Matches(null) && !removable.Matches("volume-B"),
+                "Sürücü harfi yeniden atandığında eski menü başka birimi çıkarmaz");
             Require(UsbDeviceWatcher.InstanceFromPath(@"\\?\USB#VID_2DC8&PID_3016#74FA23A084#{a5dcbf10-6530-11d2-901f-00c04fb951ed}") == @"USB\VID_2DC8&PID_3016\74FA23A084"
                 && UsbDeviceWatcher.GamepadMaker(@"USB\VID_2DC8&PID_3016\74FA23A084") == "8BitDo kumanda" && UsbDeviceWatcher.GamepadMaker(@"USB\VID_046D&PID_C52B\1") is null,
                 "USB cihaz yolu ve kumanda üreticisi");
             Require(NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.DVR.mp4")
                 && !NvidiaCaptureWatch.IsReplay(@"C:\v\Oyun\Oyun 2026.12.09 - 21.30.12.01.mp4"), "NVIDIA anlık tekrar adı");
+            var previousDownload = new CapsuleWindow.DownloadSample(100_000_000, 500);
+            var unchanged = previousDownload.Next(previousDownload.Size, 60_500);
+            Require(!unchanged.IsStale && unchanged.Next(unchanged.Size, 120_500).IsStale
+                && !unchanged.Next(unchanged.Size + 1, 120_500).IsStale,
+                "İlerlemeyen geçici dosya iki dakika sonra gizlenir, büyüyen dosya izlenir");
+            Require(new CapsuleWindow.DownloadSample(102_000_000, 2500).BytesPerSecond(previousDownload) == 1_000_000
+                && new CapsuleWindow.DownloadSample(100, 2500).BytesPerSecond(previousDownload) == 0
+                && new CapsuleWindow.DownloadSample(100_001_000, 500).BytesPerSecond(previousDownload) == 0,
+                "İndirme hızında önceki boyut, yeniden başlatma ve eşzamanlı ölçüm");
             var piOutput = "jellyfin|Up 3 days (healthy)\nradarr|Exited (1) 2 minutes ago\neski|Exited (0) 3 months ago\nbot|Up 2 days (unhealthy)\nFAILED:1";
+            CapsuleWindow.WatchTarget? watch = null;
+            CapsuleWindow.WatchTarget.Change(ref watch, "örnek");
+            var oldWatch = watch!;
+            oldWatch.Busy = true;
+            Require(!CapsuleWindow.WatchTarget.Change(ref watch, "örnek") && watch == oldWatch,
+                "Aynı hedef yenilemede korunur");
+            CapsuleWindow.WatchTarget.Change(ref watch, null);
+            CapsuleWindow.WatchTarget.Change(ref watch, "örnek");
+            Require(watch is { Busy: false } && watch != oldWatch, "Yeniden açılan izleme eski yanıtı kabul etmez");
             var pi = PiHealth.Parse(piOutput, new HashSet<string> { "jellyfin", "radarr", "bot" });
             Require(pi.Reachable && pi.Running == 2 && pi.Problems.Count == 3 && !pi.Problems.Any(p => p.StartsWith("eski")),
                 "Pi sağlığı: duran, sağlıksız ve systemd; eski durdurulmuşlar sayılmaz");
@@ -920,6 +1309,21 @@ internal static class SelfTest
             File.AppendAllText(nvFile, "ureSession: IN hSession(0X13)\n");
             Require(watcher.Poll(nvFile).Contains(NvidiaEvent.Interrupted) && !watcher.Recording,
                 "İki okumaya bölünen kapanış algılanır, eski hata sonraki kayda taşınmaz");
+            string captureLog = Path.Combine(folder, "capture-test.log");
+            var captureWatch = new NvidiaLogWatch();
+            File.WriteAllText(captureLog, "DVR Active = true\n");
+            Require(captureWatch.Poll(captureLog).Count == 0 && captureWatch.ReplayActive, "Başlangıçta eski olay bildirilmez");
+            File.AppendAllText(captureLog, "cmd: (START_");
+            Require(captureWatch.Poll(captureLog).Count == 0, "Yarım komut bekler");
+            File.AppendAllText(captureLog, "MANUAL)\r\n");
+            Require(captureWatch.Poll(captureLog) is [NvidiaEvent.RecordStart] && captureWatch.Recording
+                && captureWatch.Poll(captureLog).Count == 0, "Bölünen kayıt tek kez algılanır");
+            File.WriteAllText(captureLog, "yeni\n");
+            Require(captureWatch.Poll(captureLog).Count == 0 && !captureWatch.Recording && !captureWatch.ReplayActive,
+                "Günlük sıfırlandığında eski kayıt temizlenir");
+            window.ShowNvidiaState(false, true, 0);
+            window.ShowNvidiaState(false, true, 3_661_000);
+            Require(window.Activities.Any(a => a.Id == "capture" && a.Short == "● 1:01:01"), "Kayıt süresi saat başında sıfırlanmaz");
             window.ShowNvidiaState(replay: true, recording: false);
             Require(window.Activities.Any(a => a.Id == "replay"), "Anlık tekrar açık etkinliği");
             window.ShowNvidiaState(replay: false, recording: false);
@@ -1061,8 +1465,15 @@ internal static class SelfTest
             Require(window.SideGrip.IsVisible && window.Width == 44, "Yan kenarda tutamağa döner");
             Require(CapsuleWindow.FormatTime(90061.8) == "25:01:01" && CapsuleWindow.FormatTime(3599.9) == "59:59"
                 && CapsuleWindow.FormatTime(double.NaN) == "0:00", "Uzun kayıtlarda toplam saat korunur");
+            await CheckLyricCache();
             Require(Lyrics.Parse("[99999999999999:20]Hatalı\n[00:65]Hatalı\n[01:04.25]Doğru") is [{ Seconds: 64.25, Text: "Doğru" }],
                 "Bozuk zaman damgaları geçerli söz satırını engellemez");
+            LyricLine[] repeated = [new(1, "A"), new(1, "B"), new(3, " "), new(5, "C")];
+            Require(Lyrics.At(repeated, .84) is null && Lyrics.At(repeated, .85) == "B"
+                && Lyrics.Next(repeated, .85) == "C" && Lyrics.Next(repeated, 5) is null
+                && Lyrics.At(repeated, 5) == "C" && Lyrics.Next(repeated, 0) == "A"
+                && Lyrics.At([], 0) is null && Lyrics.Next([], 0) is null,
+                "Söz araması eşit damga, boş satır ve geriye sarmada sınırları korur");
             var lrc = Lyrics.Parse("[00:01.00]Birinci satır\n[00:05.50]İkinci satır\n[00:09.00][00:12.00]Nakarat\n");
             Require(lrc.Count == 4 && Lyrics.At(lrc, 0.5) is null && Lyrics.At(lrc, 6) == "İkinci satır"
                 && Lyrics.At(lrc, 13) == "Nakarat", "LRC zaman damgaları çözülür");
@@ -1119,7 +1530,7 @@ internal static class SelfTest
             demoMedia.HasSession = false;
             await window.RefreshAsync();
             Require(window.LyricLines.Count == 0 && window.CurrentLyric is null && window.LyricText.Text == ""
-                && !window.MediaAvailable && window.TimeTotal.Text == "0:00", "Oturum bittiğinde söz ve süre temizlenir");
+                && !window.MediaAvailable && !window.TimeMode.IsEnabled && window.TimeTotal.Text == "0:00", "Oturum bittiğinde söz ve süre temizlenir");
             demoMedia.HasSession = true;
             await window.RefreshAsync();
             window.SetPreferences(new());
@@ -1138,6 +1549,20 @@ internal static class SelfTest
                 using var petFile = File.Create(Path.Combine(folder, $"kiyan-arkadas-{kind.ToString().ToLowerInvariant()}.png"));
                 petPng.Save(petFile);
             }
+            var nearMidnight = new DateTimeOffset(2026, 12, 12, 23, 59, 0, TimeSpan.FromHours(3));
+            Require(DesktopClockWindow.DisplayTick(nearMidnight, false) == DesktopClockWindow.DisplayTick(nearMidnight.AddSeconds(59), false)
+                && DesktopClockWindow.DisplayTick(nearMidnight, true) != DesktopClockWindow.DisplayTick(nearMidnight.AddSeconds(1), true)
+                && DesktopClockWindow.DisplayTick(nearMidnight, false) != DesktopClockWindow.DisplayTick(nearMidnight.AddMinutes(1), false)
+                && DesktopClockWindow.DisplayTick(nearMidnight, false) != DesktopClockWindow.DisplayTick(nearMidnight.ToUniversalTime(), false),
+                "Masaüstü saati görünen hassasiyette, gece yarısında ve saat dilimi değişince yenilenir");
+            var leftMonitor = new System.Drawing.Rectangle(-1920, 0, 1920, 1040);
+            var rightMonitor = new System.Drawing.Rectangle(0, 0, 1920, 1040);
+            var savedClock = new System.Drawing.Rectangle(-360, 100, 320, 120);
+            Require(DesktopClockWindow.Reachable(savedClock, leftMonitor)
+                && !DesktopClockWindow.Reachable(savedClock, rightMonitor)
+                && !DesktopClockWindow.Reachable(new(-319, 100, 320, 120), rightMonitor)
+                && DesktopClockWindow.Reachable(new(-160, 100, 320, 120), rightMonitor),
+                "Saat negatif ekran konumunu korur, erişilemeyen konumları tanır");
             var deskHost = new SettingsHost(window);
             foreach (var style in Enum.GetValues<DeskClockStyle>())
             {
@@ -1175,12 +1600,55 @@ internal static class SelfTest
             window.ClearNotice();
             Require(BluetoothBattery.Core("Kulaklık (AirPods Pro) Stereo") == "AirPods Pro" && BluetoothBattery.Core("WH-1000XM4") == "WH-1000XM4",
                 "Bluetooth cihaz adı ayıklama");
+            Require(!CapsuleWindow.WantsTaskbar(false, true, true) && !CapsuleWindow.WantsTaskbar(true, false, false)
+                && CapsuleWindow.WantsTaskbar(true, false, true) && CapsuleWindow.WantsTaskbar(true, true, false),
+                "Görev çubuğu yalnız etkin ve istenen ekranlara bağlanır");
+            TaskbarWindow.OpenWindow winA = new((IntPtr)10, "A", "demo", null);
+            TaskbarWindow.OpenWindow winB = new((IntPtr)20, "B", "demo", null);
+            TaskbarWindow.OpenWindow winC = new((IntPtr)30, "C", "demo", null);
+            Require(TaskbarWindow.GroupTarget([winC, winA, winB], IntPtr.Zero) == winC
+                && TaskbarWindow.GroupTarget([winC, winA, winB], winC.Handle) == winA
+                && TaskbarWindow.GroupTarget([winA, winC, winB], winA.Handle) == winB
+                && TaskbarWindow.GroupTarget([winB, winA, winC], winB.Handle) == winC
+                && TaskbarWindow.GroupTarget([winC], winC.Handle) == winC,
+                "Görev çubuğu odak sırası değişse de tüm grup pencerelerine ulaşır");
+            var taskButton = new Button();
+            Require(TaskbarWindow.UpdateCaption(taskButton, winA, 3, false)
+                && !TaskbarWindow.UpdateCaption(taskButton, winA, 3, false)
+                && TaskbarWindow.UpdateCaption(taskButton, winA with { Title = "Belge 2" }, 3, false)
+                && AutomationProperties.GetName(taskButton) == "Belge 2 (+2)" && taskButton.ToolTip is "Belge 2 (+2)",
+                "Pencere değişmeden başlık yenilenince seçilecek belgenin adı güncellenir");
+            var chooser = new ContextMenu();
+            IntPtr chosenWindow = IntPtr.Zero;
+            TaskbarWindow.PopulateChooser(chooser, [winC, winA, winB with { Title = "B_2" }], winC.Handle, item => chosenWindow = item.Handle);
+            Require(chooser.Items.Count == 3 && ((MenuItem)chooser.Items[2]).IsChecked
+                && AutomationProperties.GetName((MenuItem)chooser.Items[1]) == "B_2", "Pencere listesinde geçerli pencere ve gerçek başlık");
+            ((MenuItem)chooser.Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Require(chosenWindow == winB.Handle, "Grup listesinden doğrudan ikinci pencere seçilir");
+            TaskbarWindow.PopulateChooser(chooser, [winA], IntPtr.Zero, _ => { });
+            Require(chooser.Items.Count == 1, "Kapanan pencereler listeden çıkar");
             var openWindows = TaskbarWindow.TopWindows();
             Require(openWindows.All(w => w.Handle != IntPtr.Zero && w.Title.Length > 0), "Açık pencere listesi salt okunur okundu");
             window.SetPreferences(new(Taskbar: false, TaskbarMedia: true));
-            var bar = new TaskbarWindow(new SettingsHost(window), Screen.PrimaryScreen!, () => new TaskbarMedia("Kıyı Işıkları", null, true), () => { })
+            TaskbarMedia? barTrack = new("Kıyı Işıkları", null, true);
+            int barCommands = 0;
+            var bar = new TaskbarWindow(new SettingsHost(window), Screen.PrimaryScreen!, () => barTrack, () => barCommands++)
             { Offscreen = true, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000 };
             bar.Show();
+            var barPlay = bar.MediaButton;
+            bar.UpdateMedia(true);
+            barTrack = new("Cam Dalga", null, false);
+            bar.UpdateMedia(true);
+            Click(barPlay);
+            Require(ReferenceEquals(barPlay, bar.MediaButton) && barCommands == 1
+                && AutomationProperties.GetHelpText(barPlay) == "Cam Dalga" && AutomationProperties.GetName(barPlay) == "Oynat",
+                "Görev çubuğunda medya düğmesi yenileme sırasında korunur");
+            barTrack = null;
+            bar.UpdateMedia(true);
+            Click(barPlay);
+            Require(barCommands == 1 && barPlay.ToolTip is null, "Kapanan oturuma komut gönderilmez");
+            barTrack = new("Kıyı Işıkları", null, true);
+            bar.UpdateMedia(true);
             bar.UpdateLayout();
             await Task.Delay(60);
             var barImage = new RenderTargetBitmap((int)Math.Ceiling(bar.ActualWidth), (int)Math.Ceiling(bar.ActualHeight), 96, 96, PixelFormats.Pbgra32);
@@ -1194,6 +1662,22 @@ internal static class SelfTest
             window.SetPreferences(new());
             // --- Dynamic Edge ayar eşleşmeleri ---
             var fakeNow = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+            var fullShelf = new ClipboardShelf(null);
+            for (byte index = 0; index < 4; index++)
+            {
+                var data = new byte[1_200_000];
+                data[0] = index;
+                var large = new ClipEntry(ClipKind.Image, null, data);
+                fullShelf.Add(large);
+                fullShelf.TogglePin(large);
+            }
+            fullShelf.Add(ClipEntry.FromText("sakla")!);
+            fullShelf.Add(new ClipEntry(ClipKind.Image, null, new byte[ClipEntry.MaxImage]));
+            Require(fullShelf.Entries.Count == 5 && fullShelf.Entries[^1].Text == "sakla",
+                "Sabitlerin yanına sığmayan görsel önceki notu silmez");
+            fullShelf.Add(new ClipEntry(ClipKind.Image, null, new byte[1_199_999]));
+            Require(fullShelf.Entries.Count == 5 && fullShelf.Entries[^1].Png?.Length == 1_199_999,
+                "Sığabilen görsel yalnız en eski sabitlenmemiş kaydı çıkarır");
             var retentionShelf = new ClipboardShelf(null) { Clock = () => fakeNow, RetentionDays = 7 };
             retentionShelf.Add(ClipEntry.FromText("eski not")!);
             retentionShelf.Add(ClipEntry.FromText("sabit not")!);
@@ -1214,8 +1698,21 @@ internal static class SelfTest
             using (var heldLock = new FileStream(shelfFile + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
                 Require(window.KeepFiles([Path.Combine(dropFrom, "rapor.txt")]) == 0,
                     "Kilitli pano rafına dosya bırakmak uygulamayı kapatmaz");
+            var unavailableFolder = Path.Combine(fixtures, "ayrılmış-sürücü");
+            window.SetPreferences(new(DropFolder: unavailableFolder, DropToTray: false));
+            Require(window.DropFolder == unavailableFolder
+                && CapsuleWindow.CopyInto([Path.Combine(dropFrom, "rapor.txt")], window.DropFolder) == (0, 1)
+                && !Directory.Exists(unavailableFolder), "Kayıp hedef başka klasöre yönlendirilmez");
+            Require(CapsuleWindow.CopyInto([Path.Combine(dropFrom, "rapor.txt")], "") == (0, 1),
+                "Boş hedef çalışma klasörüne yazmaz");
             var dropped = CapsuleWindow.CopyInto([Path.Combine(dropFrom, "rapor.txt"), Path.Combine(dropFrom, "yok.txt")], dropTo);
             Require(dropped == (1, 1) && File.Exists(Path.Combine(dropTo, "rapor (2).txt")), "Bırakma alanı kopyalar ve adı çakıştırmaz");
+            var simultaneous = Directory.CreateDirectory(Path.Combine(fixtures, Guid.NewGuid().ToString("N"))).FullName;
+            var copies = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ =>
+                Task.Run(() => CapsuleWindow.CopyInto([Path.Combine(dropFrom, "rapor.txt")], simultaneous))));
+            Require(copies.All(result => result == (1, 0)) && Directory.GetFiles(simultaneous).Length == 12
+                && Directory.GetFiles(simultaneous).All(path => File.ReadAllText(path) == "a"),
+                "Eşzamanlı bırakmalar birbirinin dosyasını silmez veya atlamaz");
             window.SetPreferences(new(TimerTabOn: false));
             if (!window.Panel.IsVisible) Click(window.Header);
             Click(window.MediaTab);
@@ -1225,6 +1722,15 @@ internal static class SelfTest
             window.SetPreferences(new(Tabs: TabAppearance.Hidden));
             window.UpdateLayout();
             Require(window.TabRow.Visibility != Visibility.Visible && window.ClipboardPane.Visibility == Visibility.Visible, "Sekme değiştirici kapatılabilir");
+            Require(CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.None) == 0
+                && CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.Shift) == 0
+                && CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.Control | ModifierKeys.Alt) == 0,
+                "Standart sekme gezinmesi ve diğer birleşimler korunur");
+            window.SetPreferences(new(Tabs: TabAppearance.Hidden, TimerTabOn: false));
+            window.CycleWorkspace(CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.Control | ModifierKeys.Shift));
+            Require(window.MediaPane.IsVisible, "Ctrl+Shift+Tab gizli çubukta kapalı sekmeyi atlar");
+            window.CycleWorkspace(CapsuleWindow.WorkspaceDirection(Key.Tab, ModifierKeys.Control));
+            Require(window.ClipboardPane.IsVisible, "Ctrl+Tab gizli çubukta sonraki etkin sekmeye geçer");
             window.ClipSearch.Text = "zzz-bulunmaz";
             Require(window.ClipList.Items.Count == 0, "Pano araması süzer");
             window.ClipSearch.Text = "";
@@ -1307,6 +1813,11 @@ internal static class SelfTest
                 var enSettings = new SettingsWindow(new SettingsHost(englishWindow))
                 { ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000 };
                 enSettings.Show();
+                Require(enSettings.SearchCards("appearance  BLUE").Any(group => group.Title == "Appearance & Themes"
+                    && group.Cards.Any(card => card.Tag is string labels && labels.Contains("Accent Glow Color"))),
+                    "İngilizce sayfa ve seçili olmayan renk birlikte aranır");
+                Require(enSettings.SearchCards("gorunum mavi").Any(group => group.Title == "Appearance & Themes"),
+                    "İngilizce arayüzde Türkçe seçenek adları da bulunur");
                 enSettings.ShowPage("interaction");
                 enSettings.UpdateLayout();
                 await Task.Delay(60);
@@ -1353,19 +1864,48 @@ internal static class SelfTest
             window.HandleVolumeKey(VolumeKeys.VolumeUp);
             Require(!demoAudio.Read().Muted && demoAudio.Read().Percent == volumeBefore, "Ses açma tuşu sessizi kaldırır");
             window.ClearNotice();
+            foreach (int bits in new[] { 8, 16, 24, 32 })
+            {
+                int stride = bits / 8;
+                var stereo = new byte[stride * 2 + 1];
+                stereo[stride - 1] = bits == 8 ? (byte)192 : (byte)64;
+                stereo[2 * stride - 1] = bits == 8 ? (byte)64 : (byte)192;
+                var encoded = MusicRadar.ToPcmWav(stereo, new NAudio.Wave.WaveFormat(48000, bits, 2));
+                int start = encoded.AsSpan().IndexOf("data"u8) + 8;
+                Require(encoded.Length == start + 4 && BitConverter.ToInt16(encoded, start) == 16384
+                    && BitConverter.ToInt16(encoded, start + 2) == -16384, $"{bits} bit PCM kanal sırası ve eksik kare");
+            }
             var floatFormat = NAudio.Wave.WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
             var floats = new byte[48000 * 2 * 4 / 10];
             for (int i = 0; i < floats.Length / 4; i++) BitConverter.GetBytes((float)Math.Sin(i / 20.0) * .5f).CopyTo(floats, i * 4);
             var wav = MusicRadar.ToPcmWav(floats, floatFormat);
-            int dataChunk = System.Text.Encoding.ASCII.GetString(wav).IndexOf("data", StringComparison.Ordinal);
+            int dataChunk = wav.AsSpan().IndexOf("data"u8);
             Require(System.Text.Encoding.ASCII.GetString(wav, 0, 4) == "RIFF" && BitConverter.ToInt16(wav, 34) == 16 && dataChunk > 0
                 && BitConverter.ToInt32(wav, dataChunk + 4) == floats.Length / 2, $"Radar örneği 16 bit PCM WAV'a çevrilir ({wav.Length})");
             Require(MusicRadar.HasAudio(wav) && !MusicRadar.HasAudio(MusicRadar.ToPcmWav([], floatFormat))
                 && !MusicRadar.HasAudio(MusicRadar.ToPcmWav(new byte[floats.Length], floatFormat)), "Sessiz örnek ayırt edilir");
+            var silentWithTail = MusicRadar.ToPcmWav(new byte[floats.Length], floatFormat).Concat(new byte[] { 255, 127 }).ToArray();
+            Require(!MusicRadar.HasAudio(silentWithTail) && !MusicRadar.HasAudio(wav[..^1]),
+                "Ses dışı baytlar ve yarım WAV kaydı hizmete gönderilmez");
+            var badSizes = (byte[])wav.Clone();
+            Array.Fill(badSizes, (byte)255, dataChunk + 4, 4);
+            Require(!MusicRadar.HasAudio(badSizes), "Taşan ses bölümü boyutu reddedilir");
             Require(MusicRadar.Parse("{\"status\":\"success\",\"result\":{\"artist\":\"Sanatçı\",\"title\":\"Parça\"}}") is { Found: true, Message: "Sanatçı — Parça" }
                 && MusicRadar.Parse("{\"status\":\"success\",\"result\":null}") is { Found: false }
                 && MusicRadar.Parse("{\"status\":\"error\",\"error\":{\"error_code\":900,\"error_message\":\"Geçersiz anahtar\"}}").Message.EndsWith("Geçersiz anahtar"),
                 "AudD yanıtı çözülür");
+            Require(!MusicRadar.Parse("null").Found && !MusicRadar.Parse("""{"result":{"title":5}}""").Found
+                && MusicRadar.Parse("""{"result":{"title":" Solo "}}""") is { Found: true, Message: "Solo" },
+                "Geçersiz radar yanıtı ve sanatçısız parça");
+            string savedHistoryPath = RadarHistory.FilePath;
+            RadarHistory.FilePath = Path.Combine(fixtures, "radar-test.json");
+            try
+            {
+                File.WriteAllText(RadarHistory.FilePath, """[null,{"Title":" "},{"Title":" Solo "}]""");
+                RadarHistory.Add(" ", "Solo");
+                Require(RadarHistory.Load() is [{ Label: "Solo" }], "Bozuk radar girdileri atlanır, aynı parça tek kalır");
+            }
+            finally { RadarHistory.FilePath = savedHistoryPath; }
             string realTokenPath = MusicRadar.TokenPath;
             MusicRadar.TokenPath = Path.Combine(fixtures, "audd.dat");
             try
@@ -1383,6 +1923,23 @@ internal static class SelfTest
             finally { MusicRadar.TokenPath = realTokenPath; }
             Click(window.Header);
             Click(window.MediaTab);
+            var sampleReady = new TaskCompletionSource<byte[]>();
+            bool submitted = false;
+            var listeningTask = window.RunRadarAsync(_ => sampleReady.Task, (_, _) =>
+            {
+                submitted = true;
+                return Task.FromResult(new RadarResult(false, "test"));
+            });
+            Click(window.RadarButton);
+            sampleReady.SetResult(wav);
+            await listeningTask;
+            Require(!submitted && window.RadarMessage is null, "Dinleme iptali geç gelen örneği göndermez");
+            var replyReady = new TaskCompletionSource<RadarResult>();
+            var recognizingTask = window.RunRadarAsync(_ => Task.FromResult(wav), (_, _) => replyReady.Task);
+            Click(window.RadarButton);
+            replyReady.SetResult(new RadarResult(false, "geç yanıt"));
+            await recognizingTask;
+            Require(window.RadarMessage is null, "İptal edilen tanıma yanıtı gösterilmez");
             Click(window.RadarButton);
             window.UpdateLayout();
             Require(window.RadarResult.Text == "Demo · Kıyı Işıkları" && window.RadarBadge.IsVisible && !window.MiddleInfo.IsVisible, "Radar sonucu panelde gösterilir");
@@ -1466,6 +2023,47 @@ internal static class SelfTest
         };
         return ComponentDispatcher.RaiseThreadMessage(ref message);
     }
+    private sealed class LyricHandler : System.Net.Http.HttpMessageHandler
+    {
+        internal int Calls;
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,
+            System.Threading.CancellationToken cancellationToken)
+        {
+            Calls++;
+            string time = request.RequestUri!.Query.Contains("duration=240") ? "Uzun" : "Kısa";
+            return Task.FromResult(new System.Net.Http.HttpResponseMessage(Calls switch
+            {
+                1 => System.Net.HttpStatusCode.ServiceUnavailable,
+                4 => System.Net.HttpStatusCode.NotFound,
+                _ => System.Net.HttpStatusCode.OK
+            }) { Content = new System.Net.Http.StringContent(System.Text.Json.JsonSerializer.Serialize(new { syncedLyrics = "[00:01]" + time })) });
+        }
+    }
+
+    private static async Task CheckLyricCache()
+    {
+        var handler = new LyricHandler();
+        using var client = new System.Net.Http.HttpClient(handler);
+        var lyrics = new Lyrics(client);
+        var song = LyricKey.From("A", "B", 180.1);
+        Require(await lyrics.FindAsync(song, default) is null
+            && await lyrics.FindAsync(song, default) is [{ Text: "Kısa" }]
+            && await lyrics.FindAsync(LyricKey.From("A", "B", 180.2), default) is [{ Text: "Kısa" }]
+            && await lyrics.FindAsync(song with { Seconds = 240 }, default) is [{ Text: "Uzun" }]
+            && handler.Calls == 3, "Geçici hata yeniden denenir, süre farklıysa sözler karışmaz");
+        var missing = song with { Title = "C" };
+        Require(await lyrics.FindAsync(missing, default) is [] && await lyrics.FindAsync(missing, default) is []
+            && handler.Calls == 4, "Bulunamayan sözler için istek tekrarlanmaz");
+        for (int i = 0; i < 64; i++) await lyrics.FindAsync(song with { Title = i.ToString() }, default);
+        Require(await lyrics.FindAsync(song, default) is [{ Text: "Kısa" }] && handler.Calls == 69, "Eski sözler bellekten çıkar");
+        try
+        {
+            await lyrics.FindAsync(song, new System.Threading.CancellationToken(true));
+            Require(false, "İptal edilen sorgu önbellekten dönmemeli");
+        }
+        catch (OperationCanceledException) { }
+    }
+
     private static bool Gesture(ShakeSensitivity sensitivity, int distance, int rise, int milliseconds)
     {
         var detector = new MouseShake();

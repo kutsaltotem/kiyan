@@ -85,7 +85,7 @@ public partial class CapsuleWindow
         handled = true;
     }
 
-    private void CycleWorkspace(int direction, bool focus = false)
+    internal void CycleWorkspace(int direction, bool focus = false)
     {
         int current = Array.FindIndex(workspace, item =>
             focus ? item.Tab.IsKeyboardFocused : item.Pane.Visibility == Visibility.Visible);

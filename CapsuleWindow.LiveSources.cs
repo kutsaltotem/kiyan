@@ -24,7 +24,7 @@ public partial class CapsuleWindow
 
     private readonly DispatcherTimer nvidiaLogTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private readonly NvidiaLogWatch nvidiaLog = new();
-    private DateTime recordingSince;
+    private long? recordingSince;
 
     private void InitializeNvidiaLog()
     {
@@ -36,13 +36,20 @@ public partial class CapsuleWindow
     private void UpdateNvidiaLog()
     {
         if (IsDemo) return;
-        nvidiaLogTimer.IsEnabled = preferences.NvidiaWatch && File.Exists(NvidiaLogWatch.LogPath);
-        if (!nvidiaLogTimer.IsEnabled) { ClearActivity("replay"); ClearActivity("capture"); return; }
+        nvidiaLogTimer.IsEnabled = preferences.NvidiaWatch;
+        if (!nvidiaLogTimer.IsEnabled)
+        {
+            nvidiaLog.Reset();
+            ShowNvidiaState(false, false);
+            return;
+        }
         PollNvidiaLog();
     }
 
     private void PollNvidiaLog()
     {
+        var interval = TimeSpan.FromSeconds(File.Exists(NvidiaLogWatch.LogPath) ? 1 : 15);
+        if (nvidiaLogTimer.Interval != interval) nvidiaLogTimer.Interval = interval;
         var events = nvidiaLog.Poll();
         foreach (var e in events)
         {
@@ -53,7 +60,7 @@ public partial class CapsuleWindow
     }
 
     /// <summary>Kalıcı durum: anlık tekrar açıkken küçük “IR” etkinliği, kayıt sürerken süre sayacı.</summary>
-    internal void ShowNvidiaState(bool replay, bool recording)
+    internal void ShowNvidiaState(bool replay, bool recording, long? now = null)
     {
         if (replay)
         {
@@ -63,9 +70,10 @@ public partial class CapsuleWindow
         else ClearActivity("replay");
         if (recording)
         {
-            if (recordingSince == default) recordingSince = DateTime.Now;
-            var elapsed = DateTime.Now - recordingSince;
-            SetActivity(new("capture", Glyphs.Record, $"● {elapsed:m\\:ss}", Loc.T("Kayıt sürüyor") + $" · {elapsed:m\\:ss}", 40, ActivityTone.Danger));
+            long stamp = now ?? Environment.TickCount64;
+            recordingSince ??= stamp;
+            string elapsed = FormatTime((stamp - recordingSince.Value) / 1000d);
+            SetActivity(new("capture", Glyphs.Record, $"● {elapsed}", Loc.T("Kayıt sürüyor") + $" · {elapsed}", 40, ActivityTone.Danger));
         }
         else { recordingSince = default; ClearActivity("capture"); }
     }
@@ -81,7 +89,7 @@ public partial class CapsuleWindow
                 ShowNotice(Glyphs.Record, Loc.T("Anlık tekrar kapandı"), milliseconds: 2500);
                 break;
             case NvidiaEvent.RecordStart:
-                recordingSince = DateTime.Now;
+                recordingSince = Environment.TickCount64;
                 ShowNotice(Glyphs.Record, Loc.T("Kayıt başlatılıyor") + " · " + (NvidiaLogWatch.Hotkey("ManualHKey") ?? "Alt+F9") + Loc.T(" ile durdur"), milliseconds: 3000);
                 break;
             case NvidiaEvent.ProtectedContent:
@@ -107,6 +115,23 @@ public partial class CapsuleWindow
     internal string? SleepyHost => preferences.SleepyHost is { Length: > 0 } chosen ? chosen
         : Ssh.Hosts().FirstOrDefault(host => host == "mac-mini");
 
+    // Aynı sunucu kapatılıp tekrar seçilse bile eski yanıt geçersiz kalır.
+    internal sealed class WatchTarget(string host)
+    {
+        internal string Host { get; } = host;
+        internal bool Busy { get; set; }
+
+        internal static bool Change(ref WatchTarget? current, string? next)
+        {
+            if (current?.Host == next) return false;
+            current = next is null ? null : new WatchTarget(next);
+            return true;
+        }
+    }
+
+    private WatchTarget? piTarget, sleepyTarget;
+    private Action? sleepyAction;
+
     private void InitializeRemoteSources()
     {
         piTimer.Tick += async (_, _) => await SamplePiAsync();
@@ -122,27 +147,48 @@ public partial class CapsuleWindow
                 if (sleepyTimer.IsEnabled) await CheckSleepyAsync();
             }));
         };
-        Closed += (_, _) => { piTimer.Stop(); sleepyTimer.Stop(); };
+        Closed += (_, _) =>
+        {
+            piTimer.Stop();
+            sleepyTimer.Stop();
+            sleepyExpiry.Stop();
+            piTarget = sleepyTarget = null;
+        };
     }
 
     private void UpdateRemoteSources()
     {
         if (IsDemo) return;
-        piTimer.IsEnabled = preferences.PiWatch && PiHost is not null;
-        if (!piTimer.IsEnabled) ClearActivity("pi");
-        sleepyTimer.IsEnabled = preferences.SleepyWatch && SleepyHost is not null;
-        if (!sleepyTimer.IsEnabled) ClearActivity("sleepy");
+        if (WatchTarget.Change(ref piTarget, preferences.PiWatch ? PiHost : null))
+        {
+            piBaseline = null;
+            piMisses = 0;
+            piProblems = "";
+            ClearActivity("pi");
+        }
+        piTimer.IsEnabled = piTarget is not null;
+        if (WatchTarget.Change(ref sleepyTarget, preferences.SleepyWatch ? SleepyHost : null))
+        {
+            sleepyExpiry.Stop();
+            sleepyExpiry.Tick -= sleepyExpiryHandler;
+            sleepyExpiryHandler = null;
+            sleepyNotified = 0;
+            if (sleepyAction is not null && noticeAction == sleepyAction) ClearNotice();
+            sleepyAction = null;
+            ClearActivity("sleepy");
+        }
+        sleepyTimer.IsEnabled = sleepyTarget is not null;
     }
-
-    private bool piBusy;
 
     private async Task SamplePiAsync()
     {
-        if (piBusy || PiHost is not { } host) return;
-        piBusy = true;
+        if (piTarget is not { Busy: false } target) return;
+        string host = target.Host;
+        target.Busy = true;
         try
         {
             string? output = await Ssh.RunAsync(host, PiHealth.Command);
+            if (target != piTarget || closing) return;
             if (output is null)
             {
                 if (++piMisses >= 3)
@@ -154,7 +200,7 @@ public partial class CapsuleWindow
             ApplyPiReport(PiHealth.Parse(output, piBaseline));
             piBaseline.UnionWith(PiHealth.RunningNames(output));
         }
-        finally { piBusy = false; }
+        finally { target.Busy = false; }
     }
 
     internal void ApplyPiReport(ServiceReport report)
@@ -170,7 +216,6 @@ public partial class CapsuleWindow
         piProblems = problems;
     }
 
-    private bool sleepyBusy;
     private long sleepyNotified;
     private DateTime sleepyNotifiedAt;
     private static readonly TimeSpan SleepyChipLife = TimeSpan.FromMinutes(30);
@@ -186,17 +231,23 @@ public partial class CapsuleWindow
 
     private async Task CheckSleepyAsync()
     {
-        if (sleepyBusy || SleepyHost is not { } host) return;
-        sleepyBusy = true;
+        if (sleepyTarget is not { Busy: false } target) return;
+        target.Busy = true;
         try
         {
-            var report = await SleepyTokenReport.ReadAsync(host);
+            var report = await SleepyTokenReport.ReadAsync(target.Host);
+            if (target != sleepyTarget || closing) return;
             if (report is null || report.Modified <= preferences.SleepySeen) return;
             // Bakılmamış rapor yarım saatten uzun beklerse görülmüş sayılır: etiket kapsülde süresiz takılı kalmaz.
             if (sleepyNotified == report.Modified && DateTime.Now - sleepyNotifiedAt >= SleepyChipLife) { ExpireSleepy(report.Modified); return; }
             string summary = SleepyTokenReport.Summary(report.Text);
+            void OpenCurrent()
+            {
+                if (!closing && target == sleepyTarget && report.Modified == sleepyNotified
+                    && report.Modified > preferences.SleepySeen) OpenSleepyReport(report);
+            }
             SetActivity(new("sleepy", Glyphs.Moon, "sleepy", "sleepytoken · " + summary + " · " + Loc.T("tıkla: aç"), 5,
-                Click: () => OpenSleepyReport(report)));
+                Click: OpenCurrent));
             // Bildirim her rapor için bir kez; yarım saatlik her denetimde yeniden çıkmaz.
             if (sleepyNotified != report.Modified)
             {
@@ -205,13 +256,14 @@ public partial class CapsuleWindow
                 long modified = report.Modified;
                 sleepyExpiry.Stop();
                 sleepyExpiry.Tick -= sleepyExpiryHandler;
-                sleepyExpiryHandler = (_, _) => { sleepyExpiry.Stop(); if (sleepyNotified == modified) ExpireSleepy(modified); };
+                sleepyExpiryHandler = (_, _) => { sleepyExpiry.Stop(); if (!closing && target == sleepyTarget && sleepyNotified == modified) ExpireSleepy(modified); };
                 sleepyExpiry.Tick += sleepyExpiryHandler;
                 sleepyExpiry.Start();
-                ShowNotice(Glyphs.Moon, Loc.T("sleepytoken raporu hazır · tıkla: aç"), milliseconds: 6000, onClick: () => OpenSleepyReport(report));
+                sleepyAction = OpenCurrent;
+                ShowNotice(Glyphs.Moon, Loc.T("sleepytoken raporu hazır · tıkla: aç"), milliseconds: 6000, onClick: OpenCurrent);
             }
         }
-        finally { sleepyBusy = false; }
+        finally { target.Busy = false; }
     }
 
     private void OpenSleepyReport(SleepyReport report)
@@ -225,7 +277,9 @@ public partial class CapsuleWindow
         catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
         {
             AppLog.Error("sleepytoken raporu açılamadı", error);
+            return;
         }
+        sleepyExpiry.Stop();
         ClearActivity("sleepy");
         SetPreferences(preferences with { SleepySeen = report.Modified });
         Expand(false);
@@ -236,14 +290,14 @@ public partial class CapsuleWindow
         networkTimer.Tick += async (_, _) => await SampleNetworkAsync();
         steamTimer.Tick += (_, _) => SampleSteam();
         Loaded += (_, _) => UpdateLiveSources();
-        Closed += (_, _) => { networkTimer.Stop(); steamTimer.Stop(); nvidia?.Dispose(); };
+        Closed += (_, _) => { networkTimer.Stop(); network.Reset(); steamTimer.Stop(); nvidia?.Dispose(); };
     }
 
     private void UpdateLiveSources()
     {
         if (IsDemo) return;
         networkTimer.IsEnabled = preferences.NetworkWatch;
-        if (!preferences.NetworkWatch) { ClearActivity("network"); wasOffline = wasSlow = false; }
+        if (!preferences.NetworkWatch) { network.Reset(); ClearActivity("network"); wasOffline = wasSlow = false; }
         if (preferences.SteamWatch && steamLibraries.Count == 0) steamLibraries = SteamWatch.Libraries();
         steamTimer.IsEnabled = preferences.SteamWatch && steamLibraries.Count > 0;
         if (!steamTimer.IsEnabled) foreach (var id in steamJobs.Keys.ToList()) { ClearActivity("steam:" + id); steamJobs.Remove(id); }
@@ -257,9 +311,9 @@ public partial class CapsuleWindow
 
     private async Task SampleNetworkAsync()
     {
-        if (networkBusy) return;
+        if (networkBusy || !networkTimer.IsEnabled) return;
         networkBusy = true;
-        try { await network.SampleAsync(); }
+        try { if (!await network.SampleAsync() || !networkTimer.IsEnabled) return; }
         catch (Exception error) when (error is InvalidOperationException or NetworkInformationException) { return; }
         finally { networkBusy = false; }
         ApplyNetwork(network.InternetOk, network.RecentLatency);
@@ -285,15 +339,16 @@ public partial class CapsuleWindow
 
     private void SampleSteam()
     {
-        var current = SteamWatch.ActiveJobs(steamLibraries).ToDictionary(job => job.AppId);
+        var (current, installed) = SteamWatch.Scan(steamLibraries);
         foreach (var finished in steamJobs.Keys.Except(current.Keys).ToList())
         {
             var job = steamJobs[finished];
             steamJobs.Remove(finished);
             ClearActivity("steam:" + finished);
+            if (!installed.Contains(finished)) continue;
             ShowNotice(Glyphs.Download, (job.Updating ? Loc.T("Güncelleme bitti") : Loc.T("İndirme bitti")) + " · " + job.Name, milliseconds: 4000);
         }
-        foreach (var job in current.Values) ApplySteamJob(job);
+        foreach (var job in current.Values) ApplySteamJob(SteamLive.Adjust(job));
     }
 
     internal void ApplySteamJob(SteamJob job)

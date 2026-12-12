@@ -21,6 +21,7 @@ public partial class CapsuleWindow
         Loaded += (_, _) =>
         {
             if (IsDemo || tray is not null) return;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += MonitorBrightness.DisplaysChanged;
             try { tray = new TrayIcon(this); }
             catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { tray = null; }
             if (tray is not null && !preferences.TrayHintShown)
@@ -30,7 +31,13 @@ public partial class CapsuleWindow
                     SetPreferences(preferences with { TrayHintShown = true });
                 }));
         };
-        Closed += (_, _) => { tray?.Dispose(); tray = null; };
+        Closed += (_, _) =>
+        {
+            if (!IsDemo) Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= MonitorBrightness.DisplaysChanged;
+            mirror?.Close();
+            tray?.Dispose();
+            tray = null;
+        };
     }
 
     internal void ToggleLockOpen()
@@ -45,23 +52,37 @@ public partial class CapsuleWindow
     private CameraMirrorWindow? mirror;
     internal bool MirrorOpen => mirror is not null;
 
-    /// <summary>Kamera aynasını adanın altında açar / kapatır.</summary>
+    /// <summary>Kamera aynasını adanın yanında açar / kapatır.</summary>
     internal void ToggleMirror()
     {
         if (mirror is not null) { mirror.Close(); return; }
+        if (!IsVisible || closing) return;
         mirror = new CameraMirrorWindow();
         mirror.Closed += (_, _) => mirror = null;
-        if (handle != IntPtr.Zero && Native.WindowBounds(handle, out var bounds)) mirror.PlaceUnder(bounds, Native.DpiScale(handle));
+        mirror.SourceInitialized += (_, _) => PlaceMirror();
         mirror.Show();
     }
 
+    private void PlaceMirror()
+    {
+        if (mirror is null || handle == IntPtr.Zero || !Native.WindowBounds(handle, out var bounds)) return;
+        var window = new System.Windows.Interop.WindowInteropHelper(mirror).Handle;
+        Native.PlaceAdjacent(window, AvailableWorkArea(System.Windows.Forms.Screen.FromHandle(handle)), bounds,
+            preferences.Edge, mirror.Width, mirror.Height, Native.DpiScale(handle), 8);
+    }
+
     /// <summary>Harici monitör parlaklığı (DDC/CI) ve Kiyan parlaklık göstergesi.</summary>
-    internal async System.Threading.Tasks.Task SetMonitorBrightnessAsync(int index, string name, int percent)
+    internal async System.Threading.Tasks.Task SetMonitorBrightnessAsync(ExternalMonitor monitor, int percent)
     {
         if (IsDemo) return;
-        bool done = await MonitorBrightness.SetAsync(index, percent);
-        SettingsWindow.ForgetMonitors();
-        if (!done) { AppLog.Info($"DDC/CI parlaklık ayarlanamadı: {name}"); return; }
+        bool done = await MonitorBrightness.SetAsync(monitor, percent);
+        MonitorBrightness.Catalog.Forget();
+        if (!done)
+        {
+            AppLog.Info($"DDC/CI parlaklık ayarlanamadı: {monitor.Name}");
+            ShowNotice(Glyphs.Sun, Loc.T("Parlaklık değişmedi. Ekranı yeniden seç."), milliseconds: 3500);
+            return;
+        }
         if (preferences.BrightnessOsd && !expanded) ShowNotice(Glyphs.Sun, Loc.T("Parlaklık") + $"  %{percent}", percent);
     }
 

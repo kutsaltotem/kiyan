@@ -10,9 +10,20 @@ namespace Kiyan;
 public partial class CapsuleWindow
 {
     private bool? mediaWide;
+    private bool wideFits = true;
+
+    internal void FitWorkspace(int availablePixels, double dpiScale)
+    {
+        if (availablePixels <= 0) return;
+        bool wasWide = WideIsland;
+        wideFits = DockLayout.FitsWide(availablePixels, dpiScale, UiScale);
+        if (wasWide == WideIsland) return;
+        if (expanded) SnapToLayout();
+        else ApplyMediaArrangement();
+    }
 
     /// <summary>Üst/alt kenarda geniş ada düzeni (Dynamic Edge yatay düzeni).</summary>
-    internal bool WideIsland => preferences.WideIsland && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
+    internal bool WideIsland => wideFits && preferences.WideIsland && preferences.Edge is DockEdge.Top or DockEdge.Bottom;
     internal bool WideMedia => WideIsland && MediaPane.Visibility == Visibility.Visible;
 
     /// <summary>Geniş adada açık sekmenin boyutu; kart düzeninde null.</summary>

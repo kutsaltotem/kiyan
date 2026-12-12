@@ -9,6 +9,7 @@ internal sealed class TimerState
     internal const int MaxLaps = 50;
     private readonly Func<TimeSpan> clock;
     private readonly List<TimeSpan> laps = [];
+    private TimeSpan? initialTarget;
     private TimeSpan elapsed;
     private TimeSpan started;
 
@@ -26,7 +27,7 @@ internal sealed class TimerState
 
     public void SetMode(TimeSpan? target)
     {
-        Target = target;
+        initialTarget = target;
         Reset();
     }
 
@@ -54,8 +55,17 @@ internal sealed class TimerState
         if (Target is null && Running && laps.Count < MaxLaps) laps.Add(Elapsed);
     }
 
+    public bool CanExtend => Target is { } target && target <= TimeSpan.MaxValue - TimeSpan.FromMinutes(1)
+        && (Running || Elapsed > TimeSpan.Zero) && Display > TimeSpan.Zero;
+
+    public void AddMinute()
+    {
+        if (CanExtend) Target += TimeSpan.FromMinutes(1);
+    }
+
     public void Reset()
     {
+        Target = initialTarget;
         Running = false;
         elapsed = TimeSpan.Zero;
         laps.Clear();

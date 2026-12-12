@@ -38,14 +38,20 @@ internal sealed class TaskbarWindow : Window
     private readonly StackPanel row = new();
     private readonly StackPanel apps = new();
     private readonly TextBlock clock = new() { Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
-    private readonly Grid mediaSlot = new();
+    private readonly StackPanel mediaSlot = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly Ellipse mediaArt = new() { Width = 26, Height = 26, Stroke = Mint, StrokeThickness = 1.4, Margin = new Thickness(4, 2, 4, 2) };
+    private readonly Path mediaGlyph = new() { Width = 10, Height = 10, Stretch = Stretch.Uniform, Stroke = Brushes.Black, StrokeThickness = 1.8 };
+    internal Button MediaButton { get; } = new() { Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(2) };
+    private TaskbarMedia? displayedMedia;
     private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private readonly ScaleTransform scale = new(1, 1);
     private PreviewWindow? preview;
     private DispatcherTimer? previewDelay;
     private IntPtr handle;
     private bool appBar;
-    private string lastSignature = "";
+    private string? lastSignature;
+    private readonly Dictionary<IntPtr, (Button Button, int Count)> appTargets = new();
+    private ContextMenu? windowChooser;
     internal bool Offscreen { get; init; }
 
     internal TaskbarWindow(SettingsHost host, Screen screen, Func<TaskbarMedia?> media, Action togglePlay)
@@ -64,6 +70,14 @@ internal sealed class TaskbarWindow : Window
         ResizeMode = ResizeMode.NoResize;
         SizeToContent = SizeToContent.WidthAndHeight;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+        MediaButton.Content = new Grid
+        {
+            Width = 28, Height = 28,
+            Children = { new Ellipse { Fill = Mint }, mediaGlyph }
+        };
+        MediaButton.Click += (_, _) => { if (displayedMedia is not null) this.togglePlay(); };
+        mediaSlot.Children.Add(mediaArt);
+        mediaSlot.Children.Add(MediaButton);
         shell.Child = row;
         shell.Background = Fill;
         shell.BorderBrush = Line;
@@ -78,7 +92,7 @@ internal sealed class TaskbarWindow : Window
             SetWindowLongW(handle, -20, style | 0x80 | 0x08000000);
         };
         Loaded += (_, _) => { Apply(); refresh.Start(); };
-        Closed += (_, _) => { refresh.Stop(); preview?.Close(); RemoveAppBar(); };
+        Closed += (_, _) => { refresh.Stop(); CloseChooser(); previewDelay?.Stop(); preview?.Close(); RemoveAppBar(); };
         SizeChanged += (_, _) => Place();
     }
 
@@ -87,7 +101,7 @@ internal sealed class TaskbarWindow : Window
         var p = host.Preferences;
         bool vertical = p.TaskbarEdge != DockEdge.Bottom;
         scale.ScaleX = scale.ScaleY = p.TaskbarScale / 100.0;
-        row.Orientation = apps.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
+        row.Orientation = apps.Orientation = mediaSlot.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
         shell.Padding = vertical ? new Thickness(6, 10, 6, 10) : new Thickness(10, 6, 10, 6);
         shell.CornerRadius = p.TaskbarFloating ? new CornerRadius(22) : p.TaskbarEdge switch
         {
@@ -109,7 +123,7 @@ internal sealed class TaskbarWindow : Window
         clock.Margin = vertical ? new Thickness(0, 6, 0, 0) : new Thickness(8, 0, 4, 0);
         clock.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(clock);
-        lastSignature = "";
+        lastSignature = null;
         Refresh();
         if (handle == IntPtr.Zero && !Offscreen) handle = new WindowInteropHelper(this).EnsureHandle();
         Log($"apply reserve={p.TaskbarReserve} offscreen={Offscreen} handle={handle}");
@@ -126,6 +140,7 @@ internal sealed class TaskbarWindow : Window
             previewDelay?.Stop();
             preview?.Close();
             preview = null;
+            CloseChooser();
             if (screen is null) RemoveAppBar();
             if (IsVisible) Hide();
             return;
@@ -141,19 +156,73 @@ internal sealed class TaskbarWindow : Window
         string hour = p.Clock24 ? "HH" : "h";
         clock.Text = vertical ? now.ToString(hour + "\nmm", CultureInfo.InvariantCulture) : now.ToString(hour + ":mm", CultureInfo.InvariantCulture) + "\n" + now.ToString("d.MM", CultureInfo.InvariantCulture);
         UpdateMedia(p.TaskbarMedia);
+        if (windowChooser is { IsOpen: true }) return;
         var windows = TopWindows(p.TaskbarAllScreens ? screen : null);
         IntPtr foreground = Native.Foreground;
-        string signature = string.Join("|", windows.Select(w => w.Handle + (w.Handle == foreground ? "*" : "")));
-        if (signature == lastSignature) return;
+        string signature = string.Join("|", windows.Select(w => $"{w.Handle}/{w.ProcessId}" + (w.Handle == foreground ? "*" : "")));
+        if (signature == lastSignature)
+        {
+            // Sekme veya belge adı değiştiğinde düğmenin odağını ve açık önizlemeyi koru.
+            foreach (var window in windows)
+                if (appTargets.TryGetValue(window.Handle, out var entry)
+                    && UpdateCaption(entry.Button, window, entry.Count, p.TaskbarPreviews))
+                    preview?.UpdateCaption(window.Handle, window.Title);
+            return;
+        }
         lastSignature = signature;
+        previewDelay?.Stop();
+        preview?.Close();
+        preview = null;
+        appTargets.Clear();
         apps.Children.Clear();
         foreach (var group in windows.GroupBy(w => w.Process))
-            apps.Children.Add(AppButton(group.ToList(), group.Any(w => w.Handle == foreground), vertical));
+            apps.Children.Add(AppButton(group.ToList(), foreground, vertical));
     }
 
-    private FrameworkElement AppButton(List<OpenWindow> group, bool active, bool vertical)
+    // Windows odak değişince pencereleri yeniden sıralar. Grupta ilerlerken
+    // geçici düğme sayacı yerine pencere tanıtıcılarının sabit sırasını kullan.
+    internal static OpenWindow GroupTarget(List<OpenWindow> group, IntPtr foreground)
     {
-        var first = group[0];
+        if (group.Count == 1 || !group.Any(item => item.Handle == foreground)) return group[0];
+        var ordered = group.OrderBy(item => item.Handle.ToInt64()).ToArray();
+        int current = Array.FindIndex(ordered, item => item.Handle == foreground);
+        return ordered[(current + 1) % ordered.Length];
+    }
+
+    private void CloseChooser()
+    {
+        if (windowChooser is { } menu) menu.IsOpen = false;
+        windowChooser = null;
+    }
+
+    internal static void PopulateChooser(ContextMenu menu, IEnumerable<OpenWindow> windows,
+        IntPtr foreground, Action<OpenWindow> activate)
+    {
+        menu.Items.Clear();
+        foreach (var window in windows.OrderBy(item => item.Handle.ToInt64()))
+        {
+            var title = new TextBlock { Text = window.Title, MaxWidth = 420, TextTrimming = TextTrimming.CharacterEllipsis };
+            var item = new MenuItem { Header = title, ToolTip = window.Title, IsChecked = window.Handle == foreground };
+            AutomationProperties.SetName(item, window.Title);
+            item.Click += (_, _) => activate(window);
+            menu.Items.Add(item);
+        }
+    }
+
+    internal static bool UpdateCaption(Button button, OpenWindow window, int count, bool previews)
+    {
+        if (button.Tag is OpenWindow previous && previous.Title == window.Title && previous.Handle == window.Handle) return false;
+        button.Tag = window;
+        string label = count > 1 ? $"{window.Title} (+{count - 1})" : window.Title;
+        button.ToolTip = previews ? null : label;
+        AutomationProperties.SetName(button, label);
+        return true;
+    }
+
+    private FrameworkElement AppButton(List<OpenWindow> group, IntPtr foreground, bool vertical)
+    {
+        bool active = group.Any(item => item.Handle == foreground);
+        var first = GroupTarget(group, foreground);
         var image = new Image { Source = first.Icon, Width = 24, Height = 24, RenderTransformOrigin = new Point(.5, .5) };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         var zoom = new ScaleTransform(1, 1);
@@ -170,9 +239,36 @@ internal sealed class TaskbarWindow : Window
         cell.Children.Add(plate);
         cell.Children.Add(image);
         cell.Children.Add(dot);
-        var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(1),
-            ToolTip = host.Preferences.TaskbarPreviews ? null : group.Count > 1 ? $"{first.Title} (+{group.Count - 1})" : first.Title };
-        AutomationProperties.SetName(button, first.Title);
+        var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(1) };
+        appTargets[first.Handle] = (button, group.Count);
+        UpdateCaption(button, first, group.Count, host.Preferences.TaskbarPreviews);
+        if (group.Count > 1)
+        {
+            var menu = new ContextMenu();
+            button.ContextMenu = menu;
+            AutomationProperties.SetHelpText(button, Loc.T("Pencere seçmek için sağ tıkla"));
+            button.ContextMenuOpening += (_, e) =>
+            {
+                previewDelay?.Stop();
+                preview?.Close();
+                preview = null;
+                var screen = Screen.FromHandle(handle);
+                var available = TopWindows(host.Preferences.TaskbarAllScreens ? screen : null)
+                    .Where(item => item.Process == first.Process);
+                PopulateChooser(menu, available, Native.Foreground, selected =>
+                {
+                    if (!IsVisible || !IsWindowVisible(selected.Handle)) return;
+                    GetWindowThreadProcessId(selected.Handle, out uint pid);
+                    if (selected.ProcessId != pid) return;
+                    if (IsIconic(selected.Handle)) ShowWindow(selected.Handle, 9);
+                    SetForegroundWindow(selected.Handle);
+                    lastSignature = null;
+                });
+                if (menu.Items.Count == 0) { e.Handled = true; return; }
+                windowChooser = menu;
+            };
+            menu.Closed += (_, _) => { if (windowChooser == menu) windowChooser = null; };
+        }
         button.MouseEnter += (_, _) =>
         {
             plate.Background = Hover;
@@ -182,7 +278,7 @@ internal sealed class TaskbarWindow : Window
                 zoom.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
                 zoom.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
             }
-            SchedulePreview(button, first);
+            SchedulePreview(button);
         };
         button.MouseLeave += (_, _) =>
         {
@@ -195,25 +291,23 @@ internal sealed class TaskbarWindow : Window
             preview?.Close();
             preview = null;
         };
-        int next = 0;
         button.Click += (_, _) =>
         {
             preview?.Close();
             preview = null;
-            var target = group[Math.Min(next, group.Count - 1)].Handle;
-            if (group.Count > 1) next = (next + 1) % group.Count;
+            var target = GroupTarget(group, Native.Foreground).Handle;
             if (target == Native.Foreground && !IsIconic(target) && group.Count == 1) ShowWindow(target, 6);
             else
             {
                 if (IsIconic(target)) ShowWindow(target, 9);
                 SetForegroundWindow(target);
             }
-            lastSignature = "";
+            lastSignature = null;
         };
         return button;
     }
 
-    private void SchedulePreview(FrameworkElement anchor, OpenWindow window)
+    private void SchedulePreview(FrameworkElement anchor)
     {
         if (!host.Preferences.TaskbarPreviews) return;
         previewDelay?.Stop();
@@ -221,44 +315,36 @@ internal sealed class TaskbarWindow : Window
         previewDelay.Tick += (_, _) =>
         {
             previewDelay?.Stop();
-            if (!anchor.IsMouseOver) return;
+            if (anchor.Tag is not OpenWindow window || !anchor.IsMouseOver || !anchor.IsVisible || PresentationSource.FromVisual(anchor) is null) return;
             preview?.Close();
             preview = new PreviewWindow(window.Handle, window.Title);
-            var point = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 0));
-            preview.ShowNear(point, host.Preferences.TaskbarEdge, Native.DpiScale(handle));
+            var bounds = new Rect(anchor.PointToScreen(new Point()), anchor.PointToScreen(new Point(anchor.ActualWidth, anchor.ActualHeight)));
+            preview.ShowNear(bounds, Screen.FromHandle(handle).WorkingArea, host.Preferences.TaskbarEdge, Native.DpiScale(handle));
         };
         previewDelay.Start();
     }
 
-    private void UpdateMedia(bool enabled)
+    internal void UpdateMedia(bool enabled)
     {
         var state = enabled ? media() : null;
+        if (state == displayedMedia && mediaSlot.Visibility == (state is null ? Visibility.Collapsed : Visibility.Visible)) return;
+        var previous = displayedMedia;
+        displayedMedia = state;
         mediaSlot.Visibility = state is null ? Visibility.Collapsed : Visibility.Visible;
-        if (state is null) return;
-        bool vertical = host.Preferences.TaskbarEdge != DockEdge.Bottom;
-        mediaSlot.Children.Clear();
-        var stack = new StackPanel { Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var art = new Ellipse { Width = 26, Height = 26, Stroke = Mint, StrokeThickness = 1.4, Margin = new Thickness(4, 2, 4, 2) };
-        art.Fill = state.Artwork is null ? Hover : new ImageBrush(state.Artwork) { Stretch = Stretch.UniformToFill };
-        stack.Children.Add(art);
-        var play = new Button
+        MediaButton.ToolTip = state?.Title;
+        AutomationProperties.SetHelpText(MediaButton, state?.Title ?? "");
+        if (state is null)
         {
-            Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(2), ToolTip = state.Title,
-            Content = new Grid
-            {
-                Width = 28, Height = 28,
-                Children =
-                {
-                    new Ellipse { Fill = Mint },
-                    new Path { Data = Glyphs.Parse(state.Playing ? Glyphs.Pause : Glyphs.Play), Width = 10, Height = 10, Stretch = Stretch.Uniform,
-                        Stroke = Brushes.Black, Fill = state.Playing ? null : Brushes.Black, StrokeThickness = 1.8 }
-                }
-            }
-        };
-        AutomationProperties.SetName(play, state.Playing ? "Duraklat" : "Oynat");
-        play.Click += (_, _) => togglePlay();
-        stack.Children.Add(play);
-        mediaSlot.Children.Add(stack);
+            mediaArt.Fill = null;
+            AutomationProperties.SetName(MediaButton, "");
+            return;
+        }
+        if (previous is null || previous.Artwork != state.Artwork)
+            mediaArt.Fill = state.Artwork is null ? Hover : new ImageBrush(state.Artwork) { Stretch = Stretch.UniformToFill };
+        if (previous?.Playing == state.Playing) return;
+        mediaGlyph.Data = Glyphs.Parse(state.Playing ? Glyphs.Pause : Glyphs.Play);
+        mediaGlyph.Fill = state.Playing ? null : Brushes.Black;
+        AutomationProperties.SetName(MediaButton, Loc.T(state.Playing ? "Duraklat" : "Oynat"));
     }
 
     private FrameworkElement StartButton()
@@ -268,8 +354,8 @@ internal sealed class TaskbarWindow : Window
             logo.Children.Add(new Rectangle { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(0x4C, 0xB3, 0xFF)), RadiusX = 1, RadiusY = 1,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(x, y, 0, 0) });
         var cell = new Grid { Width = 40, Height = 40, Background = Brushes.Transparent, Children = { logo } };
-        var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, ToolTip = "Başlat" };
-        AutomationProperties.SetName(button, "Başlat menüsü");
+        var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, ToolTip = Loc.T("Başlat") };
+        AutomationProperties.SetName(button, Loc.T("Başlat menüsü"));
         button.Click += (_, _) => { keybd_event(0x5B, 0, 0, UIntPtr.Zero); keybd_event(0x5B, 0, 2, UIntPtr.Zero); };
         return button;
     }
@@ -350,7 +436,7 @@ internal sealed class TaskbarWindow : Window
 
     // ---------- Açık pencereler ----------
 
-    internal sealed record OpenWindow(IntPtr Handle, string Title, string Process, ImageSource? Icon);
+    internal sealed record OpenWindow(IntPtr Handle, string Title, string Process, ImageSource? Icon, uint ProcessId = 0);
 
     internal static List<OpenWindow> TopWindows(Screen? only = null)
     {
@@ -371,7 +457,7 @@ internal sealed class TaskbarWindow : Window
             if (only is not null && Screen.FromHandle(window).DeviceName != only.DeviceName) return true;
             string path = ProcessPath(process);
             if (path.EndsWith("TextInputHost.exe", StringComparison.OrdinalIgnoreCase)) return true;
-            list.Add(new(window, title.ToString(), path.Length > 0 ? path : "pid:" + process, WindowIcon(window, path)));
+            list.Add(new(window, title.ToString(), path.Length > 0 ? path : "pid:" + process, WindowIcon(window, path), process));
             return true;
         }, IntPtr.Zero);
         return list;
@@ -481,8 +567,22 @@ internal sealed class PreviewWindow : Window
             SetWindowLongW(own, -20, style | 0x80 | 0x08000000);
             int round = 2;
             DwmSetWindowAttribute(own, 33, ref round, sizeof(int));
-            if (DwmRegisterThumbnail(own, target, out thumbnail) != 0) return;
-            double dpi = Native.DpiScale(own);
+        };
+        Closed += (_, _) => { if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail); };
+    }
+
+    internal void UpdateCaption(IntPtr window, string title)
+    {
+        if (target == window && Content is TextBlock label) label.Text = title;
+    }
+
+    internal void ShowNear(Rect anchor, System.Drawing.Rectangle work, DockEdge edge, double dpi)
+    {
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        var handle = new WindowInteropHelper(this).EnsureHandle();
+        Native.PlaceAdjacent(handle, work, anchor, edge, Width, Height, dpi, 12);
+        if (DwmRegisterThumbnail(handle, target, out thumbnail) == 0)
+        {
             var props = new ThumbProps
             {
                 dwFlags = 0x1 | 0x8 | 0x10 | 0x4,
@@ -490,19 +590,6 @@ internal sealed class PreviewWindow : Window
                 opacity = 255, fVisible = true, fSourceClientAreaOnly = false
             };
             DwmUpdateThumbnailProperties(thumbnail, ref props);
-        };
-        Closed += (_, _) => { if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail); };
-    }
-
-    internal void ShowNear(Point anchor, DockEdge edge, double dpi)
-    {
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        double x = anchor.X / dpi, y = anchor.Y / dpi;
-        switch (edge)
-        {
-            case DockEdge.Left: Left = x + 40; Top = y - Height / 2 + 20; break;
-            case DockEdge.Right: Left = x - Width - 40; Top = y - Height / 2 + 20; break;
-            default: Left = x - Width / 2; Top = y - Height - 12; break;
         }
         Show();
     }

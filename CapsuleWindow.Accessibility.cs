@@ -24,7 +24,15 @@ public partial class CapsuleWindow
         UpdateVisibilityHotkey();
         Native.AllowActivation(handle, true);
         if (!Activate()) { EndKeyboardMode(); return; }
-        Keyboard.Focus(Array.Find(workspace, item => item.Pane.Visibility == Visibility.Visible).Tab ?? (IInputElement)Header);
+        FocusWorkspace();
+    }
+
+    private void FocusWorkspace()
+    {
+        var current = Array.Find(workspace, item => item.Pane.Visibility == Visibility.Visible);
+        if (current.Tab is { IsVisible: true }) Keyboard.Focus(current.Tab);
+        else if (current.Pane is null || !current.Pane.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)))
+            Keyboard.Focus(Header);
     }
 
     private void EndKeyboardMode(bool returnFocus = false)
@@ -40,10 +48,51 @@ public partial class CapsuleWindow
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(PlaceAndCheck));
     }
 
+    internal static int WorkspaceDirection(Key key, ModifierKeys modifiers) => key != Key.Tab ? 0 : modifiers switch
+    {
+        ModifierKeys.Control => 1,
+        ModifierKeys.Control | ModifierKeys.Shift => -1,
+        _ => 0
+    };
+
+    internal static int LauncherIndex(Key key, ModifierKeys modifiers)
+    {
+        if (modifiers != ModifierKeys.Control) return -1;
+        int digit = key switch
+        {
+            >= Key.D0 and <= Key.D9 => key - Key.D0,
+            >= Key.NumPad0 and <= Key.NumPad9 => key - Key.NumPad0,
+            _ => -1
+        };
+        return digit < 0 ? -1 : digit == 0 ? 9 : digit - 1;
+    }
+
+    internal bool TryLauncherKey(Key key, ModifierKeys modifiers, bool repeated)
+    {
+        if (!ShortcutsPane.IsVisible || openMenus != 0) return false;
+        int index = LauncherIndex(key, modifiers);
+        if (index < 0 || index >= ShortcutList.Items.Count || shortcutPaths[index] is null) return false;
+        if (!repeated) LaunchShortcut(index);
+        return true;
+    }
+
     private void KeyboardCommand(object sender, KeyEventArgs e)
     {
         if (!keyboardMode) return;
-        if (e.Key == Key.Escape)
+        if (TryLauncherKey(e.Key, Keyboard.Modifiers, e.IsRepeat)) { e.Handled = true; return; }
+        int direction = WorkspaceDirection(e.Key, Keyboard.Modifiers);
+        if (e.Key == Key.A && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && orderedActivities.Length > 0)
+        {
+            OpenActivityList();
+            e.Handled = true;
+        }
+        else if (direction != 0)
+        {
+            CycleWorkspace(direction);
+            FocusWorkspace();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
         {
             EndKeyboardMode(returnFocus: true);
             e.Handled = true;

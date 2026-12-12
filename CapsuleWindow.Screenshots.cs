@@ -67,10 +67,7 @@ public partial class CapsuleWindow
             if (ClipEntry.FromImage(image) is not { } entry) return;
             if (!TryClipboard(() => shelf.Add(entry), "Pano kaydı alınamadı.")) return;
             SelectPane(ClipboardPane);
-            ClipFilter.SelectedIndex = 0;
-            RefreshClips();
-            ClipList.SelectedIndex = 0;
-            ClipStatus.Text = Loc.T("Ekran görüntüsü rafta · metni okumak için “Metni kopyala”");
+            RevealAddedClip(entry, "Ekran görüntüsü rafta · metni okumak için “Metni kopyala”");
         }
         catch (Exception error) when (error is IOException or NotSupportedException or UnauthorizedAccessException or InvalidOperationException)
         {

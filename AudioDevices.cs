@@ -8,7 +8,14 @@ using NAudio.CoreAudioApi;
 namespace Kiyan;
 
 internal sealed record OutputDevice(string Id, string Name, bool IsDefault);
-internal sealed record AppVolume(uint ProcessId, string Name, float Level, bool Muted);
+internal sealed record AppVolume(uint ProcessId, string Name, float Level, bool Muted, string Endpoint = "")
+{
+    internal HashSet<string> Instances { get; } = new(StringComparer.Ordinal);
+
+    internal bool Matches(string endpoint, uint pid, string instance) =>
+        ProcessId != 0 && ProcessId == pid && Endpoint.Length > 0 && Endpoint == endpoint
+        && !string.IsNullOrEmpty(instance) && Instances.Contains(instance);
+}
 
 /// <summary>Ses çıkışı seçimi (IPolicyConfig) ve uygulama başına ses (Core Audio oturumları).</summary>
 internal static class AudioDevices
@@ -25,7 +32,7 @@ internal static class AudioDevices
                 .Select(device => { using (device) return new OutputDevice(device.ID, device.FriendlyName, device.ID == current); })
                 .ToList();
         }
-        catch (Exception error) when (error is COMException or InvalidOperationException) { return []; }
+        catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { return []; }
     }
 
     /// <summary>Varsayılan çıkışı üç rol için de değiştirir. Belgelenmemiş ama Windows 7'den beri kararlı IPolicyConfig.</summary>
@@ -55,32 +62,56 @@ internal static class AudioDevices
             using var enumerator = new MMDeviceEnumerator();
             using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             var sessions = device.AudioSessionManager.Sessions;
-            var list = new List<AppVolume>();
+            var list = new Dictionary<uint, AppVolume>();
+            string endpoint = device.ID;
             for (int i = 0; i < sessions.Count; i++)
             {
-                var session = sessions[i];
+                using var session = sessions[i];
                 if (session.IsSystemSoundsSession || session.State == NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateExpired) continue;
                 uint pid = session.GetProcessID;
-                string name = session.DisplayName is { Length: > 0 } shown && !shown.StartsWith('@') ? shown : ProcessName(pid);
-                if (list.Any(item => item.ProcessId == pid)) continue;
-                list.Add(new(pid, name, session.SimpleAudioVolume.Volume, session.SimpleAudioVolume.Mute));
+                string instance = session.GetSessionInstanceIdentifier;
+                if (pid == 0 || string.IsNullOrEmpty(instance)) continue;
+                if (!list.TryGetValue(pid, out var row))
+                {
+                    string name = session.DisplayName is { Length: > 0 } shown && !shown.StartsWith('@') ? shown : ProcessName(pid);
+                    list[pid] = row = new(pid, name, session.SimpleAudioVolume.Volume, session.SimpleAudioVolume.Mute, endpoint);
+                }
+                row.Instances.Add(instance);
             }
-            return list.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            return list.Values.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
-        catch (Exception error) when (error is COMException or InvalidOperationException) { return []; }
+        catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { return []; }
     }
 
-    internal static void SetSessionVolume(uint processId, float level)
+    internal static bool SetSessionVolume(AppVolume selected, float level) =>
+        UpdateSessions(selected, volume => volume.Volume = Math.Clamp(level, 0f, 1f));
+
+    internal static bool SetSessionMute(AppVolume selected, bool muted) =>
+        UpdateSessions(selected, volume => volume.Mute = muted);
+
+    private static bool UpdateSessions(AppVolume selected, Action<SimpleAudioVolume> update)
     {
+        if (selected.ProcessId == 0) return false;
         try
         {
             using var enumerator = new MMDeviceEnumerator();
             using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            string endpoint = device.ID;
+            if (selected.Endpoint != endpoint) return false;
             var sessions = device.AudioSessionManager.Sessions;
+            bool found = false;
             for (int i = 0; i < sessions.Count; i++)
-                if (sessions[i].GetProcessID == processId) sessions[i].SimpleAudioVolume.Volume = Math.Clamp(level, 0f, 1f);
+            {
+                using var session = sessions[i];
+                if (session.IsSystemSoundsSession || session.GetProcessID != selected.ProcessId ||
+                    session.State == NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateExpired) continue;
+                if (!selected.Matches(endpoint, session.GetProcessID, session.GetSessionInstanceIdentifier)) continue;
+                update(session.SimpleAudioVolume);
+                found = true;
+            }
+            return found;
         }
-        catch (Exception error) when (error is COMException or InvalidOperationException) { }
+        catch (Exception error) when (error is COMException or InvalidOperationException or UnauthorizedAccessException) { return false; }
     }
 
     private static string ProcessName(uint pid)

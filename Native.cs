@@ -135,6 +135,32 @@ internal static class Native
         return (x, edge == DockEdge.Bottom ? Math.Max(top, bottom - height - inset) : top + inset);
     }
 
+    internal static Point Adjacent(Rectangle work, Rectangle anchor, DockEdge edge, int width, int height, int gap)
+    {
+        int x = anchor.Left + (anchor.Width - width) / 2;
+        int y = anchor.Top + (anchor.Height - height) / 2;
+        switch (edge)
+        {
+            case DockEdge.Left: x = anchor.Right + gap; break;
+            case DockEdge.Right: x = anchor.Left - width - gap; break;
+            case DockEdge.Bottom: y = anchor.Top - height - gap; break;
+            default: y = anchor.Bottom + gap; break;
+        }
+        return new(Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - width)),
+            Math.Clamp(y, work.Top, Math.Max(work.Top, work.Bottom - height)));
+    }
+
+    internal static void PlaceAdjacent(IntPtr handle, Rectangle work, System.Windows.Rect anchor,
+        DockEdge edge, double width, double height, double dpi, double gap)
+    {
+        if (handle == IntPtr.Zero) return;
+        var rect = Rectangle.FromLTRB((int)anchor.Left, (int)anchor.Top, (int)anchor.Right, (int)anchor.Bottom);
+        var target = Adjacent(work, rect, edge, (int)Math.Ceiling(width * dpi),
+            (int)Math.Ceiling(height * dpi), (int)Math.Round(gap * dpi));
+        if (GetWindowRect(handle, out var current) && current.Left == target.X && current.Top == target.Y) return;
+        SetWindowPos(handle, IntPtr.Zero, target.X, target.Y, 0, 0, NoSize | NoZOrder | NoActivate);
+    }
+
     internal static int BottomAutoHideHeight(Rectangle screen, int fallbackHeight)
     {
         const uint bottomEdge = 3, getAutoHideBarForMonitor = 11;

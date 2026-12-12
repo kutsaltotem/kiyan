@@ -499,9 +499,26 @@
             <TextBlock x:Name="TimeCurrent" Margin="0,0,8,0" Text="0:00" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center"/>
             <local:AccessibleSlider x:Name="Timeline" Grid.Column="1" Maximum="1" IsMoveToPointEnabled="True" IsEnabled="False"
                     Style="{StaticResource SeekClassic}" VerticalAlignment="Center" AutomationProperties.Name="Parça konumu"
-                    PreviewMouseLeftButtonUp="SeekByMouse" PreviewKeyUp="SeekByKey" ValueChanged="PositionChanged"
-                    PreviewMouseWheel="SeekByWheel" ToolTip="Tekerlekle 5 saniye ileri / geri sar"/>
-            <TextBlock x:Name="TimeTotal" Margin="8,0,0,0" Grid.Column="2" Text="0:00" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    PreviewMouseLeftButtonUp="SeekByMouse" LargeChange="10" ValueChanged="PositionChanged"
+                    PreviewMouseWheel="SeekByWheel" MouseMove="PreviewSeekTime" MouseLeave="ResetSeekPreview"
+                    ToolTipService.InitialShowDelay="250" ToolTip="Tekerlekle 5 saniye ileri / geri sar"/>
+            <Button x:Name="TimeMode" Grid.Column="2" Click="ToggleTimeMode" Cursor="Hand" IsEnabled="False"
+                    FocusVisualStyle="{StaticResource KiyanFocus}" ToolTip="Toplam süreyi göster">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border Background="Transparent" Padding="8,0,0,0">
+                    <ContentPresenter HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+              <Button.Style>
+                <Style TargetType="Button"><Setter Property="Foreground" Value="{DynamicResource MutedInk}"/></Style>
+              </Button.Style>
+              <TextBlock x:Name="TimeTotal" Text="0:00" FontSize="11.5" FontWeight="SemiBold"/>
+            </Button>
           </Grid>
 
           <Grid x:Name="ControlRow" Grid.Row="3" Grid.ColumnSpan="3" VerticalAlignment="Center">
@@ -590,7 +607,7 @@
               <local:AccessibleSlider x:Name="AudioSlider" Grid.Column="1" Maximum="100" IsMoveToPointEnabled="True" Margin="6,0"
                       Style="{StaticResource SeekClassic}" VerticalAlignment="Center"
                       AutomationProperties.Name="Varsayılan ses aygıtı seviyesi" ValueChanged="VolumePreview"
-                      PreviewMouseLeftButtonUp="SetVolumeByMouse" PreviewKeyUp="SetVolumeByKey"
+                      PreviewMouseLeftButtonUp="SetVolumeByMouse" SmallChange="1" LargeChange="5"
                       PreviewMouseWheel="AudioWheel"/>
               <TextBlock x:Name="AudioLevel" Grid.Column="2" Text="%54" FontSize="12" FontWeight="SemiBold"
                          HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Ink}"/>
@@ -631,6 +648,9 @@
                 <Button x:Name="TimerToggle" Style="{StaticResource Round}" Width="34" Height="34" Padding="11" Content="Başlat"
                         Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentInk}" Margin="0,0,8,0" Click="ToggleTimer"
                         local:Ui.Icon="M 6,3 L 17,10 L 6,17 Z" local:Ui.Filled="True"/>
+                <Button x:Name="AddMinuteButton" Style="{StaticResource Chip}" Height="30" Content="+1 dk" Margin="0,0,8,0"
+                        ToolTip="Geri sayıma bir dakika ekle" AutomationProperties.Name="Geri sayıma bir dakika ekle"
+                        Visibility="Collapsed" Click="ExtendCountdown"/>
                 <Button x:Name="LapButton" Style="{StaticResource Round}" Width="34" Height="34" Padding="10" Content="Tur" Margin="0,0,8,0" Click="AddLap"
                         local:Ui.Icon="M 4,19 V 2 M 4,3 H 15 L 12.5,7 L 15,11 H 4"/>
                 <Button x:Name="TimerReset" Style="{StaticResource Round}" Width="34" Height="34" Padding="10" Content="Sıfırla" Click="ResetTimer"
@@ -640,14 +660,21 @@
             <Border x:Name="LapPanel" Grid.Column="1" Width="118" Background="{DynamicResource ControlFill}" CornerRadius="12"
                     Padding="10,6" Margin="8,4,0,4" Visibility="Collapsed">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Turlar" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                <Button x:Name="LapView" DockPanel.Dock="Top" Style="{StaticResource Chip}" Padding="3,0" Height="20"
+                        Content="Toplam" Click="ToggleLapView" Margin="0,0,0,3"
+                        local:Ui.Icon="M 3,6 H 17 L 13,2 M 17,14 H 3 L 7,18"
+                        ToolTip="Toplam süre ile tur süresi arasında geçiş yap"/>
                 <TextBlock x:Name="LapEmpty" Text="Henüz tur yok" FontSize="11" Foreground="{DynamicResource MutedInk}"/>
                 <ScrollViewer x:Name="LapScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
                               Focusable="True" FocusVisualStyle="{StaticResource KiyanFocus}"
                               AutomationProperties.Name="Kronometre tur listesi">
                   <ItemsControl x:Name="LapHistory" FontSize="11">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate><TextBlock Text="{Binding}" Margin="0,0,0,2"/></DataTemplate>
+                      <DataTemplate>
+                        <Viewbox StretchDirection="DownOnly" Stretch="Uniform" HorizontalAlignment="Left" Margin="0,0,0,2">
+                          <TextBlock Text="{Binding}" ToolTip="{Binding}"/>
+                        </Viewbox>
+                      </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </ScrollViewer>
@@ -671,7 +698,8 @@
                 <Grid Width="{Binding Cell}" Height="{Binding Cell}" Margin="5,2">
                   <Button Style="{StaticResource Round}" Width="{Binding Tile}" Height="{Binding Tile}" Padding="{Binding TilePadding}" Tag="{Binding Index}" Click="OpenShortcut"
                           IsEnabled="{Binding Configured}" Visibility="{Binding OpenVisibility}"
-                          ToolTip="{Binding Label}" AutomationProperties.Name="{Binding Label}" Content="{Binding Label}"
+                          ToolTip="{Binding LaunchHint}" AutomationProperties.AcceleratorKey="{Binding Accelerator}"
+                          AutomationProperties.Name="{Binding Label}" Content="{Binding Label}"
                           local:Ui.Image="{Binding Icon}" local:Ui.Icon="{Binding Glyph}" MouseRightButtonUp="EditShortcutContext"/>
                   <Button Style="{StaticResource Round}" Tag="{Binding Index}" Click="EditShortcut"
                           Width="{Binding EditSize}" Height="{Binding EditSize}" Padding="{Binding EditPadding}"
@@ -797,6 +825,10 @@
                      TextWrapping="Wrap" Margin="16,0" FontSize="11.5" Foreground="{DynamicResource MutedInk}" Visibility="Collapsed"
                      IsHitTestVisible="False"/>
         </Grid>
+        <TextBlock x:Name="DropStatus" Grid.RowSpan="2" VerticalAlignment="Top" TextAlignment="Center"
+                   Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12"
+                   Padding="6,5" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Visibility="Collapsed"
+                   AutomationProperties.LiveSetting="Polite"/>
       </Grid>
     </Grid>
   </Border>

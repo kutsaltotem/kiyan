@@ -17,7 +17,8 @@ internal sealed class NetworkWatch
 {
     private readonly Queue<long> gatewayHistory = new();
     private int internetFailures;
-    private DateTime lastInternetCheck = DateTime.MinValue;
+    private long? lastInternetCheck;
+    private int generation;
     internal bool InternetOk { get; private set; } = true;
     internal long? GatewayMs { get; private set; }
     internal string? Gateway { get; private set; }
@@ -29,34 +30,66 @@ internal sealed class NetworkWatch
         .Select(g => g.Address)
         .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !a.Equals(System.Net.IPAddress.Any))?.ToString();
 
-    internal async Task SampleAsync()
+    internal void Reset()
     {
-        Gateway = DefaultGateway();
+        generation++;
+        gatewayHistory.Clear();
+        Gateway = null;
+        GatewayMs = null;
+        lastInternetCheck = null;
+        internetFailures = 0;
+        InternetOk = true;
+    }
+
+    internal void RecordGateway(string? gateway, long? latency)
+    {
+        if (gateway != Gateway)
+        {
+            gatewayHistory.Clear();
+            lastInternetCheck = null;
+            internetFailures = 0;
+        }
+        Gateway = gateway;
+        GatewayMs = gateway is null ? null : latency;
+        if (GatewayMs is not { } ms)
+        {
+            gatewayHistory.Clear();
+            return;
+        }
+        gatewayHistory.Enqueue(ms);
+        while (gatewayHistory.Count > 120) gatewayHistory.Dequeue();
+    }
+
+    internal async Task<bool> SampleAsync()
+    {
+        int sample = generation;
+        var gateway = DefaultGateway();
         using var ping = new Ping();
-        if (Gateway is not null)
+        long? latency = null;
+        if (gateway is not null)
         {
             try
             {
-                var reply = await ping.SendPingAsync(Gateway, 1200);
-                GatewayMs = reply.Status == IPStatus.Success ? reply.RoundtripTime : null;
+                var reply = await ping.SendPingAsync(gateway, 1200);
+                if (reply.Status == IPStatus.Success) latency = reply.RoundtripTime;
             }
-            catch (PingException) { GatewayMs = null; }
-            if (GatewayMs is { } ms)
-            {
-                gatewayHistory.Enqueue(ms);
-                while (gatewayHistory.Count > 120) gatewayHistory.Dequeue();
-            }
+            catch (PingException) { }
         }
+        if (sample != generation) return false;
+        RecordGateway(gateway, latency);
         // İnternet erişimi 20 sn'de bir; kesinti sürerken 5 sn'de bir denenir.
-        if (!InternetOk || DateTime.Now - lastInternetCheck > TimeSpan.FromSeconds(20))
+        long now = Environment.TickCount64;
+        if (!InternetOk || lastInternetCheck is null || now - lastInternetCheck >= 20000)
         {
-            lastInternetCheck = DateTime.Now;
             bool ok;
             try { ok = NetworkInterface.GetIsNetworkAvailable() && (await ping.SendPingAsync("1.1.1.1", 1500)).Status == IPStatus.Success; }
             catch (PingException) { ok = false; }
+            if (sample != generation) return false;
+            lastInternetCheck = now;
             internetFailures = ok ? 0 : internetFailures + 1;
             InternetOk = internetFailures < 2;
         }
+        return true;
     }
 
     /// <summary>Son üç ölçümün ortancası; tek seferlik sıçramalar uyarı vermez.</summary>
@@ -124,36 +157,40 @@ internal sealed class NvidiaLogWatch
     private long offset = -1;
     private string? manualSession;
     private bool protectedContent;
-    private string pending = "";
+    private string partialLine = "";
+
+    internal void Reset()
+    {
+        offset = -1;
+        manualSession = null;
+        protectedContent = false;
+        partialLine = "";
+        Recording = ReplayActive = false;
+    }
     internal bool ReplayActive { get; private set; }
     internal bool Recording { get; private set; }
 
     /// <summary>Günlükteki yeni satırları okuyup olayları döndürür. İlk çağrıda yalnız son durumu öğrenir.</summary>
-    internal IReadOnlyList<NvidiaEvent> Poll() => Poll(LogPath);
-
-    internal IReadOnlyList<NvidiaEvent> Poll(string path)
+    internal IReadOnlyList<NvidiaEvent> Poll(string? path = null)
     {
         var events = new List<NvidiaEvent>();
         try
         {
-            if (!File.Exists(path)) return events;
+            path ??= LogPath;
+            if (!File.Exists(path)) { Reset(); return events; }
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            bool first = offset < 0 || stream.Length < offset;
-            if (first)
-            {
-                offset = Math.Max(0, stream.Length - 262144);
-                manualSession = null;
-                pending = "";
-                protectedContent = Recording = ReplayActive = false;
-            }
+            if (stream.Length < offset) Reset();
+            bool first = offset < 0;
+            if (first) offset = Math.Max(0, stream.Length - 262144);
             if (stream.Length == offset) return events;
             stream.Seek(offset, SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
-            string text = pending + reader.ReadToEnd();
+            string text = partialLine + reader.ReadToEnd();
             offset = stream.Position;
-            int last = text.LastIndexOf('\n') + 1;
-            pending = text.Length - last < 8192 ? text[last..] : "";
-            foreach (var line in text[..last].Split('\n'))
+            // Bir komut iki yoklama arasına bölünebilir. Yalnız tamamlanan satırları işle.
+            int end = text.LastIndexOf('\n') + 1;
+            partialLine = text[Math.Max(end, text.Length - 4096)..];
+            foreach (var line in text[..end].Split('\n'))
             {
                 if (Recording && line.Contains("NVFBC_ERROR_PROTECTED_CONTENT", StringComparison.Ordinal))
                     protectedContent = true;
@@ -251,22 +288,40 @@ internal static class SteamWatch
         return roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    internal static IReadOnlyList<SteamJob> ActiveJobs(IEnumerable<string> libraries)
+    internal static (Dictionary<string, SteamJob> Active, HashSet<string> Installed) Scan(IEnumerable<string> libraries)
     {
-        var jobs = new List<SteamJob>();
+        var latest = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase);
+        var cutoff = DateTime.UtcNow.AddHours(-6);
         foreach (var library in libraries)
         {
-            IEnumerable<FileInfo> manifests;
-            try { manifests = new DirectoryInfo(library).GetFiles("appmanifest_*.acf"); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
-            foreach (var file in manifests.Where(f => DateTime.Now - f.LastWriteTime < TimeSpan.FromHours(6)))
-                if (Parse(file.FullName) is { } job) jobs.Add(SteamLive.Adjust(job));
+            try
+            {
+                foreach (var file in new DirectoryInfo(library).GetFiles("appmanifest_*.acf"))
+                {
+                    if (file.LastWriteTimeUtc < cutoff) continue;
+                    if (!latest.TryGetValue(file.Name, out var old) || file.LastWriteTimeUtc > old.LastWriteTimeUtc)
+                        latest[file.Name] = file;
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
-        return jobs;
+
+        var active = new Dictionary<string, SteamJob>();
+        var installed = new HashSet<string>();
+        foreach (var file in latest.Values)
+        {
+            var job = Parse(file.FullName, out string? installedId);
+            if (job is not null) active[job.AppId] = job;
+            if (installedId is not null) installed.Add(installedId);
+        }
+        return (active, installed);
     }
 
-    internal static SteamJob? Parse(string manifest)
+    internal static SteamJob? Parse(string manifest) => Parse(manifest, out _);
+
+    private static SteamJob? Parse(string manifest, out string? installedId)
     {
+        installedId = null;
         string text;
         try { text = File.ReadAllText(manifest); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
@@ -275,8 +330,12 @@ internal static class SteamWatch
         int flags = (int)Number("StateFlags");
         long toDownload = Number("BytesToDownload"), downloaded = Number("BytesDownloaded");
         long toStage = Number("BytesToStage"), staged = Number("BytesStaged");
-        if (!IsRunning(flags)) return null;
         string appId = Value("appid");
+        if (!uint.TryParse(appId, out uint id) || id == 0
+            || !string.Equals(Path.GetFileName(manifest), $"appmanifest_{id}.acf", StringComparison.OrdinalIgnoreCase)) return null;
+        // Yalnız FullyInstalled. Duraklatma, iptal veya okunamayan dosya bitiş kanıtı değildir.
+        if (flags == 4) installedId = appId;
+        if (!IsRunning(flags)) return null;
         // İndirme bitmediyse ilerleme indirilen bayttır (Steam arayüzü de bunu gösterir); sonra diske yazma (staging).
         bool downloading = toDownload > 0 && downloaded < toDownload;
         long total = downloading ? toDownload : toStage > 0 ? toStage : toDownload;

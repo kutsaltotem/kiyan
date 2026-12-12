@@ -64,8 +64,8 @@ internal sealed class SettingsHost(CapsuleWindow window)
         double cpu = self.TotalProcessorTime.TotalMinutes / minutes / Environment.ProcessorCount * 100;
         return $"RAM {self.WorkingSet64 / 1048576} MB · " + (Loc.Language == UiLanguage.English ? "average CPU" : "ortalama CPU") + $" %{cpu:0.0} · {self.Threads.Count} " + (Loc.Language == UiLanguage.English ? "threads" : "iş parçacığı");
     }
-    internal void SetMonitorBrightness(int index, string name, int percent) =>
-        window.Dispatcher.BeginInvoke(new Action(async () => await window.SetMonitorBrightnessAsync(index, name, percent)));
+    internal void SetMonitorBrightness(ExternalMonitor monitor, int percent) =>
+        window.Dispatcher.BeginInvoke(new Action(async () => await window.SetMonitorBrightnessAsync(monitor, percent)));
     internal string? PiHost => window.PiHost;
     internal string? SleepyHost => window.SleepyHost;
     internal void InstallApp() => window.Dispatcher.BeginInvoke(new Action(window.InstallApp));

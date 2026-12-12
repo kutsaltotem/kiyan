@@ -112,19 +112,19 @@ internal static class Microphone
                 using var device = devices.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
                 return device.AudioEndpointVolume.Mute;
             }
-            catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException) { return null; }
+            catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or UnauthorizedAccessException) { return null; }
         }
     }
 
-    internal static bool? Toggle()
+    internal static bool? SetMuted(bool muted)
     {
         try
         {
             using var devices = new MMDeviceEnumerator();
             using var device = devices.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
-            device.AudioEndpointVolume.Mute = !device.AudioEndpointVolume.Mute;
+            device.AudioEndpointVolume.Mute = muted;
             return device.AudioEndpointVolume.Mute;
         }
-        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException) { return null; }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or UnauthorizedAccessException) { return null; }
     }
 }

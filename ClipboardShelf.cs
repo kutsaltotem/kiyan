@@ -46,7 +46,16 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
         _ => "METİN"
     });
     [JsonIgnore] public string Preview => Kind == ClipKind.File && Text is { } file ? System.IO.Path.GetFileName(file.TrimEnd('\\'))
-        : Text?.Trim().Split('\n', 2)[0].TrimEnd() ?? "Pano görseli";
+        : Text?.Trim().Split('\n', 2)[0].TrimEnd() ?? Loc.T("Pano görseli");
+
+    // Dosya içeriğine veya klasör yoluna bakmadan yalnız görünen adı ara.
+    internal bool MatchesSearch(string query)
+    {
+        if (query.Length == 0) return true;
+        string value = Kind == ClipKind.File ? Preview : Text ?? Preview;
+        return value.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || (Kind == ClipKind.Image && "Pano görseli".Contains(query, StringComparison.CurrentCultureIgnoreCase));
+    }
 
     /// <summary>Dosya Tepsisi kaydı: dosya kopyalanmaz, yalnız yolu tutulur.</summary>
     internal static ClipEntry? FromFile(string path) =>
@@ -178,8 +187,15 @@ internal sealed class ClipboardShelf(string? path)
         Change(list =>
         {
             bool pinned = list.Any(entry => entry.Matches(item) && entry.Pinned);
+            int pinnedCount = list.Count(entry => entry.Pinned);
+            // Yeni kayıt sabitlerin yanına sığmıyorsa eskileri boşuna silme.
+            if (!pinned && (pinnedCount >= MaxItems || list.Sum(entry => entry.Pinned ? entry.Size : 0) + item.Size > MaxBytes))
+            {
+                list.RemoveAll(Expired);
+                return;
+            }
             list.RemoveAll(item.Matches);
-            list.Insert(pinned ? 0 : list.Count(entry => entry.Pinned), item with { Added = item.Added ?? Clock(), Pinned = pinned });
+            list.Insert(pinned ? 0 : pinnedCount, item with { Added = item.Added ?? Clock(), Pinned = pinned });
             list.RemoveAll(Expired);
             while (list.Count > MaxItems || list.Sum(entry => entry.Size) > MaxBytes)
             {

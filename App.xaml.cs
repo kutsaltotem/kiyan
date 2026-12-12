@@ -82,8 +82,8 @@ public partial class App : Application
         if (e.Args.Length == 5 && e.Args[0] == "--lyrics-test")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var lines = await Lyrics.FindAsync(e.Args[1], e.Args[2], double.Parse(e.Args[3], System.Globalization.CultureInfo.InvariantCulture),
-                System.Threading.CancellationToken.None);
+            var lines = await new Lyrics().FindAsync(LyricKey.From(e.Args[1], e.Args[2], double.Parse(e.Args[3], System.Globalization.CultureInfo.InvariantCulture)),
+                System.Threading.CancellationToken.None) ?? [];
             System.IO.File.WriteAllText(e.Args[4], $"{lines.Count}|{Lyrics.At(lines, 30)}");
             Shutdown(0);
             return;

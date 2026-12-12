@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Screen = System.Windows.Forms.Screen;
 
 namespace Kiyan;
 
@@ -16,14 +17,12 @@ public partial class CapsuleWindow
     private bool splitLyrics;
     private DesktopClockWindow? desktopClock;
     private PetWindow? pet;
-    private readonly List<TaskbarWindow> taskbars = [];
-    private string taskbarScreens = "";
+    private readonly Dictionary<string, TaskbarWindow> taskbars = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<LyricLine> lyricLines = [];
-    private string? lyricKey;
+    private readonly Lyrics lyrics = new();
+    private LyricKey? lyricKey;
+    private bool lyricFailed;
     private CancellationTokenSource? lyricRequest;
-    private double lyricBase;
-    private long lyricStamp;
-    private bool lyricPlaying;
     private string? currentLyric;
 
     internal string? CurrentLyric => currentLyric;
@@ -44,11 +43,44 @@ public partial class CapsuleWindow
             lyricRequest?.Cancel();
             desktopClock?.Close();
             pet?.Close();
-            foreach (var bar in taskbars.ToArray()) bar.Close();
+            foreach (var bar in taskbars.Values) bar.Close();
         };
     }
 
     private WelcomeWindow? welcome;
+
+    internal static bool WantsTaskbar(bool enabled, bool allScreens, bool primary) =>
+        enabled && (allScreens || primary);
+
+    private void SyncTaskbars(bool applyPreferences = false)
+    {
+        if (closing || test || !preferences.Taskbar && taskbars.Count == 0) return;
+        var screens = Screen.AllScreens;
+        // Ekran sürücüsü yenilenirken geçici boş listeyle çalışan çubukları kapatma.
+        if (preferences.Taskbar && !screens.Any(screen => screen.Primary)) return;
+        bool Wanted(Screen screen) => WantsTaskbar(preferences.Taskbar, preferences.TaskbarAllScreens, screen.Primary);
+        if (preferences.Taskbar && !applyPreferences && taskbars.Count == (preferences.TaskbarAllScreens ? screens.Length : 1)
+            && Array.TrueForAll(screens, screen => !Wanted(screen) || taskbars.ContainsKey(screen.DeviceName))) return;
+        foreach (var name in taskbars.Keys.Where(name => !screens.Any(screen =>
+            Wanted(screen) && StringComparer.OrdinalIgnoreCase.Equals(name, screen.DeviceName))).ToArray())
+        {
+            taskbars.Remove(name, out var old);
+            old?.Close();
+        }
+        foreach (var screen in screens)
+        {
+            if (!Wanted(screen)) continue;
+            if (taskbars.TryGetValue(screen.DeviceName, out var existing))
+            {
+                if (applyPreferences) existing.Apply();
+                continue;
+            }
+            var bar = new TaskbarWindow(new SettingsHost(this), screen, MediaSnapshot,
+                () => Dispatcher.BeginInvoke(new Action(async () => await ChangeAsync(() => media.SendAsync(MediaAction.Toggle)))));
+            taskbars.Add(screen.DeviceName, bar);
+            bar.Show();
+        }
+    }
 
     private void ApplyExtras()
     {
@@ -73,24 +105,7 @@ public partial class CapsuleWindow
         }
         else desktopClock?.Close();
 
-        // Özel görev çubuğu
-        var screens = !preferences.Taskbar || test ? [] : preferences.TaskbarAllScreens
-            ? System.Windows.Forms.Screen.AllScreens : new[] { System.Windows.Forms.Screen.PrimaryScreen! };
-        string wanted = string.Join("|", screens.Select(screen => screen.DeviceName));
-        if (wanted != taskbarScreens)
-        {
-            foreach (var bar in taskbars.ToArray()) bar.Close();
-            taskbars.Clear();
-            taskbarScreens = wanted;
-            foreach (var screen in screens)
-            {
-                var bar = new TaskbarWindow(new SettingsHost(this), screen, MediaSnapshot,
-                    () => Dispatcher.BeginInvoke(new Action(async () => await ChangeAsync(() => media.SendAsync(MediaAction.Toggle)))));
-                taskbars.Add(bar);
-                bar.Show();
-            }
-        }
-        else foreach (var bar in taskbars) bar.Apply();
+        SyncTaskbars(applyPreferences: true);
 
         // Sanal arkadaş
         if (preferences.Pet != PetKind.None)
@@ -104,6 +119,7 @@ public partial class CapsuleWindow
         // Şarkı sözleri
         UpdateWideExtras();
         // Geniş adada radar "⋯" menüsünde; düğme yalnız kart düzeninde görünür.
+        if (!preferences.MusicRadarOn) radarRequest?.Cancel();
         RadarButton.Visibility = preferences.MusicRadarOn && !wideMediaApplied ? Visibility.Visible : Visibility.Collapsed;
         if (!preferences.Lyrics) ClearLyrics();
         lyricTimer.IsEnabled = preferences.Lyrics && lyricLines.Count > 0;
@@ -113,8 +129,9 @@ public partial class CapsuleWindow
     /// <summary>Evcil hayvanı adanın kenarına yerleştirir; ince çizgi, yan kenar, açık panel ve tam ekranda gizler.</summary>
     private void PlaceCompanions()
     {
+        if (IsVisible && mirror is not null) PlaceMirror();
         if (pet is null) return;
-        bool eligible = !test && IsVisible && !expanded && !ThinNow && noticeText is null
+        bool eligible = !test && IsVisible && idleOpacity > 0 && !expanded && !ThinNow && noticeText is null
             && preferences.Edge is DockEdge.Top or DockEdge.Bottom && handle != IntPtr.Zero;
         if (!eligible) { if (pet.IsVisible) pet.Hide(); return; }
         if (!Native.WindowBounds(handle, out var bounds)) return;
@@ -129,6 +146,7 @@ public partial class CapsuleWindow
         lyricRequest = null;
         lyricTimer.Stop();
         lyricKey = null;
+        lyricFailed = false;
         lyricLines = [];
         currentLyric = null;
         ResetRoll();
@@ -140,9 +158,6 @@ public partial class CapsuleWindow
 
     private void TrackLyrics(Track track)
     {
-        lyricBase = track.Position;
-        lyricStamp = Environment.TickCount64;
-        lyricPlaying = track.Playing;
         if (track.Sources == 0 || !preferences.Lyrics)
         {
             ClearLyrics();
@@ -151,31 +166,39 @@ public partial class CapsuleWindow
         if (IsDemo) { UpdateLyric(); return; }
         // Track.Detail çevrilmemiş ham değerdir; Loc.T ile karşılaştırmak İngilizcede yer tutucuyu sanatçı sanıyordu.
         string artist = track.Detail == TrackChange.NoArtistDetail ? "" : track.Detail;
-        string key = artist + "\n" + track.Title;
+        // Canlı yayının sürekli büyüyen süresini her yenilemede yeniden sorgulama.
+        var key = LyricKey.From(artist, track.Title, track.CanSeek ? track.Duration : 0);
         if (key == lyricKey) { UpdateLyric(); return; }
+        ClearLyrics();
         lyricKey = key;
-        lyricLines = [];
-        currentLyric = null;
-        ResetRoll();
-        LyricText.Text = "";
-        lyricRequest?.Cancel();
-        if (artist.Length == 0) { lyricTimer.IsEnabled = false; return; }
+        if (artist.Length == 0) return;
         var request = lyricRequest = new CancellationTokenSource();
-        _ = LoadLyricsAsync(artist, track.Title, track.Duration, key, request.Token);
+        _ = LoadLyricsAsync(key, request);
     }
 
-    private async System.Threading.Tasks.Task LoadLyricsAsync(string artist, string title, double duration, string key, CancellationToken cancel)
+    private async System.Threading.Tasks.Task LoadLyricsAsync(LyricKey key, CancellationTokenSource request)
     {
         try
         {
-            var lines = await Lyrics.FindAsync(artist, title, duration, cancel);
-            if (cancel.IsCancellationRequested || key != lyricKey) return;
+            var lines = await lyrics.FindAsync(key, request.Token);
+            if (request.IsCancellationRequested || key != lyricKey) return;
+            lyricFailed = lines is null;
+            if (lines is null)
+            {
+                LyricText.ToolTip = Loc.T("Sözler yüklenemedi");
+                return;
+            }
             lyricLines = lines;
             LyricText.ToolTip = lines.Count == 0 ? Loc.T("Bu parça için senkron söz bulunamadı") : Loc.T("Senkron sözler · LRCLIB");
             lyricTimer.IsEnabled = preferences.Lyrics && lines.Count > 0;
             UpdateLyric();
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            if (lyricRequest == request) lyricRequest = null;
+            request.Dispose();
+        }
     }
 
     internal void UpdateLyric()
@@ -191,10 +214,10 @@ public partial class CapsuleWindow
         double position = EstimatedPosition;
         int index = Lyrics.IndexAt(lyricLines, position);
         bool split = preferences.LyricsExpanded && expanded;
-        if (!lyricPlaying) StopLyricRoll();
+        if (playbackClock.Rate <= 0) StopLyricRoll();
         if (index == lyricIndex && !split && !splitLyrics) return;
         string? line = index < 0 ? null : lyricLines[index].Text;
-        bool roll = lyricPlaying && !split && !splitLyrics && lyricIndex >= 0 && index == lyricIndex + 1
+        bool roll = playbackClock.Rate > 0 && !split && !splitLyrics && lyricIndex >= 0 && index == lyricIndex + 1
             && position - lyricLines[index].Seconds < .45 && !string.IsNullOrEmpty(line)
             && LyricNext.IsVisible && LyricNext.Text == line && animationsEnabled();
         StopLyricRoll();
@@ -221,7 +244,7 @@ public partial class CapsuleWindow
         UpdateWideExtras();
         if (roll)
         {
-            double gap = index + 1 < lyricLines.Count ? lyricLines[index + 1].Seconds - position : 2;
+            double gap = index + 1 < lyricLines.Count ? (lyricLines[index + 1].Seconds - position) / playbackClock.Rate : 2;
             if (gap > .3) StartLyricRoll(Math.Min(.86, gap * .65));
         }
         if (preferences.LyricsCompact && !expanded) UpdateHeaderText();
@@ -265,9 +288,8 @@ public partial class CapsuleWindow
     {
         if (!ReferenceEquals(lines, lyricLines)) ResetRoll();
         lyricLines = lines;
-        lyricBase = position;
-        lyricStamp = Environment.TickCount64;
-        lyricPlaying = playing;
+        playbackClock = new(position, Environment.TickCount64, playing ? 1 : 0);
+        currentLyric = null;
         UpdateLyric();
     }
 }
