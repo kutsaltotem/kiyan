@@ -76,7 +76,7 @@ public partial class CapsuleWindow
     {
         if (IsDemo) return;
         bool done = await MonitorBrightness.SetAsync(monitor, percent);
-        SettingsWindow.ForgetMonitors();
+        MonitorBrightness.Catalog.Forget();
         if (!done)
         {
             AppLog.Info($"DDC/CI parlaklık ayarlanamadı: {monitor.Name}");

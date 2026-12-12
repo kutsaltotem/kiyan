@@ -132,6 +132,31 @@ internal static class SelfTest
                 && !panelDdc.Matches((IntPtr)42, "D2", 1, "Panel", 7)
                 && !panelDdc.Matches((IntPtr)42, "D2", 0, "Panel", 8),
                 "DDC hedefi ekran sırasına göre başka panele kaymaz");
+            long catalogTime = 0;
+            int displayGeneration = 1, monitorReads = 0;
+            var slowList = new TaskCompletionSource<IReadOnlyList<ExternalMonitor>>();
+            var catalog = new MonitorCatalog(() =>
+            {
+                monitorReads++;
+                return monitorReads == 1 ? slowList.Task : Task.FromResult<IReadOnlyList<ExternalMonitor>>([]);
+            }, () => displayGeneration, () => catalogTime);
+            var firstList = catalog.GetAsync();
+            Require(!firstList.IsCompleted && catalog.GetAsync() == firstList && monitorReads == 1,
+                "İki görünüm tek arka plan okuması paylaşır");
+            displayGeneration++;
+            var secondList = catalog.GetAsync();
+            slowList.SetResult([panelDdc]);
+            await firstList;
+            Require(!catalog.IsCurrent(firstList) && catalog.IsCurrent(secondList) && monitorReads == 2,
+                "Yeni ekran listesi önceki geç yanıttan korunur");
+            catalogTime = 29999;
+            await catalog.GetAsync();
+            Require(monitorReads == 2, "Monitör önbelleği korunur");
+            catalogTime++;
+            await catalog.GetAsync();
+            catalog.Forget();
+            await catalog.GetAsync();
+            Require(monitorReads == 4, "Süre dolunca ve yazma sonrası monitörler yeniden okunur");
             var workLeft = new System.Drawing.Rectangle(-1920, -104, 1920, 1032);
             Require(Native.Adjacent(workLeft, new(-120, 882, 120, 46), DockEdge.Bottom, 390, 255, 12) == new System.Drawing.Point(-390, 615)
                 && Native.Adjacent(workLeft, new(-1920, -104, 120, 46), DockEdge.Top, 260, 170, 8) == new System.Drawing.Point(-1920, -50)

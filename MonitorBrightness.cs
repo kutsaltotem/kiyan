@@ -29,6 +29,8 @@ internal static class MonitorBrightness
     private static string Label(PhysicalMonitor physical, string device) =>
         string.IsNullOrWhiteSpace(physical.Description) ? device : physical.Description.Trim();
 
+    internal static readonly MonitorCatalog Catalog = new(ListAsync, () => Generation, () => Environment.TickCount64);
+
     internal static Task<IReadOnlyList<ExternalMonitor>> ListAsync() => Task.Run(List);
 
     internal static IReadOnlyList<ExternalMonitor> List()
@@ -123,4 +125,33 @@ internal static class MonitorBrightness
     [DllImport("dxva2.dll")] private static extern bool DestroyPhysicalMonitor(IntPtr monitor);
     [DllImport("dxva2.dll")] private static extern bool GetMonitorBrightness(IntPtr monitor, out uint minimum, out uint current, out uint maximum);
     [DllImport("dxva2.dll")] private static extern bool SetMonitorBrightness(IntPtr monitor, uint value);
+}
+
+/// <summary>Tepsi ve ekran sayfası aynı anda açılırsa tek DDC taraması paylaşılır. UI iş parçacığından çağrılır.</summary>
+internal sealed class MonitorCatalog(Func<Task<IReadOnlyList<ExternalMonitor>>> read, Func<int> generation, Func<long> now)
+{
+    private Task<IReadOnlyList<ExternalMonitor>>? pending;
+    private int version;
+    private long started;
+
+    internal bool IsCurrent(Task<IReadOnlyList<ExternalMonitor>> request) => pending == request && version == generation();
+    internal void Forget() => pending = null;
+
+    internal Task<IReadOnlyList<ExternalMonitor>> GetAsync()
+    {
+        if (pending is not null && IsCurrent(pending) && (!pending.IsCompleted || now() - started < 30000)) return pending;
+        started = now();
+        version = generation();
+        return pending = ReadAsync();
+    }
+
+    private async Task<IReadOnlyList<ExternalMonitor>> ReadAsync()
+    {
+        try { return await read(); }
+        catch (Exception error) when (error is ExternalException or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            AppLog.Error("DDC/CI ekranları okunamadı", error);
+            return [];
+        }
+    }
 }

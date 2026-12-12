@@ -45,7 +45,12 @@ internal sealed class TrayIcon : IDisposable
 
     private void Build()
     {
-        menu.Items.Clear();
+        while (menu.Items.Count > 0)
+        {
+            var item = menu.Items[0];
+            menu.Items.RemoveAt(0);
+            item.Dispose();
+        }
         var p = window.Preferences;
         string chord = OverlayHotkey.Describe(p.HotkeyModifiers, p.HotkeyKey);
         Add(Loc.T("Kiyan Ayarları"), () => window.OpenSettings(), bold: true);
@@ -72,21 +77,7 @@ internal sealed class TrayIcon : IDisposable
                 window.SetPreferences(window.Preferences with { Monitor = screenRef.DeviceName })));
             displays.DropDownItems.Add(item);
         }
-        foreach (var monitor in SettingsWindow.CachedMonitors())
-        {
-            var brightness = new ToolStripMenuItem(Loc.T("Parlaklık") + " · " + monitor.Name) { ForeColor = DarkRenderer.Ink };
-            foreach (int level in new[] { 10, 25, 50, 75, 100 })
-            {
-                var item = new ToolStripMenuItem($"%{level}") { Checked = Math.Abs(monitor.Percent - level) < 3, ForeColor = DarkRenderer.Ink };
-                var chosen = monitor;
-                item.Click += (_, _) => window.Dispatcher.BeginInvoke(new Action(async () =>
-                    await window.SetMonitorBrightnessAsync(chosen, level)));
-                brightness.DropDownItems.Add(item);
-            }
-            brightness.DropDown.BackColor = DarkRenderer.Back;
-            brightness.DropDown.HandleCreated += (_, _) => Round(brightness.DropDown.Handle);
-            menu.Items.Add(brightness);
-        }
+        AddBrightness();
         displays.DropDown.BackColor = DarkRenderer.Back;
         displays.DropDown.HandleCreated += (_, _) => Round(displays.DropDown.Handle);
         menu.Items.Add(displays);
@@ -101,6 +92,39 @@ internal sealed class TrayIcon : IDisposable
         Add(Loc.T("Tanıtımı tekrarla"), () => window.SetPreferences(window.Preferences with { WelcomeShown = false }));
         menu.Items.Add(new ToolStripSeparator());
         Add(Loc.T("Kiyan'dan çık"), () => { AppLog.Info("Tepsi menüsünden çıkıldı"); window.Close(); });
+    }
+
+    private async void AddBrightness()
+    {
+        var catalog = MonitorBrightness.Catalog;
+        var request = catalog.GetAsync();
+        ToolStripMenuItem? placeholder = null;
+        if (!request.IsCompleted)
+        {
+            placeholder = new ToolStripMenuItem(Loc.T("Ekranlar okunuyor…")) { Enabled = false };
+            menu.Items.Add(placeholder);
+        }
+        var monitors = await request;
+        if (menu.IsDisposed || placeholder is { IsDisposed: true }) return;
+        if (!catalog.IsCurrent(request)) { placeholder?.Dispose(); return; }
+        int index = placeholder is null ? menu.Items.Count : menu.Items.IndexOf(placeholder);
+        if (index < 0) return;
+        placeholder?.Dispose();
+        foreach (var monitor in monitors)
+        {
+            var brightness = new ToolStripMenuItem(Loc.T("Parlaklık") + " · " + monitor.Name) { ForeColor = DarkRenderer.Ink };
+            foreach (int level in new[] { 10, 25, 50, 75, 100 })
+            {
+                var item = new ToolStripMenuItem($"%{level}") { Checked = Math.Abs(monitor.Percent - level) < 3, ForeColor = DarkRenderer.Ink };
+                var chosen = monitor;
+                item.Click += (_, _) => window.Dispatcher.BeginInvoke(new Action(async () =>
+                    await window.SetMonitorBrightnessAsync(chosen, level)));
+                brightness.DropDownItems.Add(item);
+            }
+            brightness.DropDown.BackColor = DarkRenderer.Back;
+            brightness.DropDown.HandleCreated += (_, _) => Round(brightness.DropDown.Handle);
+            menu.Items.Insert(index++, brightness);
+        }
     }
 
     private void Add(string text, Action click, bool check = false, bool enabled = true, bool bold = false)

@@ -270,7 +270,7 @@ internal sealed class SettingsWindow : Window
     {
         yield return Card("İmleci Takip Et", "Adayı fare imlecinin o an bulunduğu monitöre otomatik olarak taşır.",
             Toggle(host.Preferences.FollowCursor, value => host.Update(o => o with { FollowCursor = value })), "monitör imleç");
-        foreach (var monitor in CachedMonitors())
+        foreach (var monitor in ExternalDisplays())
         {
             string name = monitor.Name;
             yield return Card(Loc.T("Parlaklık") + " · " + name, Loc.T("DDC/CI ile monitörün kendi parlaklığı. Kaydırıcıyı bırakınca uygulanır."),
@@ -298,23 +298,26 @@ internal sealed class SettingsWindow : Window
         }
     }
 
-    private static IReadOnlyList<ExternalMonitor> monitorCache = [];
-    private static DateTime monitorCacheTime;
-    private static int monitorGeneration;
+    private System.Threading.Tasks.Task<IReadOnlyList<ExternalMonitor>>? pendingDisplays;
 
-    /// <summary>DDC çağrıları yavaş; ayar sayfası her yenilendiğinde değil, en fazla 30 sn'de bir okunur.</summary>
-    internal static IReadOnlyList<ExternalMonitor> CachedMonitors()
+    private IReadOnlyList<ExternalMonitor> ExternalDisplays()
     {
-        if (monitorGeneration != MonitorBrightness.Generation || DateTime.Now - monitorCacheTime > TimeSpan.FromSeconds(30))
-        {
-            monitorGeneration = MonitorBrightness.Generation;
-            monitorCache = MonitorBrightness.List();
-            monitorCacheTime = DateTime.Now;
-        }
-        return monitorCache;
+        if (host.IsDemo) return [];
+        var request = MonitorBrightness.Catalog.GetAsync();
+        if (request.IsCompletedSuccessfully) return request.Result;
+        if (pendingDisplays != request) RefreshDisplaysAsync(request);
+        return [];
     }
 
-    internal static void ForgetMonitors() => monitorCacheTime = DateTime.MinValue;
+    private async void RefreshDisplaysAsync(System.Threading.Tasks.Task<IReadOnlyList<ExternalMonitor>> request)
+    {
+        pendingDisplays = request;
+        var monitors = await request;
+        if (pendingDisplays != request) return;
+        pendingDisplays = null;
+        if (IsLoaded && (current == "monitors" || search.Text.Length > 0)
+            && (monitors.Count != 0 || !MonitorBrightness.Catalog.IsCurrent(request))) Refresh();
+    }
 
     private IEnumerable<FrameworkElement> InteractionPage()
     {
