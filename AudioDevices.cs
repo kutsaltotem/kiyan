@@ -70,17 +70,32 @@ internal static class AudioDevices
         catch (Exception error) when (error is COMException or InvalidOperationException) { return []; }
     }
 
-    internal static void SetSessionVolume(uint processId, float level)
+    internal static void SetSessionVolume(uint processId, float level) =>
+        UpdateSessions(processId, volume => volume.Volume = Math.Clamp(level, 0f, 1f));
+
+    internal static bool SetSessionMute(uint processId, bool muted) =>
+        UpdateSessions(processId, volume => volume.Mute = muted);
+
+    private static bool UpdateSessions(uint processId, Action<SimpleAudioVolume> update)
     {
+        if (processId == 0) return false;
         try
         {
             using var enumerator = new MMDeviceEnumerator();
             using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             var sessions = device.AudioSessionManager.Sessions;
+            bool found = false;
             for (int i = 0; i < sessions.Count; i++)
-                if (sessions[i].GetProcessID == processId) sessions[i].SimpleAudioVolume.Volume = Math.Clamp(level, 0f, 1f);
+            {
+                var session = sessions[i];
+                if (session.IsSystemSoundsSession || session.GetProcessID != processId ||
+                    session.State == NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateExpired) continue;
+                update(session.SimpleAudioVolume);
+                found = true;
+            }
+            return found;
         }
-        catch (Exception error) when (error is COMException or InvalidOperationException) { }
+        catch (Exception error) when (error is COMException or InvalidOperationException) { return false; }
     }
 
     private static string ProcessName(uint pid)

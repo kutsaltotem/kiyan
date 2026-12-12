@@ -58,3 +58,7 @@ Test kopyasında özel görev çubuğunu aç, tüm ekranları seç. İkinci ekra
 ### Masaüstü saatinin ekranı çıkarıldığında
 
 İkinci ekranı ana ekranın soluna yerleştir ve saati oraya sürükle. Saati kilitle. Ekranı çıkarınca saatin ana ekranda erişilebilir olduğunu kontrol et. Saati taşımadan ekranı tekrar bağla. Saat eski konumuna dönmeli. Farklı DPI oranlarıyla ve ekran çıkarılmışken uygulamayı yeniden açarak tekrarla.
+
+### Uygulama bazında sessize alma
+
+İki farklı uygulamada ses çalarken Kiyan test kopyasında ses karıştırıcısını aç. Birinci uygulamanın düzeyini not et. **Sessize al** ile yalnız bu uygulama susmalı, diğer uygulama ve ana ses aynı kalmalı. **Sesi aç** ile eski seviye korunmalı. Menüyü yeniden açıp durumu kontrol et. Uygulama kapandıktan sonra açık menüdeki düğmeyi dene. Olmayan oturumda başarı gösterilmemeli.

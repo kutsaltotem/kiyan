@@ -7,7 +7,7 @@ Windows 11 için bağımsız medya kapsülü. Sürüm 2.1: kendi simgesi, sistem
 - **Canlı etkinlikler:** medya / zamanlayıcı varken kapsülün yanında ikinci küçük çip, yokken başlık satırı. Ağ kesintisi ve 150 ms üstü Wi-Fi gecikmesi, NVIDIA Alt+F10 anlık tekrar ve Alt+F9 kaydı, Steam indirme/güncelleme yüzdesi, tarayıcı indirmeleri, Raspberry Pi servis sağlığı (SSH, salt okunur), Mac mini'deki sleepytoken gece raporu, Rahatsız Etmeyin. Ayarlar › **Canlı Etkinlikler**.
 - **Bildirimler:** mikrofon / kamera kullanımda (turuncu / yeşil nokta), klavye düzeni ve Caps Lock, şarj ve düşük pil, USB takıldı / çıkarıldı (tepside “Güvenli çıkar”), ekran görüntüsü (tıkla → rafa).
 - **Pano:** görselden metin (çevrimdışı OCR, Türkçe), Dosya Tepsisi (bırakılan dosya kopyalanmadan tutulur), bağlantı için QR kodu, renk kartında RGB / HSL.
-- **Ses:** mikrofonu sessize al, ses çıkışı seçici (hoparlör ↔ kulaklık), uygulama başına ses karıştırıcısı, zaman çizgisinde tekerlekle ±5 sn sarma.
+- **Ses:** mikrofonu sessize al, ses çıkışı seçici (hoparlör ↔ kulaklık), uygulama başına ses karıştırıcısı ve düzeyi koruyan **Sessize al / Sesi aç** düğmeleri, zaman çizgisinde tekerlekle ±5 sn sarma.
 - **Diğer:** MSI monitör parlaklığı (DDC/CI; Ayarlar › Ekranlar ve tepsi menüsü), kamera aynası (tepsi menüsü), Pomodoro (25/5, dört turda 15 dk), açık panelde akan söz, RAM bileşeni, müzik çalarken bileşen, Müzik Radarı geçmişi, ayar yedeği, yerel hata günlüğü (`%LOCALAPPDATA%\Kiyan\logs`), GitHub Actions ile Windows derleme + öz test. Paket tek dosya: 185 MB → 75 MB.
 
 ## Kurulum

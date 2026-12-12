@@ -513,6 +513,19 @@ internal static class SelfTest
             Require(demoAudio.Read().Muted && Equals(window.Mute.Content, "Sesi aç"), "Sessize alma");
             Click(window.Mute);
             Require(!demoAudio.Read().Muted, "Sesi açma");
+            var mixerChanges = new List<(uint Pid, bool Muted)>();
+            var appMute = CapsuleWindow.MixerMuteButton(new AppVolume(42, "Demo", .6f, false),
+                (pid, muted) => { mixerChanges.Add((pid, muted)); return true; });
+            Click(appMute);
+            Require(AutomationProperties.GetName(appMute) == "Demo · Sesi aç" &&
+                AutomationProperties.GetItemStatus(appMute) == "Sessiz", "Karıştırıcı sessiz durumunu açıklar");
+            Click(appMute);
+            Require(mixerChanges is [(42, true), (42, false)] && !demoAudio.Read().Muted,
+                "Uygulama sessizi yalnız seçilen süreci değiştirir");
+            var unavailable = CapsuleWindow.MixerMuteButton(new AppVolume(43, "Kapalı", .4f, true), (_, _) => false);
+            Click(unavailable);
+            Require(unavailable.Content is "Sesi aç" && AutomationProperties.GetItemStatus(unavailable) == "Ses aygıtına ulaşılamadı",
+                "Ulaşılamayan oturumda düğme yanlış durum göstermez");
             await Task.Delay(80);
             timerArtwork = new RenderTargetBitmap((int)Math.Ceiling(window.ActualWidth),
                 (int)Math.Ceiling(window.ActualHeight), 96, 96, PixelFormats.Pbgra32);

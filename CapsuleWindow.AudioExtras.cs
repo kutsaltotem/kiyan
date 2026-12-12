@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
 
 namespace Kiyan;
 
@@ -27,6 +28,33 @@ public partial class CapsuleWindow
         menu.IsOpen = true;
     }
 
+    internal static Button MixerMuteButton(AppVolume session, Func<uint, bool, bool> setMuted)
+    {
+        var button = new Button { Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(4, 2, 4, 2) };
+        bool muted = session.Muted;
+        void Refresh()
+        {
+            string action = Loc.T(muted ? "Sesi aç" : "Sessize al");
+            button.Content = action;
+            button.ToolTip = session.Name + " · " + action;
+            AutomationProperties.SetName(button, (string)button.ToolTip);
+            AutomationProperties.SetItemStatus(button, muted ? Loc.T("Sessiz") : "");
+        }
+        Refresh();
+        button.Click += (_, _) =>
+        {
+            if (!setMuted(session.ProcessId, !muted))
+            {
+                button.ToolTip = Loc.T("Ses aygıtına ulaşılamadı");
+                AutomationProperties.SetItemStatus(button, (string)button.ToolTip);
+                return;
+            }
+            muted = !muted;
+            Refresh();
+        };
+        return button;
+    }
+
     private void ShowMixerMenu(object sender, RoutedEventArgs e)
     {
         var menu = TrackMenu(new ContextMenu { PlacementTarget = MixerButton });
@@ -34,10 +62,11 @@ public partial class CapsuleWindow
         if (sessions.Count == 0) menu.Items.Add(new MenuItem { Header = Loc.T("Şu an ses çalan uygulama yok"), IsEnabled = false });
         foreach (var session in sessions)
         {
-            var row = new Grid { Width = 250 };
+            var row = new Grid { Width = 344 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(94) });
             var label = new TextBlock { Text = session.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = session.Name };
             var level = new TextBlock { Text = $"%{(int)Math.Round(session.Level * 100)}", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
             var slider = new Slider { Minimum = 0, Maximum = 100, Value = session.Level * 100, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0),
@@ -54,6 +83,9 @@ public partial class CapsuleWindow
             row.Children.Add(label);
             row.Children.Add(slider);
             row.Children.Add(level);
+            var mute = MixerMuteButton(session, (id, muted) => IsDemo || AudioDevices.SetSessionMute(id, muted));
+            Grid.SetColumn(mute, 3);
+            row.Children.Add(mute);
             menu.Items.Add(new MenuItem { Header = row, StaysOpenOnClick = true });
         }
         menu.IsOpen = true;
