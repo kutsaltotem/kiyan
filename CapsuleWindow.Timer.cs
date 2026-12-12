@@ -143,5 +143,7 @@ public partial class CapsuleWindow
         if (displayedLaps > 0) LapScroll.ScrollToEnd();
     }
 
-    private static string FormatStopwatch(TimeSpan time) => time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss\.fff" : @"mm\:ss\.fff");
+    private static string FormatStopwatch(TimeSpan time) => time.Ticks < TimeSpan.TicksPerHour
+        ? time.ToString(@"mm\:ss\.fff")
+        : $"{time.Ticks / TimeSpan.TicksPerHour}:{time.Minutes:00}:{time.Seconds:00}.{time.Milliseconds:000}";
 }

@@ -470,7 +470,11 @@ internal static class SelfTest
             elapsed += TimeSpan.FromHours(1);
             window.RefreshTimer();
             Require(window.TimerTime.Text == "1:00:00.000", "Kronometre bir saatte sıfıra dönmez");
-            for (int lap = 0; lap < 50; lap++) Click(window.LapButton);
+            elapsed += TimeSpan.FromHours(24) + TimeSpan.FromMilliseconds(61234);
+            Click(window.LapButton);
+            Require(window.TimerTime.Text == "25:01:01.234" && (string)window.LapHistory.Items[0] == "Tur 1  ·  25:01:01.234",
+                "Kronometre ve turlarda gün geçince toplam saat korunur");
+            for (int lap = 1; lap < 50; lap++) Click(window.LapButton);
             Require(window.LapHistory.Items.Count == 50 && !window.LapButton.IsEnabled, "Kronometre tur listesi sınırı");
             Click(window.TimerReset);
             results.Add("Zaman: Canlı ilerleme, duraklatma, gizliyken tamamlanma, kapsül durumu, sıfırlama, iki milisaniyeli tur ve saat biçimi geçti.");
