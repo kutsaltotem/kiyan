@@ -11,14 +11,22 @@ namespace Kiyan;
 
 internal readonly record struct LyricLine(double Seconds, string Text);
 
+internal readonly record struct LyricKey(string Artist, string Title, double Seconds)
+{
+    internal static LyricKey From(string artist, string title, double duration) =>
+        new(artist, title, double.IsFinite(duration) && duration > 0 ? Math.Round(duration) : 0);
+}
+
 /// <summary>
 /// Zaman damgalı şarkı sözleri. Yalnızca kullanıcı ayarlardan açtığında, çalan parçanın sanatçı/ad/süre bilgisiyle
 /// herkese açık LRCLIB hizmetine sorgu gönderir. Hesap, anahtar veya kişisel veri kullanılmaz.
 /// </summary>
-internal static class Lyrics
+internal sealed class Lyrics(HttpClient? client = null)
 {
     private static readonly HttpClient Client = CreateClient();
-    private static readonly Dictionary<string, IReadOnlyList<LyricLine>> Cache = new();
+    private readonly Dictionary<LyricKey, IReadOnlyList<LyricLine>> cache = new();
+    private readonly Queue<LyricKey> order = new();
+    private const int Capacity = 64;
     private static readonly Regex Stamp = new(@"\[(\d+):(\d+(?:\.\d+)?)\]", RegexOptions.Compiled);
 
     private static HttpClient CreateClient()
@@ -28,30 +36,37 @@ internal static class Lyrics
         return client;
     }
 
-    internal static async Task<IReadOnlyList<LyricLine>> FindAsync(string artist, string title, double duration, CancellationToken cancel)
+    // null: geçici hata, boş liste: hizmette senkron söz yok.
+    internal async Task<IReadOnlyList<LyricLine>?> FindAsync(LyricKey key, CancellationToken cancel)
     {
-        string key = $"{artist}\n{title}";
-        if (Cache.TryGetValue(key, out var cached)) return cached;
+        cancel.ThrowIfCancellationRequested();
+        if (cache.TryGetValue(key, out var cached)) return cached;
         IReadOnlyList<LyricLine> lines = [];
         try
         {
-            string url = "https://lrclib.net/api/get?artist_name=" + Uri.EscapeDataString(artist) +
-                "&track_name=" + Uri.EscapeDataString(title) +
-                (duration > 0 ? "&duration=" + Math.Round(duration).ToString(CultureInfo.InvariantCulture) : "");
-            using var response = await Client.GetAsync(url, cancel);
+            string url = "https://lrclib.net/api/get?artist_name=" + Uri.EscapeDataString(key.Artist) +
+                "&track_name=" + Uri.EscapeDataString(key.Title) +
+                (key.Seconds > 0 ? "&duration=" + key.Seconds.ToString(CultureInfo.InvariantCulture) : "");
+            using var response = await (client ?? Client).GetAsync(url, cancel);
             if (response.IsSuccessStatusCode)
             {
                 using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancel));
                 if (json.RootElement.TryGetProperty("syncedLyrics", out var synced) && synced.ValueKind == JsonValueKind.String)
                     lines = Parse(synced.GetString() ?? "");
             }
+            else if (response.StatusCode != System.Net.HttpStatusCode.NotFound) return null;
         }
-        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
         {
-            if (cancel.IsCancellationRequested) throw new OperationCanceledException(cancel);
-            return [];
+            cancel.ThrowIfCancellationRequested();
+            return null;
         }
-        Cache[key] = lines;
+        cancel.ThrowIfCancellationRequested();
+        if (cache.TryAdd(key, lines))
+        {
+            order.Enqueue(key);
+            if (order.Count > Capacity) cache.Remove(order.Dequeue());
+        }
         return lines;
     }
 

@@ -1213,6 +1213,7 @@ internal static class SelfTest
             Require(window.SideGrip.IsVisible && window.Width == 44, "Yan kenarda tutamağa döner");
             Require(CapsuleWindow.FormatTime(90061.8) == "25:01:01" && CapsuleWindow.FormatTime(3599.9) == "59:59"
                 && CapsuleWindow.FormatTime(double.NaN) == "0:00", "Uzun kayıtlarda toplam saat korunur");
+            await CheckLyricCache();
             Require(Lyrics.Parse("[99999999999999:20]Hatalı\n[00:65]Hatalı\n[01:04.25]Doğru") is [{ Seconds: 64.25, Text: "Doğru" }],
                 "Bozuk zaman damgaları geçerli söz satırını engellemez");
             LyricLine[] repeated = [new(1, "A"), new(1, "B"), new(3, " "), new(5, "C")];
@@ -1674,6 +1675,47 @@ internal static class SelfTest
         };
         return ComponentDispatcher.RaiseThreadMessage(ref message);
     }
+    private sealed class LyricHandler : System.Net.Http.HttpMessageHandler
+    {
+        internal int Calls;
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,
+            System.Threading.CancellationToken cancellationToken)
+        {
+            Calls++;
+            string time = request.RequestUri!.Query.Contains("duration=240") ? "Uzun" : "Kısa";
+            return Task.FromResult(new System.Net.Http.HttpResponseMessage(Calls switch
+            {
+                1 => System.Net.HttpStatusCode.ServiceUnavailable,
+                4 => System.Net.HttpStatusCode.NotFound,
+                _ => System.Net.HttpStatusCode.OK
+            }) { Content = new System.Net.Http.StringContent(System.Text.Json.JsonSerializer.Serialize(new { syncedLyrics = "[00:01]" + time })) });
+        }
+    }
+
+    private static async Task CheckLyricCache()
+    {
+        var handler = new LyricHandler();
+        using var client = new System.Net.Http.HttpClient(handler);
+        var lyrics = new Lyrics(client);
+        var song = LyricKey.From("A", "B", 180.1);
+        Require(await lyrics.FindAsync(song, default) is null
+            && await lyrics.FindAsync(song, default) is [{ Text: "Kısa" }]
+            && await lyrics.FindAsync(LyricKey.From("A", "B", 180.2), default) is [{ Text: "Kısa" }]
+            && await lyrics.FindAsync(song with { Seconds = 240 }, default) is [{ Text: "Uzun" }]
+            && handler.Calls == 3, "Geçici hata yeniden denenir, süre farklıysa sözler karışmaz");
+        var missing = song with { Title = "C" };
+        Require(await lyrics.FindAsync(missing, default) is [] && await lyrics.FindAsync(missing, default) is []
+            && handler.Calls == 4, "Bulunamayan sözler için istek tekrarlanmaz");
+        for (int i = 0; i < 64; i++) await lyrics.FindAsync(song with { Title = i.ToString() }, default);
+        Require(await lyrics.FindAsync(song, default) is [{ Text: "Kısa" }] && handler.Calls == 69, "Eski sözler bellekten çıkar");
+        try
+        {
+            await lyrics.FindAsync(song, new System.Threading.CancellationToken(true));
+            Require(false, "İptal edilen sorgu önbellekten dönmemeli");
+        }
+        catch (OperationCanceledException) { }
+    }
+
     private static bool Gesture(ShakeSensitivity sensitivity, int distance, int rise, int milliseconds)
     {
         var detector = new MouseShake();

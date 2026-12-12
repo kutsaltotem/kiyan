@@ -37,6 +37,8 @@ internal static partial class Loc
         ["Sonraki medya kaynağı"] = "Next media source", ["Windows medya oturumları arasında geç"] = "Switch between Windows media sessions",
         ["Kaynak"] = "Source", ["Oturum yok"] = "No session", ["Çıkış sinyali"] = "Output signal", ["Çıkış algılanmadı"] = "No output detected",
         ["Şarkı sözü"] = "Lyric", ["Varsayılan ses çıkışının sinyal seviyesi"] = "Signal level of the default audio output",
+        ["Sözleri yeniden yükle"] = "Retry loading lyrics", ["Sözler yüklenemedi"] = "Couldn’t load lyrics",
+        ["Bu parça için senkron söz bulunamadı"] = "No synced lyrics for this track", ["Senkron sözler · LRCLIB"] = "Synced lyrics · LRCLIB",
         ["Karışık çal"] = "Shuffle", ["Tekrar"] = "Repeat", ["Parçayı tekrarla"] = "Repeat track", ["Listeyi tekrarla"] = "Repeat list",
         ["Parça konumu"] = "Track position", ["Oynatmayı durdur"] = "Stop playback", ["Durdur"] = "Stop", ["Önceki"] = "Previous",
         ["Sonraki"] = "Next", ["Oynat"] = "Play", ["Duraklat"] = "Pause", ["Ses · tekerlekle ayarla"] = "Volume · scroll to adjust",

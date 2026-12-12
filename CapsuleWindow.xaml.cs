@@ -276,6 +276,17 @@ public partial class CapsuleWindow : Window
             return item;
         }
 
+        if (lyricFailed && preferences.Lyrics && lyricKey is { } failedKey)
+        {
+            var retry = new MenuItem { Header = Loc.T("Sözleri yeniden yükle") };
+            retry.Click += (_, _) =>
+            {
+                if (!lyricFailed || !preferences.Lyrics || lyricKey != failedKey || lastTrack is null) return;
+                ClearLyrics();
+                TrackLyrics(lastTrack);
+            };
+            menu.Items.Add(retry);
+        }
         if (track.Shuffle is bool shuffle)
             menu.Items.Add(Option("Karışık çal", shuffle, shuffle ? MediaAction.ShuffleOff : MediaAction.ShuffleOn));
         if (track.Repeat is { } repeat)

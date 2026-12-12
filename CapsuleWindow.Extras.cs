@@ -15,7 +15,9 @@ public partial class CapsuleWindow
     private PetWindow? pet;
     private readonly Dictionary<string, TaskbarWindow> taskbars = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<LyricLine> lyricLines = [];
-    private string? lyricKey;
+    private readonly Lyrics lyrics = new();
+    private LyricKey? lyricKey;
+    private bool lyricFailed;
     private CancellationTokenSource? lyricRequest;
     private string? currentLyric;
 
@@ -139,6 +141,7 @@ public partial class CapsuleWindow
         lyricRequest = null;
         lyricTimer.Stop();
         lyricKey = null;
+        lyricFailed = false;
         lyricLines = [];
         currentLyric = null;
         LyricText.ToolTip = null;
@@ -157,30 +160,39 @@ public partial class CapsuleWindow
         if (IsDemo) { UpdateLyric(); return; }
         // Track.Detail çevrilmemiş ham değerdir; Loc.T ile karşılaştırmak İngilizcede yer tutucuyu sanatçı sanıyordu.
         string artist = track.Detail == TrackChange.NoArtistDetail ? "" : track.Detail;
-        string key = artist + "\n" + track.Title;
+        // Canlı yayının sürekli büyüyen süresini her yenilemede yeniden sorgulama.
+        var key = LyricKey.From(artist, track.Title, track.CanSeek ? track.Duration : 0);
         if (key == lyricKey) { UpdateLyric(); return; }
+        ClearLyrics();
         lyricKey = key;
-        lyricLines = [];
-        currentLyric = null;
-        LyricText.Text = "";
-        lyricRequest?.Cancel();
-        if (artist.Length == 0) { lyricTimer.IsEnabled = false; return; }
+        if (artist.Length == 0) return;
         var request = lyricRequest = new CancellationTokenSource();
-        _ = LoadLyricsAsync(artist, track.Title, track.Duration, key, request.Token);
+        _ = LoadLyricsAsync(key, request);
     }
 
-    private async System.Threading.Tasks.Task LoadLyricsAsync(string artist, string title, double duration, string key, CancellationToken cancel)
+    private async System.Threading.Tasks.Task LoadLyricsAsync(LyricKey key, CancellationTokenSource request)
     {
         try
         {
-            var lines = await Lyrics.FindAsync(artist, title, duration, cancel);
-            if (cancel.IsCancellationRequested || key != lyricKey) return;
+            var lines = await lyrics.FindAsync(key, request.Token);
+            if (request.IsCancellationRequested || key != lyricKey) return;
+            lyricFailed = lines is null;
+            if (lines is null)
+            {
+                LyricText.ToolTip = Loc.T("Sözler yüklenemedi");
+                return;
+            }
             lyricLines = lines;
             LyricText.ToolTip = lines.Count == 0 ? Loc.T("Bu parça için senkron söz bulunamadı") : Loc.T("Senkron sözler · LRCLIB");
             lyricTimer.IsEnabled = preferences.Lyrics && lines.Count > 0;
             UpdateLyric();
         }
         catch (OperationCanceledException) { }
+        finally
+        {
+            if (lyricRequest == request) lyricRequest = null;
+            request.Dispose();
+        }
     }
 
     internal void UpdateLyric()
