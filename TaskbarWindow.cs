@@ -46,6 +46,7 @@ internal sealed class TaskbarWindow : Window
     private IntPtr handle;
     private bool appBar;
     private string? lastSignature;
+    private readonly Dictionary<IntPtr, (Button Button, int Count)> appTargets = new();
     private ContextMenu? windowChooser;
     internal bool Offscreen { get; init; }
 
@@ -146,12 +147,21 @@ internal sealed class TaskbarWindow : Window
         if (windowChooser is { IsOpen: true }) return;
         var windows = TopWindows(p.TaskbarAllScreens ? screen : null);
         IntPtr foreground = Native.Foreground;
-        string signature = string.Join("|", windows.Select(w => w.Handle + (w.Handle == foreground ? "*" : "")));
-        if (signature == lastSignature) return;
+        string signature = string.Join("|", windows.Select(w => $"{w.Handle}/{w.ProcessId}" + (w.Handle == foreground ? "*" : "")));
+        if (signature == lastSignature)
+        {
+            // Sekme veya belge adı değiştiğinde düğmenin odağını ve açık önizlemeyi koru.
+            foreach (var window in windows)
+                if (appTargets.TryGetValue(window.Handle, out var entry)
+                    && UpdateCaption(entry.Button, window, entry.Count, p.TaskbarPreviews))
+                    preview?.UpdateCaption(window.Handle, window.Title);
+            return;
+        }
         lastSignature = signature;
         previewDelay?.Stop();
         preview?.Close();
         preview = null;
+        appTargets.Clear();
         apps.Children.Clear();
         foreach (var group in windows.GroupBy(w => w.Process))
             apps.Children.Add(AppButton(group.ToList(), foreground, vertical));
@@ -187,6 +197,16 @@ internal sealed class TaskbarWindow : Window
         }
     }
 
+    internal static bool UpdateCaption(Button button, OpenWindow window, int count, bool previews)
+    {
+        if (button.Tag is OpenWindow previous && previous.Title == window.Title && previous.Handle == window.Handle) return false;
+        button.Tag = window;
+        string label = count > 1 ? $"{window.Title} (+{count - 1})" : window.Title;
+        button.ToolTip = previews ? null : label;
+        AutomationProperties.SetName(button, label);
+        return true;
+    }
+
     private FrameworkElement AppButton(List<OpenWindow> group, IntPtr foreground, bool vertical)
     {
         bool active = group.Any(item => item.Handle == foreground);
@@ -207,9 +227,9 @@ internal sealed class TaskbarWindow : Window
         cell.Children.Add(plate);
         cell.Children.Add(image);
         cell.Children.Add(dot);
-        var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(1),
-            ToolTip = host.Preferences.TaskbarPreviews ? null : group.Count > 1 ? $"{first.Title} (+{group.Count - 1})" : first.Title };
-        AutomationProperties.SetName(button, group.Count > 1 ? $"{first.Title} (+{group.Count - 1})" : first.Title);
+        var button = new Button { Content = cell, Template = Bare(), Cursor = Cursors.Hand, Margin = new Thickness(1) };
+        appTargets[first.Handle] = (button, group.Count);
+        UpdateCaption(button, first, group.Count, host.Preferences.TaskbarPreviews);
         if (group.Count > 1)
         {
             var menu = new ContextMenu();
@@ -246,7 +266,7 @@ internal sealed class TaskbarWindow : Window
                 zoom.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
                 zoom.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
             }
-            SchedulePreview(button, first);
+            SchedulePreview(button);
         };
         button.MouseLeave += (_, _) =>
         {
@@ -275,7 +295,7 @@ internal sealed class TaskbarWindow : Window
         return button;
     }
 
-    private void SchedulePreview(FrameworkElement anchor, OpenWindow window)
+    private void SchedulePreview(FrameworkElement anchor)
     {
         if (!host.Preferences.TaskbarPreviews) return;
         previewDelay?.Stop();
@@ -283,7 +303,7 @@ internal sealed class TaskbarWindow : Window
         previewDelay.Tick += (_, _) =>
         {
             previewDelay?.Stop();
-            if (!anchor.IsMouseOver || !anchor.IsVisible || PresentationSource.FromVisual(anchor) is null) return;
+            if (anchor.Tag is not OpenWindow window || !anchor.IsMouseOver || !anchor.IsVisible || PresentationSource.FromVisual(anchor) is null) return;
             preview?.Close();
             preview = new PreviewWindow(window.Handle, window.Title);
             var bounds = new Rect(anchor.PointToScreen(new Point()), anchor.PointToScreen(new Point(anchor.ActualWidth, anchor.ActualHeight)));
@@ -545,6 +565,11 @@ internal sealed class PreviewWindow : Window
             DwmSetWindowAttribute(own, 33, ref round, sizeof(int));
         };
         Closed += (_, _) => { if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail); };
+    }
+
+    internal void UpdateCaption(IntPtr window, string title)
+    {
+        if (target == window && Content is TextBlock label) label.Text = title;
     }
 
     internal void ShowNear(Rect anchor, System.Drawing.Rectangle work, DockEdge edge, double dpi)

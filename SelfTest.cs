@@ -1451,6 +1451,12 @@ internal static class SelfTest
                 && TaskbarWindow.GroupTarget([winB, winA, winC], winB.Handle) == winC
                 && TaskbarWindow.GroupTarget([winC], winC.Handle) == winC,
                 "Görev çubuğu odak sırası değişse de tüm grup pencerelerine ulaşır");
+            var taskButton = new Button();
+            Require(TaskbarWindow.UpdateCaption(taskButton, winA, 3, false)
+                && !TaskbarWindow.UpdateCaption(taskButton, winA, 3, false)
+                && TaskbarWindow.UpdateCaption(taskButton, winA with { Title = "Belge 2" }, 3, false)
+                && AutomationProperties.GetName(taskButton) == "Belge 2 (+2)" && taskButton.ToolTip is "Belge 2 (+2)",
+                "Pencere değişmeden başlık yenilenince seçilecek belgenin adı güncellenir");
             var chooser = new ContextMenu();
             IntPtr chosenWindow = IntPtr.Zero;
             TaskbarWindow.PopulateChooser(chooser, [winC, winA, winB with { Title = "B_2" }], winC.Handle, item => chosenWindow = item.Handle);
