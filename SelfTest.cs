@@ -592,6 +592,17 @@ internal static class SelfTest
                 && window.ClipSearch.Text == "", "Ekleme, sabit kart yerine filtre dışında kalan yeni kaydı gösterir");
             Click(window.ClipCopy);
             Require(demoClipboard.Content?.Text == "Yeni seçim", "Eklenen kayıt doğru kopyalanır");
+            string longNote = new string('a', 400) + "\r\nToplantı gündemi";
+            demoClipboard.Content = ClipEntry.FromText(longNote);
+            Click(window.ClipAdd);
+            window.ClipSearch.Text = "gündem";
+            Require(window.ClipList.Items.Count == 1 && window.ClipList.SelectedItem is ClipEntry note
+                && note.Text == longNote && window.ClipCount.Text == "1 kayıt · 7 toplam",
+                "Pano araması ilk satır ve kart önizlemesi dışındaki metni de bulur");
+            window.ClipFilter.SelectedIndex = (int)ClipKind.Code + 1;
+            Require(window.ClipList.Items.Count == 0, "Metin araması kategori filtresini korur");
+            window.ClipSearch.Clear();
+            window.ClipFilter.SelectedIndex = 0;
             Click(window.ClipClear);
             Require(demoShelf.Entries.Count == 0 && !File.Exists(shelfFile), "Raf temizleme, şifreli dosya kaldırıldı");
             results.Add("Pano: Beş kategori, tekrar kaydının önlenmesi, filtre, kopyalama, görsel taşıma nesnesi, sentetik değişiklik algılama, geçmiş dışı işareti, DPAPI yaz/oku ve temizleme geçti. Sistem panosuna erişilmedi.");

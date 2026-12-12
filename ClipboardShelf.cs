@@ -46,7 +46,16 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
         _ => "METİN"
     });
     [JsonIgnore] public string Preview => Kind == ClipKind.File && Text is { } file ? System.IO.Path.GetFileName(file.TrimEnd('\\'))
-        : Text?.Trim().Split('\n', 2)[0].TrimEnd() ?? "Pano görseli";
+        : Text?.Trim().Split('\n', 2)[0].TrimEnd() ?? Loc.T("Pano görseli");
+
+    // Dosya içeriğine veya klasör yoluna bakmadan yalnız görünen adı ara.
+    internal bool MatchesSearch(string query)
+    {
+        if (query.Length == 0) return true;
+        string value = Kind == ClipKind.File ? Preview : Text ?? Preview;
+        return value.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || (Kind == ClipKind.Image && "Pano görseli".Contains(query, StringComparison.CurrentCultureIgnoreCase));
+    }
 
     /// <summary>Dosya Tepsisi kaydı: dosya kopyalanmaz, yalnız yolu tutulur.</summary>
     internal static ClipEntry? FromFile(string path) =>

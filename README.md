@@ -39,7 +39,7 @@ Bildirim alanındaki Kiyan simgesine sol tıklamak Ayarlar'ı açar. Sağ tık m
 ## Zaman, Pano, Hızlı Başlat
 
 - **Zaman**: *Zamanlayıcı / Kronometre* anahtarı, büyük vurgu renkli sayaç, 1/5/15/25 dk hazır süreleri, yuvarlak başlat/duraklat, tur ve sıfırla düğmeleri. Kronometre 50 tura kadar milisaniyeli kayıt tutar. Liste başlığındaki **Toplam** düğmesiyle her turun kendi süresini görebilirsin. **Tur süresi** düğmesi toplam süreye döner. Geri sayım bitince Windows bildirim sesi çalar (kapatılabilir).
-- **Pano**: Tümü / Metin / Bağlantı / Kod / Renk / Görsel filtre çipleri, kayıt kartları ve ekle / kopyala / sil / rafı temizle düğmeleri. Kayıtlar sürüklenebilir. Otomatik kayıt başlangıçta kapalıdır; açıkken kayıtlar Windows hesabına bağlı olarak şifrelenir. En fazla kayıt sayısı 10, 20 veya 50 olabilir. Windows pano geçmişinden hariç tutulmuş içerik atlanır.
+- **Pano**: Tümü / Metin / Bağlantı / Kod / Renk / Görsel filtre çipleri, kayıt kartları ve ekle / kopyala / sil / rafı temizle düğmeleri. Kayıtlar sürüklenebilir. Arama, seçili kategorideki notların ve kodların tüm satırlarını tarar. Dosyalarda yalnız ad aranır. Otomatik kayıt başlangıçta kapalıdır; açıkken kayıtlar Windows hesabına bağlı olarak şifrelenir. En fazla kayıt sayısı 10, 20 veya 50 olabilir. Windows pano geçmişinden hariç tutulmuş içerik atlanır.
 - **Hızlı Başlat**: Üç yuvaya uygulama (`.exe`, `.lnk`) veya klasör eklenir; uygulama simgeleriyle gösterilir ve medya sekmesinin sol altında da görünür. Boş yuvadaki **+** ile ekle, dolu yuvada kalem rozetiyle veya sağ tıkla düzenle.
 
 ## Ayarlar penceresi
