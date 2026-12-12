@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
+using Screen = System.Windows.Forms.Screen;
 
 namespace Kiyan;
 
@@ -12,8 +13,7 @@ public partial class CapsuleWindow
     private readonly DispatcherTimer lyricTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(300) };
     private DesktopClockWindow? desktopClock;
     private PetWindow? pet;
-    private readonly List<TaskbarWindow> taskbars = [];
-    private string taskbarScreens = "";
+    private readonly Dictionary<string, TaskbarWindow> taskbars = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<LyricLine> lyricLines = [];
     private string? lyricKey;
     private CancellationTokenSource? lyricRequest;
@@ -40,11 +40,44 @@ public partial class CapsuleWindow
             lyricRequest?.Cancel();
             desktopClock?.Close();
             pet?.Close();
-            foreach (var bar in taskbars.ToArray()) bar.Close();
+            foreach (var bar in taskbars.Values) bar.Close();
         };
     }
 
     private WelcomeWindow? welcome;
+
+    internal static bool WantsTaskbar(bool enabled, bool allScreens, bool primary) =>
+        enabled && (allScreens || primary);
+
+    private void SyncTaskbars(bool applyPreferences = false)
+    {
+        if (closing || test || !preferences.Taskbar && taskbars.Count == 0) return;
+        var screens = Screen.AllScreens;
+        // Ekran sürücüsü yenilenirken geçici boş listeyle çalışan çubukları kapatma.
+        if (preferences.Taskbar && !screens.Any(screen => screen.Primary)) return;
+        bool Wanted(Screen screen) => WantsTaskbar(preferences.Taskbar, preferences.TaskbarAllScreens, screen.Primary);
+        if (preferences.Taskbar && !applyPreferences && taskbars.Count == (preferences.TaskbarAllScreens ? screens.Length : 1)
+            && Array.TrueForAll(screens, screen => !Wanted(screen) || taskbars.ContainsKey(screen.DeviceName))) return;
+        foreach (var name in taskbars.Keys.Where(name => !screens.Any(screen =>
+            Wanted(screen) && StringComparer.OrdinalIgnoreCase.Equals(name, screen.DeviceName))).ToArray())
+        {
+            taskbars.Remove(name, out var old);
+            old?.Close();
+        }
+        foreach (var screen in screens)
+        {
+            if (!Wanted(screen)) continue;
+            if (taskbars.TryGetValue(screen.DeviceName, out var existing))
+            {
+                if (applyPreferences) existing.Apply();
+                continue;
+            }
+            var bar = new TaskbarWindow(new SettingsHost(this), screen, MediaSnapshot,
+                () => Dispatcher.BeginInvoke(new Action(async () => await ChangeAsync(() => media.SendAsync(MediaAction.Toggle)))));
+            taskbars.Add(screen.DeviceName, bar);
+            bar.Show();
+        }
+    }
 
     private void ApplyExtras()
     {
@@ -69,24 +102,7 @@ public partial class CapsuleWindow
         }
         else desktopClock?.Close();
 
-        // Özel görev çubuğu
-        var screens = !preferences.Taskbar || test ? [] : preferences.TaskbarAllScreens
-            ? System.Windows.Forms.Screen.AllScreens : new[] { System.Windows.Forms.Screen.PrimaryScreen! };
-        string wanted = string.Join("|", screens.Select(screen => screen.DeviceName));
-        if (wanted != taskbarScreens)
-        {
-            foreach (var bar in taskbars.ToArray()) bar.Close();
-            taskbars.Clear();
-            taskbarScreens = wanted;
-            foreach (var screen in screens)
-            {
-                var bar = new TaskbarWindow(new SettingsHost(this), screen, MediaSnapshot,
-                    () => Dispatcher.BeginInvoke(new Action(async () => await ChangeAsync(() => media.SendAsync(MediaAction.Toggle)))));
-                taskbars.Add(bar);
-                bar.Show();
-            }
-        }
-        else foreach (var bar in taskbars) bar.Apply();
+        SyncTaskbars(applyPreferences: true);
 
         // Sanal arkadaş
         if (preferences.Pet != PetKind.None)

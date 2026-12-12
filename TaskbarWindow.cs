@@ -78,7 +78,7 @@ internal sealed class TaskbarWindow : Window
             SetWindowLongW(handle, -20, style | 0x80 | 0x08000000);
         };
         Loaded += (_, _) => { Apply(); refresh.Start(); };
-        Closed += (_, _) => { refresh.Stop(); preview?.Close(); RemoveAppBar(); };
+        Closed += (_, _) => { refresh.Stop(); previewDelay?.Stop(); preview?.Close(); RemoveAppBar(); };
         SizeChanged += (_, _) => Place();
     }
 

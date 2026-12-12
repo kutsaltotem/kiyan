@@ -1216,6 +1216,9 @@ internal static class SelfTest
             window.ClearNotice();
             Require(BluetoothBattery.Core("Kulaklık (AirPods Pro) Stereo") == "AirPods Pro" && BluetoothBattery.Core("WH-1000XM4") == "WH-1000XM4",
                 "Bluetooth cihaz adı ayıklama");
+            Require(!CapsuleWindow.WantsTaskbar(false, true, true) && !CapsuleWindow.WantsTaskbar(true, false, false)
+                && CapsuleWindow.WantsTaskbar(true, false, true) && CapsuleWindow.WantsTaskbar(true, true, false),
+                "Görev çubuğu yalnız etkin ve istenen ekranlara bağlanır");
             var openWindows = TaskbarWindow.TopWindows();
             Require(openWindows.All(w => w.Handle != IntPtr.Zero && w.Title.Length > 0), "Açık pencere listesi salt okunur okundu");
             window.SetPreferences(new(Taskbar: false, TaskbarMedia: true));

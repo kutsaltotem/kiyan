@@ -151,7 +151,7 @@ public partial class CapsuleWindow : Window
         audioTimer.Tick += (_, _) => RefreshAudio();
         peakTimer.Tick += (_, _) => RefreshPeak();
         timerRefresh.Tick += (_, _) => RefreshTimer();
-        placementTimer.Tick += (_, _) => { UpdateVisibilityHotkey(); PlaceAndCheck(); };
+        placementTimer.Tick += (_, _) => { UpdateVisibilityHotkey(); SyncTaskbars(); PlaceAndCheck(); };
         pointerTimer.Tick += (_, _) => CheckPointer();
         clipTimer.Tick += (_, _) => PollClipboard();
         mediaTimer.Tick += async (_, _) => await RefreshAsync();

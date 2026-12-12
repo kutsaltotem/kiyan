@@ -50,3 +50,7 @@ Hazırlık: `paket\Kiyan.exe --demo` (sentetik medya, gerçek oturuma komut gön
 2. Panel açıkken 1280 piksel genişliğinde aynı ölçekli bir ekrana geç. Kart düzenine geçildiğini ve iki uçtaki kontrollerin erişilebilir kaldığını doğrula. İlk ekrana dönünce geniş düzen geri gelmeli. Geniş ada tercihini elle kapatınca iki ekranda da kart kalmalı.
 3. Sekme çubuğunu gizle, Zaman sekmesini kapat. Klavye modunu başlat. Medya içinden Ctrl+Tab ile Pano'ya, Ctrl+Shift+Tab ile Medya'ya dön. Tab ile odak göstergesini, Ekran Okuyucusu ile hedefin adını kontrol et. Esc ile önceki pencereye dön.
 4. Bir oynatıcıda müzik başlat. Parça değişimi sırasında oynatıcıyı kapatıp yeniden aç. Başlık, kapak ve komutların yeni oturuma ait olduğunu doğrula. Tam ekranda gizleme açıkken FC27'ye geç ve geri dön. Kapsül oyunun üzerine çıkmamalı, dönüşte klavye odağını almamalı.
+
+### Görev çubuğu ve monitör değişimi
+
+Test kopyasında özel görev çubuğunu aç, tüm ekranları seç. İkinci ekranı bağla, çıkar ve yeniden bağla. Her bağlı ekranda tek çubuk görünmeli. İkinci ekranda bir önizleme beklerken bağlantıyı kes ve masaüstünde sahipsiz önizleme kalmadığını kontrol et. Yalnız ana ekranı seçip Windows'ta ana ekranı değiştir. Ayarlar penceresini açmadan çubuğun yeni ana ekrana geçmesini bekle. Özelliği kapatıp tekrar ekran bağlandığında çubuk belirmediğini doğrula.
