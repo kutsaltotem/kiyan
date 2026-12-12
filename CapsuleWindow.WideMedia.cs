@@ -164,13 +164,17 @@ public partial class CapsuleWindow
         DashLaunchEmpty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    private LiveActivity[]? renderedActivities;
+
     /// <summary>4) Sekme satırında etkinlik etiketleri (geniş adada); tıklanınca etkinliğin eylemi çalışır.</summary>
     private void RenderActivityStrip()
     {
         bool wide = wideMediaApplied;
-        ActivityStrip.Children.Clear();
-        if (wide)
-            foreach (var activity in activities.Values.OrderByDescending(a => a.Priority).Take(4))
+        if (!ReferenceEquals(renderedActivities, orderedActivities))
+        {
+            renderedActivities = orderedActivities;
+            ActivityStrip.Children.Clear();
+            foreach (var activity in orderedActivities.Take(4))
             {
                 string brush = activity.Tone switch { ActivityTone.Danger => "Danger", ActivityTone.Warning => "Warning", _ => "Accent" };
                 var icon = new System.Windows.Shapes.Path
@@ -195,6 +199,7 @@ public partial class CapsuleWindow
                 if (click is not null) chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; click(); };
                 ActivityStrip.Children.Add(chip);
             }
+        }
         bool mediaShown = MediaPane.Visibility == Visibility.Visible;
         ActivityStrip.Visibility = wide && mediaShown && ActivityStrip.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // Medya sekmesinde “Medya” yazısı tekrar; yalnız diğer sekmelerde başlık kalır.

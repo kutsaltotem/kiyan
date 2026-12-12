@@ -1002,7 +1002,14 @@ internal static class SelfTest
                 "Boşta ağ gecikmesi etkinliği başlıkta");
             window.ApplySteamJob(new("1", "Deneme Oyunu", 3L << 30, 6L << 30, true));
             Require(window.Activities.Count == 2 && window.TopActivity?.Id == "network", "İki etkinlik ve öncelik");
+            var firstActivityChip = window.ActivityStrip.Children[0];
+            window.RefreshTimer();
+            Require(ReferenceEquals(firstActivityChip, window.ActivityStrip.Children[0])
+                && AutomationProperties.GetName(firstActivityChip).Contains("220 ms"),
+                "Saat yenilenirken canlı etkinlik düğümleri korunur");
             window.ApplyNetwork(internetOk: true, latency: 12);
+            Require(window.ActivityStrip.Children.Count == 1 && !ReferenceEquals(firstActivityChip, window.ActivityStrip.Children[0]),
+                "Öncelik değişince etkinlik şeridi güncellenir");
             window.ClearActivity("steam:1");
             window.ClearNotice();
             Require(window.Activities.Count == 0 && !window.ActivityChip.IsVisible, "Etkinlikler temizlenir");

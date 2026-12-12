@@ -21,20 +21,21 @@ public partial class CapsuleWindow
     private readonly Dictionary<string, LiveActivity> activities = new();
 
     internal IReadOnlyCollection<LiveActivity> Activities => activities.Values;
-    internal LiveActivity? TopActivity => activities.Values.OrderByDescending(a => a.Priority).ThenBy(a => a.Id).FirstOrDefault();
+    private LiveActivity[] orderedActivities = [];
+    internal LiveActivity? TopActivity => orderedActivities.Length == 0 ? null : orderedActivities[0];
 
     internal void SetActivity(LiveActivity activity)
     {
         if (activities.TryGetValue(activity.Id, out var existing) && existing == activity) return;
         activities[activity.Id] = activity;
-        UpdateHeaderText();
+        ActivitiesChanged();
     }
 
     private static string FirstLine(string text) => text.Split('\n', 2)[0];
 
     internal void ClearActivity(string id)
     {
-        if (activities.Remove(id)) UpdateHeaderText();
+        if (activities.Remove(id)) ActivitiesChanged();
     }
 
     /// <summary>UpdateHeaderText'ten çağrılır: çipi ve erişilebilir metni ayarlar.</summary>
@@ -51,18 +52,30 @@ public partial class CapsuleWindow
     private void RenderActivityChip(bool horizontalCompact, bool headerBusy)
     {
         if (!chipClickHooked) { ActivityChip.PreviewMouseLeftButtonDown += ChipClicked; chipClickHooked = true; }
-        var top = TopActivity;
-        bool chip = top is not null && horizontalCompact && headerBusy;
-        ActivityChip.Visibility = chip ? Visibility.Visible : Visibility.Collapsed;
-        if (top is null) { ActivityChip.ToolTip = null; RenderActivityStrip(); return; }
+        ActivityChip.Visibility = TopActivity is not null && horizontalCompact && headerBusy
+            ? Visibility.Visible : Visibility.Collapsed;
+        RenderActivityStrip();
+    }
+
+    private void ActivitiesChanged()
+    {
+        orderedActivities = activities.Values.OrderByDescending(a => a.Priority).ThenBy(a => a.Id).ToArray();
+        if (TopActivity is not { } top)
+        {
+            ActivityChip.ToolTip = null;
+            ActivityChip.Cursor = null;
+            AutomationProperties.SetName(ActivityChip, "");
+            UpdateHeaderText();
+            return;
+        }
         ActivityIcon.Data = Glyphs.Parse(top.Icon);
         ActivityText.Text = top.Short + (activities.Count > 1 ? $" +{activities.Count - 1}" : "");
         string brush = top.Tone switch { ActivityTone.Danger => "Danger", ActivityTone.Warning => "Warning", _ => "Accent" };
         ActivityIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brush);
         ActivityText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, brush);
-        ActivityChip.ToolTip = string.Join("\n", activities.Values.OrderByDescending(a => a.Priority).Select(a => a.Detail));
+        ActivityChip.ToolTip = string.Join("\n", orderedActivities.Select(a => a.Detail));
         ActivityChip.Cursor = top.Click is null ? null : System.Windows.Input.Cursors.Hand;
         AutomationProperties.SetName(ActivityChip, ActivityChip.ToolTip as string ?? "");
-        RenderActivityStrip();
+        UpdateHeaderText();
     }
 }
