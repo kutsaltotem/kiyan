@@ -178,8 +178,15 @@ internal sealed class ClipboardShelf(string? path)
         Change(list =>
         {
             bool pinned = list.Any(entry => entry.Matches(item) && entry.Pinned);
+            int pinnedCount = list.Count(entry => entry.Pinned);
+            // Yeni kayıt sabitlerin yanına sığmıyorsa eskileri boşuna silme.
+            if (!pinned && (pinnedCount >= MaxItems || list.Sum(entry => entry.Pinned ? entry.Size : 0) + item.Size > MaxBytes))
+            {
+                list.RemoveAll(Expired);
+                return;
+            }
             list.RemoveAll(item.Matches);
-            list.Insert(pinned ? 0 : list.Count(entry => entry.Pinned), item with { Added = item.Added ?? Clock(), Pinned = pinned });
+            list.Insert(pinned ? 0 : pinnedCount, item with { Added = item.Added ?? Clock(), Pinned = pinned });
             list.RemoveAll(Expired);
             while (list.Count > MaxItems || list.Sum(entry => entry.Size) > MaxBytes)
             {

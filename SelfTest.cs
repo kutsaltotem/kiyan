@@ -1162,6 +1162,22 @@ internal static class SelfTest
             window.SetPreferences(new());
             // --- Dynamic Edge ayar eşleşmeleri ---
             var fakeNow = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+            var fullShelf = new ClipboardShelf(null);
+            for (byte index = 0; index < 4; index++)
+            {
+                var data = new byte[1_200_000];
+                data[0] = index;
+                var large = new ClipEntry(ClipKind.Image, null, data);
+                fullShelf.Add(large);
+                fullShelf.TogglePin(large);
+            }
+            fullShelf.Add(ClipEntry.FromText("sakla")!);
+            fullShelf.Add(new ClipEntry(ClipKind.Image, null, new byte[ClipEntry.MaxImage]));
+            Require(fullShelf.Entries.Count == 5 && fullShelf.Entries[^1].Text == "sakla",
+                "Sabitlerin yanına sığmayan görsel önceki notu silmez");
+            fullShelf.Add(new ClipEntry(ClipKind.Image, null, new byte[1_199_999]));
+            Require(fullShelf.Entries.Count == 5 && fullShelf.Entries[^1].Png?.Length == 1_199_999,
+                "Sığabilen görsel yalnız en eski sabitlenmemiş kaydı çıkarır");
             var retentionShelf = new ClipboardShelf(null) { Clock = () => fakeNow, RetentionDays = 7 };
             retentionShelf.Add(ClipEntry.FromText("eski not")!);
             retentionShelf.Add(ClipEntry.FromText("sabit not")!);
