@@ -167,22 +167,15 @@ internal sealed class SettingsWindow : Window
         nav.Children.Clear();
         foreach (var page in pages) nav.Children.Add(NavItem(page));
         content.Children.Clear();
-        string query = Normalize(search.Text);
+        string query = search.Text.Trim();
         if (query.Length > 0)
         {
             content.Children.Add(Heading(Loc.T("Arama sonuçları"), Loc.Language == UiLanguage.English
                 ? $"Settings matching “{search.Text.Trim()}”" : $"“{search.Text.Trim()}” için eşleşen ayarlar"));
             int found = 0;
-            foreach (var page in pages)
+            foreach (var (title, matches) in SearchCards(query))
             {
-                var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                var matches = page.Build().Where(card =>
-                {
-                    string haystack = Normalize((card.Tag as string ?? "") + " " + page.Title);
-                    return terms.All(haystack.Contains);
-                }).ToList();
-                if (matches.Count == 0) continue;
-                content.Children.Add(new TextBlock { Text = Loc.T(page.Title).ToUpper(Loc.Culture), Foreground = Muted, FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 8, 0, 8) });
+                content.Children.Add(new TextBlock { Text = title.ToUpper(Loc.Culture), Foreground = Muted, FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 8, 0, 8) });
                 foreach (var card in matches) { content.Children.Add(card); found++; }
             }
             if (found == 0) content.Children.Add(new TextBlock { Text = Loc.T("Eşleşen ayar yok"), Foreground = Muted, Margin = new Thickness(2, 8, 0, 0) });
@@ -191,6 +184,22 @@ internal sealed class SettingsWindow : Window
         var selected = pages.First(page => page.Id == current);
         content.Children.Add(Heading(Loc.T(selected.Title), Loc.T(selected.Subtitle)));
         foreach (var card in selected.Build()) content.Children.Add(card);
+    }
+
+    internal IEnumerable<(string Title, List<FrameworkElement> Cards)> SearchCards(string query)
+    {
+        var terms = Normalize(query).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var page in pages)
+        {
+            string title = Loc.T(page.Title);
+            string section = Normalize($"{page.Title} {title}");
+            var matches = page.Build().Where(card =>
+            {
+                string haystack = $"{section} {Normalize(card.Tag as string ?? "")}";
+                return terms.All(haystack.Contains);
+            }).ToList();
+            if (matches.Count > 0) yield return (title, matches);
+        }
     }
 
     // ---------- Sayfalar ----------
@@ -726,13 +735,16 @@ internal sealed class SettingsWindow : Window
         {
             Child = grid, Background = CardFill, BorderBrush = CardLine, BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(18, 15, 16, 15), Margin = new Thickness(0, 0, 0, 12),
-            Tag = $"{title} {description} {keywords} {sourceTitle} {sourceDescription}"
+            Tag = $"{title} {description} {keywords} {sourceTitle} {sourceDescription} {control.Tag as string}"
         };
     }
 
+    private static string OptionLabels<T>((string Label, T Value)[] options) =>
+        string.Join(" ", options.Select(option => $"{option.Label} {Loc.T(option.Label)}"));
+
     private FrameworkElement Choices<T>((string Label, T Value)[] options, T selected, Action<T> choose)
     {
-        var wrap = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        var wrap = new WrapPanel { Tag = OptionLabels(options), HorizontalAlignment = HorizontalAlignment.Right };
         foreach (var (label, value) in options)
         {
             bool on = EqualityComparer<T>.Default.Equals(value, selected);
@@ -764,7 +776,7 @@ internal sealed class SettingsWindow : Window
         row.Children.Add(chevron);
         var button = new Button
         {
-            Content = row, Cursor = Cursors.Hand, Template = BoxTemplate(Hover, CardLine), HorizontalAlignment = HorizontalAlignment.Right
+            Tag = OptionLabels(options), Content = row, Cursor = Cursors.Hand, Template = BoxTemplate(Hover, CardLine), HorizontalAlignment = HorizontalAlignment.Right
         };
         AutomationProperties.SetName(button, Loc.T(current));
         button.Click += (_, _) =>

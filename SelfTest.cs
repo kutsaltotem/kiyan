@@ -1267,6 +1267,11 @@ internal static class SelfTest
                 var enSettings = new SettingsWindow(new SettingsHost(englishWindow))
                 { ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000 };
                 enSettings.Show();
+                Require(enSettings.SearchCards("appearance  BLUE").Any(group => group.Title == "Appearance & Themes"
+                    && group.Cards.Any(card => card.Tag is string labels && labels.Contains("Accent Glow Color"))),
+                    "İngilizce sayfa ve seçili olmayan renk birlikte aranır");
+                Require(enSettings.SearchCards("gorunum mavi").Any(group => group.Title == "Appearance & Themes"),
+                    "İngilizce arayüzde Türkçe seçenek adları da bulunur");
                 enSettings.ShowPage("interaction");
                 enSettings.UpdateLayout();
                 await Task.Delay(60);
