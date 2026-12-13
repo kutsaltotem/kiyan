@@ -172,6 +172,7 @@ public partial class CapsuleWindow : Window
         {
             layoutCheck.Stop();
             if (closing || !IsVisible) return;
+            ReturnFromBar();
             EnsureLayoutSize();
             SyncWindowSize();
         };
@@ -760,7 +761,7 @@ public partial class CapsuleWindow : Window
         Animate(WidthProperty, layout.Width, stagger ? 360 : 230, easing: spring);
         Animate(HeightProperty, layout.Height, stagger ? 360 : 230, () =>
         {
-            if (!expanded) Panel.Visibility = Visibility.Collapsed;
+            if (!expanded) { Panel.Visibility = Visibility.Collapsed; ReturnFromBar(); }
         }, spring);
         if (animationsEnabled())
             Panel.BeginAnimation(OpacityProperty, new DoubleAnimation(open ? 1 : 0, TimeSpan.FromMilliseconds(open ? 180 : 95))
@@ -820,7 +821,8 @@ public partial class CapsuleWindow : Window
             && Native.ReadPointer(handle, out var pointer, out _) ? Screen.FromPoint(pointer).DeviceName : null;
         followedDisplay = FollowDisplay(preferences.FollowCursor, expanded, followedDisplay, cursor);
         var screens = Screen.AllScreens;
-        return screens.FirstOrDefault(screen => screen.DeviceName == followedDisplay)
+        return screens.FirstOrDefault(screen => barDisplay is not null && screen.DeviceName == barDisplay)
+            ?? screens.FirstOrDefault(screen => screen.DeviceName == followedDisplay)
             ?? screens.FirstOrDefault(screen => screen.DeviceName == preferences.Monitor)
             ?? Screen.PrimaryScreen ?? screens[0];
     }
@@ -840,6 +842,8 @@ public partial class CapsuleWindow : Window
                 if (expanded && !pinned) Expand(false);
                 Hide();
                 SnapToLayout();
+                // Kapanma animasyonu burada kesilir; şerit için geçilen ekranda takılı kalma.
+                if (!expanded) barDisplay = null;
             }
             PlaceCompanions();
             return;

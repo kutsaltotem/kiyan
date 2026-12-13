@@ -902,7 +902,9 @@ internal static class SelfTest
             Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanma animasyonu tamamlanır");
             Require(BarBridge.FreshId("a1b2|1000", 1200) == "a1b2" && BarBridge.FreshId("a1b2|1000", 1301) is null
                 && BarBridge.FreshId("a1b2|1000", 900) is null && BarBridge.FreshId("../x|1000", 1000) is null
-                && BarBridge.FreshId("a1b2", 1000) is null && BarBridge.FreshId("|1000", 1000) is null, "YASB isteği yalnız taze ve düzgünse kabul edilir");
+                && BarBridge.FreshId("a1b2", 1000) is null && BarBridge.FreshId("|1000", 1000) is null
+                && BarBridge.FreshId("a1|1000|2561,1", 1000) == "a1" && BarBridge.FreshId("a1|1000|x,1", 1000) is null
+                && BarBridge.Origin("a1|1000|-1919,1") == new System.Drawing.Point(-1919, 1) && BarBridge.Origin("a1|1000") is null, "YASB isteği yalnız taze ve düzgünse kabul edilir");
             var barWindow = new Rect(1163, 10, 224, 32);
             Require(CapsuleWindow.InBarStrip(new(1100, 3), barWindow, 0, 720) && !CapsuleWindow.InBarStrip(new(700, 3), barWindow, 0, 720)
                 && !CapsuleWindow.InBarStrip(new(1275, 10), barWindow, 0, 720) && !CapsuleWindow.InBarStrip(new(1275, -1), barWindow, 0, 720),
@@ -927,6 +929,15 @@ internal static class SelfTest
                 "Şeritten açılır, ikinci istek kapatmaz");
             Click(window.Header);
             Require(!window.Header.Expanded, "Şeritten açılan panel başlıktan kapanır");
+            for (int wait = 0; wait < 40 && window.Panel.IsVisible; wait++) await Task.Delay(50);
+            if (System.Windows.Forms.Screen.AllScreens.FirstOrDefault(screen => !screen.Primary) is { } secondScreen)
+            {
+                Require(window.OpenFromBar(secondScreen.Bounds.Location) && window.BarDisplay == secondScreen.DeviceName && window.Header.Expanded,
+                    "İkinci ekranın şeridi paneli o ekranda açar");
+                Click(window.Header);
+                for (int wait = 0; wait < 40 && window.BarDisplay is not null; wait++) await Task.Delay(50);
+                Require(window.BarDisplay is null && !window.Header.Expanded, "Kapanınca kapsül ayarlardaki ekrana döner");
+            }
             window.ToggleOverlayVisibility();
             Require(!window.OpenFromBar() && !window.IsVisible, "F10 ile gizliyken şerit Kiyan'ı açmaz");
             window.ToggleOverlayVisibility();

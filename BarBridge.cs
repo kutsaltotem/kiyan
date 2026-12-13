@@ -44,11 +44,22 @@ internal sealed class BarBridge : IDisposable
 
     internal static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-    /// <summary>“kimlik|unix-ms”: kimlik kısa harf/rakam, zaman taze olmalı.</summary>
+    /// <summary>İsteğin geldiği şeritte bir nokta (“kimlik|zaman|x,y”); yoksa null (birincil ekran).</summary>
+    internal static System.Drawing.Point? Origin(string text)
+    {
+        var parts = text.Trim().Split('|');
+        if (parts.Length != 3) return null;
+        var place = parts[2].Split(',');
+        return place.Length == 2 && int.TryParse(place[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int x)
+            && int.TryParse(place[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int y) ? new(x, y) : null;
+    }
+
+    /// <summary>“kimlik|unix-ms” ya da “kimlik|unix-ms|x,y”: kimlik kısa harf/rakam, zaman taze olmalı.</summary>
     internal static string? FreshId(string text, long now)
     {
         var parts = text.Trim().Split('|');
-        if (parts.Length != 2 || parts[0].Length is 0 or > 40) return null;
+        if (parts.Length is not (2 or 3) || parts[0].Length is 0 or > 40) return null;
+        if (parts.Length == 3 && Origin(text) is null) return null;
         foreach (char letter in parts[0]) if (!char.IsAsciiLetterOrDigit(letter)) return null;
         if (!long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out long sent)) return null;
         return now - sent is >= -50 and <= MaxAge ? parts[0] : null;
