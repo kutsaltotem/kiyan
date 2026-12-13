@@ -79,8 +79,9 @@
         <Setter.Value>
           <ControlTemplate TargetType="ProgressBar">
             <Grid>
-              <Border x:Name="PART_Track" Background="Transparent"/>
-              <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="Transparent"/>
+              <!-- Yalnız ölçü için: boyanmadıklarından genişlik değişimi ayrı bir kare çizdirmez. -->
+              <Border x:Name="PART_Track"/>
+              <Border x:Name="PART_Indicator" HorizontalAlignment="Left"/>
               <local:EqBars Level="{Binding Value, RelativeSource={RelativeSource TemplatedParent}}" Bars="5"
                             BarBrush="{DynamicResource EqBar}"/>
             </Grid>
@@ -313,8 +314,12 @@
     <Grid>
       <Grid.RowDefinitions><RowDefinition x:Name="HeaderRow" Height="44"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Border x:Name="WashViewport" Grid.RowSpan="2" ClipToBounds="True" IsHitTestVisible="False" SizeChanged="WashSizeChanged">
-        <Border x:Name="ArtWash" Visibility="Collapsed" Opacity=".16" Margin="-30">
-          <Border.Effect><BlurEffect Radius="40"/></Border.Effect>
+        <!-- Bulanıklığın sonucu saklanır: ses çubukları her oynadığında yeniden hesaplanmasın. -->
+        <Border>
+          <Border.CacheMode><BitmapCache/></Border.CacheMode>
+          <Border x:Name="ArtWash" Visibility="Collapsed" Opacity=".16" Margin="-30">
+            <Border.Effect><BlurEffect Radius="40"/></Border.Effect>
+          </Border>
         </Border>
       </Border>
       <local:CapsuleHeaderButton x:Name="Header" Click="TogglePanel" AutomationProperties.Name="Kiyan panelini aç veya kapat"

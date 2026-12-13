@@ -24,11 +24,39 @@ internal static class MotionSettings
     }
 }
 
+/// <summary>
+/// Bütün ses çubuklarının ortak saati. Saydam pencerede her çizim masaüstünü de yeniden birleştirir; çubuklar ayrı
+/// saatlerle kendi karelerini üretmesin diye hepsi aynı anda, saniyede 10 kez ilerler. Dinleyen kalmayınca durur.
+/// </summary>
+internal static class EqClock
+{
+    internal const double Step = .1;
+    private static readonly List<Action> listeners = [];
+    private static readonly DispatcherTimer timer = Create();
+
+    internal static int Listeners => listeners.Count;
+    internal static bool Running => timer.IsEnabled;
+
+    private static DispatcherTimer Create()
+    {
+        var created = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromSeconds(Step) };
+        created.Tick += (_, _) => { foreach (var listener in listeners.ToArray()) listener(); };
+        return created;
+    }
+
+    internal static void Set(Action listener, bool active)
+    {
+        if (!active) listeners.Remove(listener);
+        else if (!listeners.Contains(listener)) listeners.Add(listener);
+        timer.IsEnabled = listeners.Count > 0;
+    }
+}
+
 /// <summary>Canlı ses seviyesini birkaç yuvarlak çubukla gösteren küçük ekolayzer.</summary>
 public sealed class EqBars : FrameworkElement
 {
     public static readonly DependencyProperty LevelProperty = DependencyProperty.Register(nameof(Level), typeof(double),
-        typeof(EqBars), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
+        typeof(EqBars), new FrameworkPropertyMetadata(0d));
     public static readonly DependencyProperty BarBrushProperty = DependencyProperty.Register(nameof(BarBrush), typeof(Brush),
         typeof(EqBars), new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty BarsProperty = DependencyProperty.Register(nameof(Bars), typeof(int),
@@ -36,14 +64,16 @@ public sealed class EqBars : FrameworkElement
 
     private static readonly double[] Phases = [0.0, 1.7, 0.6, 2.4, 1.1, 2.9, 0.3];
     private static readonly double[] Speeds = [5.1, 7.3, 6.2, 8.4, 5.7, 6.8, 7.9];
-    private readonly DispatcherTimer pulse = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(70) };
+    private readonly Action advance;
+    private bool pulsing;
     private double time;
 
     public EqBars()
     {
-        pulse.Tick += (_, _) => { time += .07; InvalidateVisual(); };
+        advance = () => { time += EqClock.Step; InvalidateVisual(); };
         MotionSettings.Watch(this, UpdatePulse);
         IsVisibleChanged += (_, _) => UpdatePulse();
+        Unloaded += (_, _) => UpdatePulse(false);
     }
 
     public double Level { get => (double)GetValue(LevelProperty); set => SetValue(LevelProperty, value); }
@@ -53,10 +83,15 @@ public sealed class EqBars : FrameworkElement
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (e.Property == LevelProperty) UpdatePulse();
+        if (e.Property != LevelProperty) return;
+        bool before = pulsing;
+        UpdatePulse();
+        // Çubuklar zaten oynuyorsa yeni seviye bir sonraki karede çizilir; arada fazladan kare üretilmez.
+        if (!before || !pulsing) InvalidateVisual();
     }
 
-    private void UpdatePulse() => pulse.IsEnabled = IsVisible && Level > 0 && SystemParameters.ClientAreaAnimation;
+    private void UpdatePulse() => UpdatePulse(IsVisible && Level > 0 && SystemParameters.ClientAreaAnimation);
+    private void UpdatePulse(bool active) => EqClock.Set(advance, pulsing = active);
 
     protected override void OnRender(DrawingContext drawing)
     {

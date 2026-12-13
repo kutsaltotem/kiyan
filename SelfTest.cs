@@ -388,8 +388,12 @@ internal static class SelfTest
             Require(!window.PeakMeter.IsVisible && window.PeakLabel.Text == "Çıkış algılanmadı", "Eksik aygıt ayrıca gösterilir");
             demoPeak.Value = .62;
             window.RefreshPeak();
+            int eqListeners = EqClock.Listeners;
+            Require(!SystemParameters.ClientAreaAnimation || eqListeners > 0 && EqClock.Running, "Ses çubukları ortak saatle oynar");
             Wheel(window.TabStrip, -120);
             Require(window.TimerPane.IsVisible, "Tekerlek sonraki sekmeye geçti");
+            Require(!SystemParameters.ClientAreaAnimation || EqClock.Listeners == eqListeners - 1 && EqClock.Running == (EqClock.Listeners > 0),
+                "Görünmeyen ses çubuğu ortak saatten ayrılır");
             Require(window.PeakMeter.Value == 0, "Medya sekmesi dışındayken gösterge durur");
             Wheel(window.TabStrip, 120);
             Require(window.MediaPane.IsVisible, "Tekerlek önceki sekmeye geçti");
