@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 
@@ -8,7 +9,8 @@ namespace Kiyan;
 internal interface IClipboard
 {
     uint Sequence { get; }
-    ClipEntry? Read();
+    /// <summary>Panodaki içerik; birden çok dosya kopyalandıysa her dosya ayrı kayıt, yoksa tek kayıt ya da boş.</summary>
+    ClipEntry[] Read();
     void Write(ClipEntry item);
 }
 
@@ -42,16 +44,24 @@ internal sealed class WindowsClipboard : IClipboard
         catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return null; }
     }
 
-    public ClipEntry? Read()
+    public ClipEntry[] Read()
     {
-        if (Exclusions.Length > 0 && IsExcludedOwner(OwnerName())) return null;
+        if (Exclusions.Length > 0 && IsExcludedOwner(OwnerName())) return [];
         var data = Clipboard.GetDataObject();
-        if (data is null || IsExcluded(data)) return null;
+        if (data is null || IsExcluded(data)) return [];
         if (data.GetDataPresent(DataFormats.UnicodeText, autoConvert: false)
             && ClipEntry.FromText(data.GetData(DataFormats.UnicodeText, autoConvert: false) as string) is { } text)
-            return text;
-        return Clipboard.GetImage() is { } image ? ClipEntry.FromImage(image) : null;
+            return [text];
+        if (Clipboard.GetImage() is { } image && ClipEntry.FromImage(image) is { } picture) return [picture];
+        return Files(data);
     }
+
+    internal const int MaxFiles = 10;
+
+    /// <summary>Gezgin'den kopyalanan dosya ve klasörler: içerik okunmaz, yalnız yolları tutulur.</summary>
+    internal static ClipEntry[] Files(IDataObject data) =>
+        data.GetDataPresent(DataFormats.FileDrop, autoConvert: false) && data.GetData(DataFormats.FileDrop, autoConvert: false) is string[] paths
+            ? paths.Take(MaxFiles).Select(ClipEntry.FromFile).OfType<ClipEntry>().ToArray() : [];
 
     internal static bool IsExcluded(IDataObject data)
     {
@@ -92,6 +102,6 @@ internal sealed class DemoClipboard : IClipboard
 {
     internal ClipEntry? Content { get; set; }
     public uint Sequence { get; private set; }
-    public ClipEntry? Read() => Content;
+    public ClipEntry[] Read() => Content is { } item ? [item] : [];
     public void Write(ClipEntry item) { Content = item; Sequence++; }
 }

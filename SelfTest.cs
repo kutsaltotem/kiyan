@@ -831,6 +831,11 @@ internal static class SelfTest
             Require(imageData.GetImage()?.PixelWidth == 1, "Görsel taşıma nesnesi");
             imageData.SetData("CanIncludeInClipboardHistory", new MemoryStream(new byte[4]));
             Require(WindowsClipboard.IsExcluded(imageData), "Pano geçmişine kapalı işaret");
+            string windowsFolder = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            var copiedFiles = new DataObject();
+            copiedFiles.SetData(DataFormats.FileDrop, new[] { windowsFolder, Path.Combine(windowsFolder, "explorer.exe"), @"C:\yok\yok.txt" });
+            Require(WindowsClipboard.Files(copiedFiles) is [{ Kind: ClipKind.File } firstFile, { Kind: ClipKind.File }] && firstFile.Text == windowsFolder
+                && WindowsClipboard.Files(new DataObject("metin")).Length == 0, "Gezgin'den kopyalanan dosya ve klasörler kaydedilir");
             demoClipboard.Write(ClipEntry.FromText("Otomatik kayıt denemesi")!);
             window.PollClipboard();
             window.PollClipboard();

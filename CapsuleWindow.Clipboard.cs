@@ -85,15 +85,21 @@ public partial class CapsuleWindow
         if (sequence == 0 || sequence == lastClipboardSequence) return;
         TryClipboard(() =>
         {
-            var item = clipboard.Read();
+            var items = clipboard.Read();
             if (sequence != clipboard.Sequence) return;
-            if (item is not null)
+            if (items.Length > 0)
             {
-                shelf.Add(item);
+                AddToShelf(items);
                 if (expanded && ClipboardPane.IsVisible) RefreshClips();
             }
             lastClipboardSequence = sequence;
         }, "Pano kaydı alınamadı.");
+    }
+
+    /// <summary>Her kayıt rafın başına girer; ilk dosya en üstte kalsın diye sondan eklenir.</summary>
+    private void AddToShelf(ClipEntry[] items)
+    {
+        for (int i = items.Length - 1; i >= 0; i--) shelf.Add(items[i]);
     }
 
     private void LoadClips()
@@ -147,12 +153,12 @@ public partial class CapsuleWindow
     private void AddClip(object sender, RoutedEventArgs e) => TryClipboard(() =>
     {
         uint sequence = clipboard.Sequence;
-        var item = clipboard.Read();
+        var items = clipboard.Read();
         if (sequence != clipboard.Sequence) { ClipStatus.Text = Loc.T("Pano değişti. Tekrar dene."); return; }
-        if (item is null) { ClipStatus.Text = Loc.T("Panoda kaydedilebilen içerik yok."); return; }
-        shelf.Add(item);
+        if (items.Length == 0) { ClipStatus.Text = Loc.T("Panoda kaydedilebilen içerik yok."); return; }
+        AddToShelf(items);
         lastClipboardSequence = sequence;
-        RevealAddedClip(item, "Rafa eklendi.");
+        RevealAddedClip(items[0], "Rafa eklendi.");
     }, "Pano kaydı alınamadı.");
 
     private void RevealAddedClip(ClipEntry item, string message)
