@@ -878,6 +878,25 @@ internal static class SelfTest
             window.ClipFilter.SelectedIndex = 0;
             Click(window.ClipClear);
             Require(demoShelf.Entries.Count == 0 && !File.Exists(shelfFile), "Raf temizleme, şifreli dosya kaldırıldı");
+            // Dosya kartları: önizleme ya da büyük simge, altında ad ve klasör; renk örneği yazının üstüne binmez.
+            string longFile = Path.Combine(folder, "Aralık ayı toplantı notları ve görev dağılımı son hâli.txt");
+            File.WriteAllText(longFile, "deneme");
+            string pictureFile = Path.Combine(folder, "kiyan-kisayollar.png");
+            demoShelf.Add(ClipEntry.FromText("#95E1C8")!);
+            window.KeepFiles([longFile, pictureFile, windowsFolder]);
+            demoShelf.Reload();
+            Click(window.MediaTab);
+            Click(window.ClipboardTab);
+            var fileClip = ClipEntry.FromFile(pictureFile)!;
+            Require(fileClip.FilePreview is { PixelWidth: > 112, IsFrozen: true } && ClipEntry.FromFile(windowsFolder)!.FilePreview is { PixelWidth: >= 112 }
+                && fileClip.Body == "kiyan-kisayollar.png" && fileClip.Hint == pictureFile && fileClip.Folder == Path.GetFileName(folder),
+                $"Dosya kartı: resimde önizleme, klasörde net simge, ad ve klasör ({fileClip.FilePreview?.PixelWidth}, {ClipEntry.FromFile(windowsFolder)!.FilePreview?.PixelWidth}, {fileClip.Body}, {fileClip.Folder})");
+            await Task.Delay(900);
+            window.UpdateLayout();
+            Require(window.ClipList.Items.Count == 4, "Dosya ve renk kartları rafta");
+            CaptureTheme("kiyan-pano-dosyalar.png");
+            demoShelf.Clear();
+            File.Delete(longFile);
             results.Add("Pano: Beş kategori, tekrar kaydının önlenmesi, filtre, kopyalama, görsel taşıma nesnesi, sentetik değişiklik algılama, geçmiş dışı işareti, DPAPI yaz/oku ve temizleme geçti. Sistem panosuna erişilmedi.");
             Click(window.Header);
             // Yavaş makinede (GitHub Actions) animasyon 320 ms'de bitmeyebilir: en fazla 2 sn bekle. Arada çıkan bir bildirim

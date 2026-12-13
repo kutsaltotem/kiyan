@@ -46,14 +46,37 @@
     <!-- Geniş pano rafı: yatay kartlar -->
     <ItemsPanelTemplate x:Key="ClipRowPanel"><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
     <DataTemplate x:Key="ClipCard">
-      <Grid Width="152" ToolTip="{Binding Preview}">
+      <Grid Width="152" ToolTip="{Binding Hint}">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <TextBlock Text="{Binding MetaLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Seek}" Margin="0,0,0,6"/>
-        <Grid Grid.Row="1" ClipToBounds="True">
-          <TextBlock Text="{Binding Body}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-          <Image Source="{Binding Thumbnail}" Stretch="Uniform" VerticalAlignment="Top" HorizontalAlignment="Left"/>
-        </Grid>
+        <!-- Görsel üstte, yazı altta: hiçbir kartta üst üste binmez. -->
+        <DockPanel x:Name="Content" Grid.Row="1" ClipToBounds="True">
+          <Image x:Name="Picture" DockPanel.Dock="Top" Source="{Binding Thumbnail}" Stretch="Uniform" VerticalAlignment="Top" HorizontalAlignment="Left"
+                 RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock x:Name="Caption" Text="{Binding Body}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+        <DockPanel x:Name="FileContent" Grid.Row="1" Visibility="Collapsed">
+          <TextBlock DockPanel.Dock="Bottom" Text="{Binding Folder}" FontSize="10.5" Foreground="{DynamicResource MutedInk}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock DockPanel.Dock="Bottom" Text="{Binding Preview}" FontSize="11.5" FontWeight="SemiBold" Margin="0,8,0,1" MaxHeight="32"
+                     TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+          <Image x:Name="FilePicture" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="88" VerticalAlignment="Center" HorizontalAlignment="Center"
+                 RenderOptions.BitmapScalingMode="HighQuality"/>
+        </DockPanel>
       </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Kind}" Value="File">
+          <Setter TargetName="Content" Property="Visibility" Value="Collapsed"/>
+          <Setter TargetName="Picture" Property="Source" Value="{x:Null}"/>
+          <Setter TargetName="FileContent" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="FilePicture" Property="Source" Value="{Binding FilePreview, IsAsync=True}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="Color">
+          <Setter TargetName="Picture" Property="Stretch" Value="Fill"/>
+          <Setter TargetName="Picture" Property="Width" Value="152"/>
+          <Setter TargetName="Picture" Property="Height" Value="60"/>
+          <Setter TargetName="Picture" Property="Margin" Value="0,0,0,8"/>
+        </DataTrigger>
+      </DataTemplate.Triggers>
     </DataTemplate>
 
     <!-- Sinyal ölçeri: ProgressBar değerini ekolayzer çubuklarına çevirir -->

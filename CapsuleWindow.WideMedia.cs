@@ -193,7 +193,7 @@ public partial class CapsuleWindow
             ? Loc.T("AC güç")
             : $"%{(int)Math.Round(power.BatteryLifePercent * 100)}" + (power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? " · " + Loc.T("şarjda") : ""));
         var last = shelf.Entries.FirstOrDefault();
-        DashClip.Text = last is null ? Loc.T("Pano boş") : last.Text is { Length: > 0 } text ? text.ReplaceLineEndings(" ") : Loc.T("Görsel");
+        DashClip.Text = last is null ? Loc.T("Pano boş") : last.Kind == ClipKind.File ? last.Preview : last.Text is { Length: > 0 } text ? text.ReplaceLineEndings(" ") : Loc.T("Görsel");
         if (DashLaunch.ItemTemplate is null) DashLaunch.ItemTemplate = QuickLaunch.ItemTemplate;
         if (!ReferenceEquals(DashLaunch.ItemsSource, QuickLaunch.ItemsSource)) DashLaunch.ItemsSource = QuickLaunch.ItemsSource;
         bool any = QuickLaunch.Items.Count > 0;

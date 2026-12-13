@@ -62,7 +62,17 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
         (System.IO.File.Exists(path) || System.IO.Directory.Exists(path)) && path.Length <= MaxText ? new(ClipKind.File, path, null) : null;
     /// <summary>Geniş raftaki kart için birkaç satırlık metin; görselde boş.</summary>
     [JsonIgnore] public string Body => Kind == ClipKind.Color && ColorText is { } converted ? Text!.Trim() + "\n" + converted
-        : Text is null ? "" : (Text.Length > 320 ? Text[..320] + "…" : Text).Trim();
+        : Kind == ClipKind.File ? Preview : Text is null ? "" : (Text.Length > 320 ? Text[..320] + "…" : Text).Trim();
+
+    /// <summary>Dosya kartında adın altındaki klasör adı; diğerlerinde boş.</summary>
+    [JsonIgnore] public string Folder => Kind == ClipKind.File && System.IO.Path.GetDirectoryName(Text!.TrimEnd('\\')) is { Length: > 0 } parent
+        ? System.IO.Path.GetFileName(parent) is { Length: > 0 } name ? name : parent : "";
+
+    /// <summary>İpucu: kartta yalnız adı görünen dosyanın tam yolu.</summary>
+    [JsonIgnore] public string Hint => Kind == ClipKind.File ? Text! : Preview;
+
+    /// <summary>Dosyanın Gezgin önizlemesi ya da büyük simgesi; arka planda yüklenir (Binding IsAsync).</summary>
+    [JsonIgnore] public BitmapSource? FilePreview => Kind == ClipKind.File ? ShellPreview.For(Text!) : null;
 
     /// <summary>Renk kaydı için RGB ve HSL karşılığı (ör. “rgb(149, 225, 200) · hsl(161, 59%, 73%)”).</summary>
     [JsonIgnore] public string? ColorText => ParseColor() is { } c ? $"rgb({c.R}, {c.G}, {c.B}) · {Hsl(c)}" : null;
@@ -75,7 +85,7 @@ internal sealed record ClipEntry(ClipKind Kind, string? Text, byte[]? Png)
             try
             {
                 return Kind == ClipKind.Color && ParseColor() is { } color ? Swatch(color)
-                    : Kind == ClipKind.File && Text is { } file ? AppIcons.For(file) as BitmapSource : ReadImage();
+                    : Kind == ClipKind.File && Text is { } file ? AppIcons.For(file) as BitmapSource ?? ShellPreview.For(file) : ReadImage();
             }
             catch (Exception error) when (error is FileFormatException or NotSupportedException) { return null; }
         }
