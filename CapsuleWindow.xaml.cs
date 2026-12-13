@@ -102,6 +102,7 @@ public partial class CapsuleWindow : Window
         InitializeNvidiaLog();
         InitializeDevices();
         InitializeDownloads();
+        InitializeBarBridge();
         SelectPane(MediaPane);
         if (test) { Left = -20000; Top = -20000; }
         else if (!simulated) preferences = OverlayPreferences.Load();
@@ -735,7 +736,7 @@ public partial class CapsuleWindow : Window
         leftPanelAt = null;
         if (!open)
         {
-            autoPopup = false;
+            autoPopup = barOpened = false;
             popupTimer.Stop();
             if (!keyboardMode && handle != IntPtr.Zero) Native.AllowActivation(handle, false);
             if (ClipSearch.Visibility == Visibility.Visible) { ClipSearch.Clear(); ClipSearch.Visibility = Visibility.Collapsed; }
@@ -952,7 +953,7 @@ public partial class CapsuleWindow : Window
     {
         bool shake = preferences.Shake != ShakeSensitivity.Off;
         pointerTimer.Interval = TimeSpan.FromMilliseconds(shake ? 50 : 75);
-        pointerTimer.IsEnabled = !test && !closing && NeedsPointer(preferences, IsVisible, expanded, autoPopup);
+        pointerTimer.IsEnabled = !test && !closing && NeedsPointer(preferences, IsVisible, expanded, autoPopup || barOpened);
         if (!preferences.IdleHide || expanded) SetIdleVisibility(true);
     }
 
@@ -1005,11 +1006,11 @@ public partial class CapsuleWindow : Window
     private void CheckRetract()
     {
         if (!expanded || pinned || keyboardMode || openMenus > 0 || edgeHover.IsOpen) { leftPanelAt = null; return; }
-        if (!preferences.AutoRetract && !autoPopup) return;
+        if (!preferences.AutoRetract && !autoPopup && !barOpened) return;
         if (Mouse.LeftButton == MouseButtonState.Pressed || Timeline.IsMouseCaptureWithin || AudioSlider.IsMouseCaptureWithin) return;
-        if (!Native.ReadPointer(handle, out _, out bool over)) return;
+        if (!Native.ReadPointer(handle, out var pointer, out bool over)) return;
         long now = Environment.TickCount64;
-        if (over) { seenInside = true; leftPanelAt = null; if (autoPopup) { autoPopup = false; popupTimer.Stop(); } return; }
+        if (over || OverBarStrip(pointer)) { seenInside = true; leftPanelAt = null; if (autoPopup) { autoPopup = false; popupTimer.Stop(); } return; }
         if (!seenInside) return;
         int delay = preferences.HoverResponse switch { EdgeResponse.Fast => 260, EdgeResponse.Deliberate => 800, _ => 450 };
         if (now - (leftPanelAt ??= now) >= delay) Expand(false);

@@ -900,6 +900,38 @@ internal static class SelfTest
             for (int wait = 0; wait < 40 && window.Panel.IsVisible; wait++)
                 await Task.Delay(50);
             Require(!window.Panel.IsVisible, "İmleç uzaklaşınca kapanma animasyonu tamamlanır");
+            Require(BarBridge.FreshId("a1b2|1000", 1200) == "a1b2" && BarBridge.FreshId("a1b2|1000", 1301) is null
+                && BarBridge.FreshId("a1b2|1000", 900) is null && BarBridge.FreshId("../x|1000", 1000) is null
+                && BarBridge.FreshId("a1b2", 1000) is null && BarBridge.FreshId("|1000", 1000) is null, "YASB isteği yalnız taze ve düzgünse kabul edilir");
+            var barWindow = new Rect(1163, 10, 224, 32);
+            Require(CapsuleWindow.InBarStrip(new(1100, 3), barWindow, 0, 720) && !CapsuleWindow.InBarStrip(new(700, 3), barWindow, 0, 720)
+                && !CapsuleWindow.InBarStrip(new(1275, 10), barWindow, 0, 720) && !CapsuleWindow.InBarStrip(new(1275, -1), barWindow, 0, 720),
+                "Üst şerit açılış animasyonunda da paneli açık tutar");
+            string bridgeFolder = Path.Combine(folder, "yasb-kopru");
+            int bridgeOpens = 0;
+            bool bridgeAnswer = true;
+            using (var bridge = new BarBridge(bridgeFolder, _ => { bridgeOpens++; return Task.FromResult(bridgeAnswer); }))
+            {
+                string answer = Path.Combine(bridgeFolder, BarBridge.AnswerName);
+                File.WriteAllText(Path.Combine(bridgeFolder, BarBridge.RequestName), $"ilk|{BarBridge.Now}");
+                for (int wait = 0; wait < 40 && !File.Exists(answer); wait++) await Task.Delay(25);
+                await Task.Delay(150);
+                Require(bridgeOpens == 1 && File.ReadAllText(answer) == "ilk", $"YASB isteği bir kez işlenir ve yanıtlanır ({bridgeOpens})");
+                bridgeAnswer = false;
+                File.WriteAllText(Path.Combine(bridgeFolder, BarBridge.RequestName), $"iki|{BarBridge.Now}");
+                for (int wait = 0; wait < 40 && bridgeOpens < 2; wait++) await Task.Delay(25);
+                await Task.Delay(100);
+                Require(bridgeOpens == 2 && File.ReadAllText(answer) == "ilk", "Panel açılamazsa yanıt yazılmaz (YASB kendi dashboard'unu açar)");
+            }
+            Require(window.OpenFromBar() && window.Header.Expanded && window.OpenFromBar() && window.Header.Expanded,
+                "Şeritten açılır, ikinci istek kapatmaz");
+            Click(window.Header);
+            Require(!window.Header.Expanded, "Şeritten açılan panel başlıktan kapanır");
+            window.ToggleOverlayVisibility();
+            Require(!window.OpenFromBar() && !window.IsVisible, "F10 ile gizliyken şerit Kiyan'ı açmaz");
+            window.ToggleOverlayVisibility();
+            for (int wait = 0; wait < 40 && (window.Panel.IsVisible || !window.IsVisible); wait++) await Task.Delay(50);
+            results.Add("YASB köprüsü: Taze istek, tek işleme, yanıt, F10 gizliliği ve şerit alanı geçti.");
             motion = false;
             Click(window.Header);
             Require(window.Width == window.ExpectedExpandedWidth && window.Panel.Opacity == 1 && window.Panel.IsVisible, "Azaltılmış hareketle anında açılma");
