@@ -270,6 +270,7 @@ internal static partial class Loc
         ["Üst Kenar (Ada)"] = "Top Edge (Island)", ["Alt Kenar (Görev Çubuğunun Üstü)"] = "Bottom Edge (Above Taskbar)",
         ["Sol Kenar (Yan Bıçak)"] = "Left Edge (Side Blade)", ["Sağ Kenar (Yan Bıçak)"] = "Right Edge (Side Blade)",
         ["Bu filtrede kayıt yok"] = "No items in this filter", ["Henüz kayıt yok · bir şey kopyalayınca burada görünür"] = "No items yet · copied items appear here",
+        ["Otomatik kaydı aç"] = "Turn on auto-capture", ["Kopyaladıkların kaydedilmiyor, otomatik kayıt kapalı"] = "What you copy isn't saved because auto-capture is off",
         ["Raf boş · + ile panodan ekle ya da Ayarlar › Pano Yöneticisi'nden otomatik kaydı aç"] = "Shelf is empty · add from the clipboard with + or turn on auto-save in Settings › Clipboard Manager",
         ["Tıklayınca sonraki medya oturumuna geçer"] = "Click to switch to the next media session",
         ["Kiyan ayarlarını yedekle"] = "Back up Kiyan settings", ["Kiyan ayarlarını geri yükle"] = "Restore Kiyan settings",

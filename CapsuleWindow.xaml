@@ -768,7 +768,8 @@
             <StackPanel VerticalAlignment="Center">
               <TextBlock x:Name="ClipCount" FontSize="11.5" FontWeight="SemiBold" Text="0 kayıt"/>
               <Grid>
-                <TextBlock x:Name="ClipMode" Text="Otomatik kayıt kapalı" FontSize="10" Foreground="{DynamicResource MutedInk}"/>
+                <TextBlock x:Name="ClipMode" Text="Otomatik kayıt kapalı" FontSize="10" Foreground="{DynamicResource MutedInk}"
+                           HorizontalAlignment="Left" MouseLeftButtonUp="ClipModeClick"/>
                 <TextBlock x:Name="ClipStatus" FontSize="10" Background="{DynamicResource Surface}" Foreground="{DynamicResource Accent}"
                            AutomationProperties.LiveSetting="Polite" HorizontalAlignment="Stretch">
                   <TextBlock.Style>
@@ -862,9 +863,14 @@
                          TextTrimming="CharacterEllipsis" MaxWidth="280" HorizontalAlignment="Center"/>
             </StackPanel>
           </Border>
-          <TextBlock x:Name="ClipEmpty" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
-                     TextWrapping="Wrap" Margin="16,0" FontSize="11.5" Foreground="{DynamicResource MutedInk}" Visibility="Collapsed"
-                     IsHitTestVisible="False"/>
+          <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="ClipEmpty" TextAlignment="Center"
+                       TextWrapping="Wrap" Margin="16,0" FontSize="11.5" Foreground="{DynamicResource MutedInk}" Visibility="Collapsed"
+                       IsHitTestVisible="False"/>
+            <Button x:Name="ClipEnable" Style="{StaticResource Chip}" Content="Otomatik kaydı aç" Click="EnableCapture" Visibility="Collapsed"
+                    HorizontalAlignment="Center" Margin="0,8,0,0" Height="26" Padding="14,0"
+                    Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentInk}"/>
+          </StackPanel>
         </Grid>
         <TextBlock x:Name="DropStatus" Grid.RowSpan="2" VerticalAlignment="Top" TextAlignment="Center"
                    Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" FontWeight="SemiBold" FontSize="12"

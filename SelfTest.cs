@@ -793,6 +793,15 @@ internal static class SelfTest
             results.Add("Kısayollar: Üç yer, uygulama ve klasör yolu, iptal, bulunamayan hedef, kaldırma ve dosyaya yazıp okuma geçti. Windows Shell çağrısı taklit edildi.");
             Click(window.ClipboardTab);
             Require(window.ClipboardPane.IsVisible && window.ClipMode.Text == "Otomatik kayıt kapalı", "Pano varsayılan kapalı");
+            window.UpdateLayout();
+            Require(window.ClipEnable.IsVisible && window.ClipEmpty.IsVisible, "Boş panoda otomatik kaydı açan düğme görünür");
+            await Task.Delay(500);
+            window.UpdateLayout();
+            CaptureTheme("kiyan-pano-kapali.png");
+            Click(window.ClipEnable);
+            Require(window.Preferences.CaptureClipboard && !window.ClipEnable.IsVisible, "Düğme otomatik kaydı açar ve kaybolur");
+            window.SetPreferences(window.Preferences with { CaptureClipboard = false });
+            Require(window.ClipEnable.IsVisible, "Kayıt kapatılınca düğme geri gelir");
             (string Sample, ClipKind Kind)[] samples =
             [
                 ("Örnek toplantı notu", ClipKind.Text), ("https://example.org/kiyan", ClipKind.Link),

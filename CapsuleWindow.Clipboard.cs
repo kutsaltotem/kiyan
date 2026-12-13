@@ -66,7 +66,18 @@ public partial class CapsuleWindow
         clipTimer.IsEnabled = capture;
         if (capture) lastClipboardSequence = clipboard.Sequence;
         ClipMode.Text = capture ? Loc.T("Otomatik kayıt açık") : Loc.T("Otomatik kayıt kapalı");
+        // Kapalıyken yazının kendisi de açar; kayıt varken boş raf düğmesi görünmez.
+        ClipMode.ToolTip = preferences.CaptureClipboard ? null : Loc.T("Otomatik kaydı aç");
+        ClipMode.Cursor = preferences.CaptureClipboard ? null : Cursors.Hand;
+        if (ClipboardPane.IsVisible) RefreshClips();
     }
+
+    private void EnableCapture(object sender, RoutedEventArgs e)
+    {
+        if (!preferences.CaptureClipboard) SetPreferences(preferences with { CaptureClipboard = true });
+    }
+
+    private void ClipModeClick(object sender, MouseButtonEventArgs e) => EnableCapture(sender, e);
 
     internal void PollClipboard()
     {
@@ -113,7 +124,8 @@ public partial class CapsuleWindow
         ClipEmpty.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClipEmpty.Text = shelf.Entries.Count > 0 ? Loc.T("Bu filtrede kayıt yok")
             : preferences.CaptureClipboard ? Loc.T("Henüz kayıt yok · bir şey kopyalayınca burada görünür")
-            : Loc.T("Raf boş · + ile panodan ekle ya da Ayarlar › Pano Yöneticisi'nden otomatik kaydı aç");
+            : Loc.T("Kopyaladıkların kaydedilmiyor, otomatik kayıt kapalı");
+        ClipEnable.Visibility = shelf.Entries.Count == 0 && !preferences.CaptureClipboard ? Visibility.Visible : Visibility.Collapsed;
         UpdateClipButtons();
     }
 
