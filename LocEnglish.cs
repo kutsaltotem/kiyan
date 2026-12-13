@@ -33,6 +33,7 @@ internal static partial class Loc
         ["Bu oynatıcı Windows uygulama listesinde bulunamadı"] = "This player wasn't found in the Windows app list",
         ["Windows bu oynatıcıyı açamadı"] = "Windows couldn't open this player",
         ["Medya panelini sabitle"] = "Pin the media panel", ["Medya panelinin sabitlemesini kaldır"] = "Unpin the media panel",
+        ["Pano boş"] = "Clipboard is empty", ["şarjda"] = "charging", ["AC güç"] = "AC power", ["Son kopyalanan"] = "Last copied", ["Hızlı başlat"] = "Quick launch", ["Uygulama ekle"] = "Add an app", ["Zaman sekmesini aç"] = "Open the Time tab", ["Pano sekmesini aç"] = "Open the Clipboard tab",
         ["Sabit"] = "Pinned", ["Sabitle"] = "Pin", ["Sabitlemeyi kaldır"] = "Unpin",
         ["Sonraki medya kaynağı"] = "Next media source", ["Windows medya oturumları arasında geç"] = "Switch between Windows media sessions",
         ["Kaynak"] = "Source", ["Oturum yok"] = "No session", ["Çıkış sinyali"] = "Output signal", ["Çıkış algılanmadı"] = "No output detected",

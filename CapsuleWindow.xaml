@@ -122,6 +122,25 @@
     </Style>
 
     <!-- Hap biçimli küçük düğme -->
+    <Style x:Key="DashTile" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Background" Value="{DynamicResource ControlFill}"/>
+      <Setter Property="Margin" Value="6,4"/>
+      <Setter Property="Padding" Value="12,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource KiyanFocus}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Plate" Background="{TemplateBinding Background}" CornerRadius="14" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Plate" Property="Opacity" Value=".78"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Plate" Property="Opacity" Value=".6"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Chip" TargetType="Button">
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="Background" Value="{DynamicResource ControlFill}"/>
@@ -566,26 +585,43 @@
             </Border>
           </Grid>
 
-          <Grid x:Name="IdleDash" Grid.RowSpan="4" Grid.ColumnSpan="5" Visibility="Collapsed" Background="{DynamicResource Surface}">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center" Margin="4,0,0,0">
-              <TextBlock x:Name="DashClock" FontSize="34" FontWeight="Bold" Text="00:00"/>
-              <TextBlock x:Name="DashDate" FontSize="11.5" Foreground="{DynamicResource MutedInk}" Margin="2,2,0,0"/>
-            </StackPanel>
-            <Border Grid.Column="1" Background="{DynamicResource ControlFill}" CornerRadius="14" Margin="6,4" Padding="12,8">
-              <Grid><TextBlock Text="Pil" FontSize="10.5" Foreground="{DynamicResource MutedInk}"/>
-                <TextBlock x:Name="DashBattery" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Bottom"/></Grid>
-            </Border>
-            <Border Grid.Column="2" Background="{DynamicResource ControlFill}" CornerRadius="14" Margin="6,4" Padding="12,8">
+          <!-- Müzik yokken pano. Son sütun boş: ses, sabitle, ayarlar ve ⋯ düğmeleri (ControlRow) orada, müzik çalarkenki yerinde durur. -->
+          <Grid x:Name="IdleDash" Grid.ColumnSpan="5" Visibility="Collapsed" Background="{DynamicResource Surface}">
+            <Grid.Style>
+              <Style TargetType="Grid">
+                <Setter Property="Grid.RowSpan" Value="4"/>
+                <!-- Ses çubuğu alt satırda açılır; pano ona yer açar. -->
+                <Style.Triggers><DataTrigger Binding="{Binding Visibility, ElementName=AudioPane}" Value="Visible"><Setter Property="Grid.RowSpan" Value="1"/></DataTrigger></Style.Triggers>
+              </Style>
+            </Grid.Style>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="164"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="140"/></Grid.ColumnDefinitions>
+            <Button x:Name="DashTimer" Style="{StaticResource DashTile}" Background="Transparent" Padding="4,0" Click="ShowTimer"
+                    ToolTip="Zaman sekmesini aç" AutomationProperties.Name="Zaman sekmesini aç">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="DashClock" FontSize="34" FontWeight="Bold" Text="00:00"/>
+                <TextBlock x:Name="DashDate" FontSize="11.5" Foreground="{DynamicResource MutedInk}" Margin="2,1,0,0"/>
+                <TextBlock x:Name="DashBattery" FontSize="11.5" Foreground="{DynamicResource MutedInk}" Margin="2,1,0,0">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Style.Triggers><DataTrigger Binding="{Binding Visibility, ElementName=AudioPane}" Value="Visible"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </StackPanel>
+            </Button>
+            <Button x:Name="DashClipTile" Grid.Column="1" Style="{StaticResource DashTile}" Click="ShowClipboard"
+                    ToolTip="Pano sekmesini aç" AutomationProperties.Name="Pano sekmesini aç">
               <Grid><TextBlock Text="Son kopyalanan" FontSize="10.5" Foreground="{DynamicResource MutedInk}"/>
-                <TextBlock x:Name="DashClip" FontSize="12.5" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"/></Grid>
-            </Border>
-            <Border Grid.Column="3" Background="{DynamicResource ControlFill}" CornerRadius="14" Margin="6,4" Padding="12,8">
+                <TextBlock x:Name="DashClip" FontSize="12.5" VerticalAlignment="Bottom" MaxHeight="50" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/></Grid>
+            </Button>
+            <Border x:Name="DashLaunchTile" Grid.Column="2" Background="{DynamicResource ControlFill}" CornerRadius="14" Margin="6,4" Padding="12,8">
               <Grid><TextBlock Text="Hızlı başlat" FontSize="10.5" Foreground="{DynamicResource MutedInk}"/>
-                <ItemsControl x:Name="DashLaunch" VerticalAlignment="Bottom">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl x:Name="DashLaunch" VerticalAlignment="Bottom" Margin="0,16,-4,-4">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemContainerStyle><Style TargetType="ContentPresenter"><Setter Property="Margin" Value="0,0,0,4"/></Style></ItemsControl.ItemContainerStyle>
                 </ItemsControl>
-                <TextBlock x:Name="DashLaunchEmpty" Text="Ayarlar › Hızlı Başlat" FontSize="11" Foreground="{DynamicResource MutedInk}" VerticalAlignment="Bottom"/></Grid>
+                <Button x:Name="DashLaunchEmpty" Style="{StaticResource Chip}" Content="Uygulama ekle" Click="AddDashShortcut"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom"/></Grid>
             </Border>
           </Grid>
 

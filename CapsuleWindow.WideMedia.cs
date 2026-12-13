@@ -120,6 +120,11 @@ public partial class CapsuleWindow
         bool radar = RadarMessage is not null;
         bool dash = wide && noMedia && !radar && MediaPane.Visibility == Visibility.Visible;
         IdleDash.Visibility = dash ? Visibility.Visible : Visibility.Collapsed;
+        // Ayarlar, ses, sabitle ve ⋯ müzik yokken de elde olsun: düğme satırı panonun üstüne çıkar, oynatma düğmeleri gizlenir.
+        System.Windows.Controls.Panel.SetZIndex(ControlRow, dash ? 1 : 0);
+        Grid.SetRowSpan(ControlRow, dash ? 4 : 1);
+        PlaybackGroup.Visibility = dash ? Visibility.Collapsed : Visibility.Visible;
+        System.Windows.Controls.Panel.SetZIndex(AudioPane, dash ? 1 : 0);
         if (dash) UpdateDash();
 
         // 3) Orta alan: söz varsa sonraki satır, yoksa durum bilgisi
@@ -184,16 +189,32 @@ public partial class CapsuleWindow
         DashClock.Text = now.ToString(preferences.Clock24 ? "HH:mm" : "h:mm", UiCulture);
         DashDate.Text = now.ToString("dddd, d MMMM", UiCulture);
         var power = System.Windows.Forms.SystemInformation.PowerStatus;
-        DashBattery.Text = test ? "%100 · " + Loc.T("şarjda") : power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) || power.BatteryLifePercent is < 0 or > 1
+        DashBattery.Text = Loc.T("Pil") + " " + (test ? "%100 · " + Loc.T("şarjda") : power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) || power.BatteryLifePercent is < 0 or > 1
             ? Loc.T("AC güç")
-            : $"%{(int)Math.Round(power.BatteryLifePercent * 100)}" + (power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? " · " + Loc.T("şarjda") : "");
+            : $"%{(int)Math.Round(power.BatteryLifePercent * 100)}" + (power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? " · " + Loc.T("şarjda") : ""));
         var last = shelf.Entries.FirstOrDefault();
         DashClip.Text = last is null ? Loc.T("Pano boş") : last.Text is { Length: > 0 } text ? text.ReplaceLineEndings(" ") : Loc.T("Görsel");
         if (DashLaunch.ItemTemplate is null) DashLaunch.ItemTemplate = QuickLaunch.ItemTemplate;
         if (!ReferenceEquals(DashLaunch.ItemsSource, QuickLaunch.ItemsSource)) DashLaunch.ItemsSource = QuickLaunch.ItemsSource;
         bool any = QuickLaunch.Items.Count > 0;
+        // Kayıt kapalıyken “Pano boş” kartı yer kaplamaz; kısayollar tek sıraya yayılır.
+        bool clip = preferences.ClipboardTabOn && (last is not null || preferences.CaptureClipboard);
+        DashClipTile.Visibility = clip ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumn(DashLaunchTile, clip ? 2 : 1);
+        Grid.SetColumnSpan(DashLaunchTile, clip ? 1 : 2);
+        DashLaunchTile.Width = clip ? DashLaunchWidth : double.NaN;
+        DashTimer.IsHitTestVisible = DashTimer.Focusable = preferences.TimerTabOn;
         DashLaunch.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         DashLaunchEmpty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Yan yana beş kısayol (30) + iç ve dış boşluk: 10 yuva iki sıraya sığar.</summary>
+    private const double DashLaunchWidth = 5 * 30 - 4 + 24;
+
+    private void AddDashShortcut(object sender, RoutedEventArgs e)
+    {
+        edgeHover.Reset(waitForExit: true);
+        if (!test) OpenSettings("launch");
     }
 
     private LiveActivity[]? renderedActivities;

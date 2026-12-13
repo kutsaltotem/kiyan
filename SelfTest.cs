@@ -1174,8 +1174,42 @@ internal static class SelfTest
             Require(!window.WideIsland || window.IdleDash.IsVisible && window.DashClock.Text == "12:00",
                 "Müzik yokken geniş adada saat, pil, pano ve hızlı başlat panosu");
             CaptureTheme("kiyan-bos-pano.png");
+            bool Reachable(FrameworkElement button) => button.IsVisible && window.MediaPane.InputHitTest(
+                button.TranslatePoint(new(button.ActualWidth / 2, button.ActualHeight / 2), window.MediaPane)) is DependencyObject hit
+                && (hit == button || button.IsAncestorOf(hit));
+            if (window.WideIsland)
+            {
+                Require(Reachable(window.Options) && Reachable(window.VolumeButton) && Reachable(window.PinPanel) && Reachable(window.MoreButton)
+                    && !window.PlaybackGroup.IsVisible, "Müzik yokken ayarlar, ses, sabitle ve diğer düğmeleri tıklanabilir");
+                Click(window.VolumeButton);
+                window.UpdateLayout();
+                Require(Reachable(window.Options) && Reachable(window.Mute), "Müzik yokken ses denetimi panonun üstünde açılır, ayarları örtmez");
+                CaptureTheme("kiyan-bos-pano-ses.png");
+                Click(window.VolumeButton);
+                Click(window.DashTimer);
+                Require(window.TimerPane.IsVisible, "Panodaki saat Zaman sekmesini açar");
+                Click(window.MediaTab);
+                window.UpdateLayout();
+                Require(window.IdleDash.IsVisible && Reachable(window.Options), "Medya sekmesine dönünce pano ve ayarlar düğmesi yerinde");
+                var dashBefore = window.Preferences;
+                var savedSlots = Enumerable.Range(0, 10).Select(window.ShortcutPath).ToArray();
+                foreach (bool capture in new[] { true, false })
+                {
+                    window.SetPreferences(window.Preferences with { CaptureClipboard = capture, LaunchSlots = 10 });
+                    for (int slot = 0; slot < 10; slot++) window.UpdateShortcut(slot, savedSlots[slot] ?? Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+                    await window.RefreshAsync();
+                    window.UpdateLayout();
+                    var last = (FrameworkElement)window.DashLaunch.ItemContainerGenerator.ContainerFromIndex(window.DashLaunch.Items.Count - 1);
+                    Require(Reachable(last), "Panoda son kısayol da görünür ve tıklanabilir");
+                    CaptureTheme(capture ? "kiyan-bos-pano-on-yuva.png" : "kiyan-bos-pano-kayitsiz.png");
+                }
+                for (int slot = 0; slot < 10; slot++) window.UpdateShortcut(slot, savedSlots[slot]);
+                window.SetPreferences(dashBefore);
+                await window.RefreshAsync();
+            }
             window.ShowRadarMessage("Deneme");
-            Require(window.RadarResult.IsVisible && !window.IdleDash.IsVisible, "Oturum yokken pano radar sonucunu örtmez");
+            Require(window.RadarResult.IsVisible && !window.IdleDash.IsVisible && (!window.WideIsland || Reachable(window.Options) && window.PlaybackGroup.IsVisible),
+                "Oturum yokken pano radar sonucunu örtmez");
             window.ShowRadarMessage(null);
             Require(window.IdleDash.IsVisible, "Radar kapanınca boşta panosu geri gelir");
             Require(SystemParameters.HighContrast || ((SolidColorBrush)window.Resources["Accent"]).Color == mintAccent,
