@@ -260,7 +260,7 @@ public partial class App : Application
             catch (System.Threading.AbandonedMutexException) { return true; }
             return false;
         }
-        SignalRunningCopy(quit: false);
+        if (!Kiyan.Startup.DuringLogon()) SignalRunningCopy(quit: false);
         return false;
     }
 

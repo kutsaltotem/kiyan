@@ -9,6 +9,32 @@ internal static class Startup
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string Name = "Kiyan";
 
+    /// <summary>Oturum açıldıktan sonra başlangıç uygulamalarının geldiği süre.</summary>
+    internal static readonly TimeSpan LogonWindow = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Oturum yeni mi açıldı. Kiyan hem ayarından hem Başlangıç klasöründen kayıtlıysa ikinci kopya bu sırada gelir:
+    /// kullanıcı simgeye tıklamış değildir, ayarlar penceresi açılmamalı.
+    /// </summary>
+    internal static bool DuringLogon()
+    {
+        DateTime? shell = null;
+        int session = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("explorer"))
+            using (process)
+            {
+                try
+                {
+                    if (process.SessionId == session && (shell is null || process.StartTime < shell)) shell = process.StartTime;
+                }
+                catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            }
+        return WithinLogon(shell, DateTime.Now);
+    }
+
+    internal static bool WithinLogon(DateTime? shellStart, DateTime now) =>
+        shellStart is { } start && now - start is var age && age >= TimeSpan.Zero && age < LogonWindow;
+
     internal static bool IsEnabled()
     {
         try
