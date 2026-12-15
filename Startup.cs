@@ -9,8 +9,8 @@ internal static class Startup
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string Name = "Kiyan";
 
-    /// <summary>Oturum açıldıktan sonra başlangıç uygulamalarının geldiği süre.</summary>
-    internal static readonly TimeSpan LogonWindow = TimeSpan.FromMinutes(2);
+    /// <summary>Oturum açıldıktan sonra başlangıç uygulamalarının geldiği süre (yüklü bilgisayarda 94 sn ölçüldü).</summary>
+    internal static readonly TimeSpan LogonWindow = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// Oturum yeni mi açıldı. Kiyan hem ayarından hem Başlangıç klasöründen kayıtlıysa ikinci kopya bu sırada gelir:

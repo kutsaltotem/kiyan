@@ -1802,7 +1802,7 @@ internal static class SelfTest
                 && retentionShelf.Entries[1].Text == "yeni not" && retentionShelf.Entries[1].MetaLabel.StartsWith("METİN"),
                 "Pano saklama süresi sabitlenmemişleri siler, sabitler üstte kalır");
             var logon = new DateTime(2026, 12, 15, 18, 55, 0);
-            Require(Startup.WithinLogon(logon, logon.AddSeconds(40)) && !Startup.WithinLogon(logon, logon.AddMinutes(3))
+            Require(Startup.WithinLogon(logon, logon.AddSeconds(130)) && !Startup.WithinLogon(logon, logon.AddMinutes(6))
                 && !Startup.WithinLogon(null, logon) && !Startup.WithinLogon(logon, logon.AddSeconds(-5)),
                 "Oturum açılırken gelen ikinci kopya ayarları açmaz, sonradan tıklanan açar");
             WindowsClipboard.Exclusions = ["KeePass", "Bitwarden.exe"];
